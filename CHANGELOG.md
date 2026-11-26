@@ -7,6 +7,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+### Corrigido
+
+- API: corpo JSON malformado ou vazio passa a responder `400 invalid_request` em vez de
+  `500 internal_server_error`, sem registrar o erro como falha interna do servidor.
+
 ## [0.20.1] - 2026-11-23
 
 O aplicativo instalado pelo Firefox para Android volta a abrir como aplicativo, com o manifesto

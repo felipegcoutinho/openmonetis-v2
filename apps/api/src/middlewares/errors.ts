@@ -1,5 +1,6 @@
 import { fail } from "@openmonetis/shared/api";
 import type { ErrorHandler, NotFoundHandler } from "hono";
+import { HTTPException } from "hono/http-exception";
 import { ApiError } from "../utils/errors";
 
 export const errorHandler: ErrorHandler = (error, context) => {
@@ -10,6 +11,13 @@ export const errorHandler: ErrorHandler = (error, context) => {
       return context.json({ error: getCompanionErrorMessage(error.code) }, error.status);
     }
     return context.json(fail(error.message, error.code), error.status);
+  }
+
+  // Hono rejects requests it cannot read (e.g. malformed JSON) before validation: a client error.
+  if (error instanceof HTTPException && error.status < 500) {
+    if (error.res) return error.getResponse();
+    if (companionCompatibility) return context.json({ error: "Requisição inválida" }, error.status);
+    return context.json(fail("Invalid request", "invalid_request"), error.status);
   }
 
   console.error(error);
