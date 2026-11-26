@@ -64,6 +64,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 - A confirmação de exclusão de conta avisa que transferências avulsas e recorrentes com outras
   contas também são removidas.
+- Lançamentos recorrentes: a lista de frequências mostra a cadência de cada opção, como "a cada 14
+  dias", alinhada à direita do nome.
 
 ### Corrigido
 

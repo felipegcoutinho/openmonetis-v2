@@ -1,3 +1,4 @@
+import { recurrenceFrequencies } from "@openmonetis/domain/transactions";
 import {
   maximumInstallmentCount,
   minimumInstallmentCount,
@@ -15,7 +16,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils";
 import {
   formatInstallmentOption,
-  recurrenceFrequencyOptionLabels,
+  recurrenceFrequencyHints,
+  recurrenceFrequencyLabels,
   transactionConditionLabels,
 } from "../transactions.presentation";
 import { installmentOptionsQueryOptions } from "../transactions.queries";
@@ -214,16 +216,17 @@ export function TransactionScheduleFields({
                         aria-invalid={field.state.meta.errors.length > 0}
                       >
                         <SelectValue placeholder="Selecione">
-                          <RecurrenceFrequencyLabel
-                            label={recurrenceFrequencyOptionLabels[field.state.value]}
-                          />
+                          {recurrenceFrequencyLabels[field.state.value]}
                         </SelectValue>
                       </SelectTrigger>
                     </FieldShellControl>
                     <SelectContent>
-                      {Object.entries(recurrenceFrequencyOptionLabels).map(([value, label]) => (
-                        <SelectItem key={value} value={value}>
-                          <RecurrenceFrequencyLabel label={label} />
+                      {recurrenceFrequencies.map((frequency) => (
+                        <SelectItem key={frequency} value={frequency}>
+                          {recurrenceFrequencyLabels[frequency]}
+                          <span className="ms-auto ps-6 text-muted-foreground text-xs leading-5">
+                            {recurrenceFrequencyHints[frequency]}
+                          </span>
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -306,17 +309,5 @@ export function TransactionScheduleFields({
         </form.Field>
       ) : null}
     </>
-  );
-}
-
-function RecurrenceFrequencyLabel({ label }: { label: string }) {
-  const descriptionStart = label.indexOf(" (");
-  if (descriptionStart === -1) return label;
-
-  return (
-    <span>
-      {label.slice(0, descriptionStart)}{" "}
-      <span className="text-muted-foreground opacity-80">{label.slice(descriptionStart + 1)}</span>
-    </span>
   );
 }

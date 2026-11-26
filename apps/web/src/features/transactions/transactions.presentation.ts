@@ -250,13 +250,15 @@ export const recurrenceFrequencyLabels: Record<RecurrenceFrequency, string> = {
   annual: "Anual",
 };
 
-export const recurrenceFrequencyOptionLabels: Record<RecurrenceFrequency, string> = {
-  ...recurrenceFrequencyLabels,
-  biweekly: "Quinzenal (A cada 14 dias)",
-  bimonthly: "Bimestral (A cada 2 meses)",
-  quarterly: "Trimestral (A cada 3 meses)",
-  semiannual: "Semestral (A cada 6 meses)",
-  annual: "Anual (A cada 12 meses)",
+/** Cadence shown beside each name in the frequency list, so every option reads the same way. */
+export const recurrenceFrequencyHints: Record<RecurrenceFrequency, string> = {
+  weekly: "toda semana",
+  biweekly: "a cada 14 dias",
+  monthly: "todo mês",
+  bimonthly: "a cada 2 meses",
+  quarterly: "a cada 3 meses",
+  semiannual: "a cada 6 meses",
+  annual: "uma vez por ano",
 };
 
 export function formatInstallmentOption(count: number, option?: InstallmentOptionOutput) {
