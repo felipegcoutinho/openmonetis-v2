@@ -292,3 +292,10 @@ test("a source item turned into a recurrence gets a clear Portuguese message", (
     "Capturas e lançamentos compartilhados não podem virar recorrências. Escolha única ou parcelada.",
   );
 });
+
+test("a transfer blocked by the balance points to the account option that allows it", () => {
+  assert.match(
+    getTransactionMutationErrorMessage({ code: "INSUFFICIENT_TRANSFER_BALANCE" }),
+    /Permitir saldo negativo/,
+  );
+});

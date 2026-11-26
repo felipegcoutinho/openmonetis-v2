@@ -51,7 +51,9 @@ filtrada por uma conta, aparece a perna dessa conta com sinal.
 
 - Nenhuma ocorrência é efetivada automaticamente. Ela move dinheiro somente quando confirmada
   em `PATCH /transactions/recurring-occurrences/settlement`, com trava da conta de origem e a
-  mesma verificação de saldo de uma transferência avulsa (`400 INSUFFICIENT_TRANSFER_BALANCE`).
+  mesma verificação de saldo de uma transferência avulsa (`400 INSUFFICIENT_TRANSFER_BALANCE`),
+  dispensada quando a conta de origem
+  [permite saldo negativo](transfers.md#permitir-saldo-negativo).
 - A baixa sempre usa o valor previsto e as contas da série: valor diferente ou outra conta
   respondem `400 SETTLEMENT_UNSUPPORTED`. Para mudar o valor ou as contas, edite a série.
 - Contas de origem e destino são campos financeiros: alterá-las em um período com ocorrência

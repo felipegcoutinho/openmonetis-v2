@@ -84,7 +84,8 @@ export function MobileRecordSelect({
           />
         }
       >
-        <span className="min-w-0 truncate">
+        {/* Fills the trigger so content with a trailing part (e.g. a balance) reaches the end. */}
+        <span className="min-w-0 flex-1 truncate text-left">
           {selected?.content ?? selected?.label ?? "Selecione"}
         </span>
         <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
@@ -137,7 +138,7 @@ export function MobileRecordSelect({
               className="h-auto min-h-12 w-full justify-between px-3 py-3 text-left text-base font-normal whitespace-normal"
               onClick={() => choose(option.value)}
             >
-              <span className="min-w-0">{option.content ?? option.label}</span>
+              <span className="min-w-0 flex-1">{option.content ?? option.label}</span>
               {option.value === value ? (
                 <Check aria-hidden="true" className="size-4 shrink-0" />
               ) : null}

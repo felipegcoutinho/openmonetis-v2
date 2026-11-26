@@ -37,6 +37,7 @@ import { SettlementError } from "@openmonetis/domain/settlements";
 import {
   assertTransferWithinAvailableBalance,
   selectRecurringRuleVersionsToUpdate,
+  transferEditNeedsBalanceCheck,
 } from "@openmonetis/domain/transactions";
 import {
   and,
@@ -390,6 +391,16 @@ async function assertSufficientTransferBalance(
     replacedPostingEffect?: number;
   },
 ) {
+  // Read inside the locked transaction, so a concurrent change of the setting is respected.
+  const [account] = await transaction
+    .select({ allowNegativeBalance: financialAccounts.allowNegativeBalance })
+    .from(financialAccounts)
+    .where(
+      and(
+        eq(financialAccounts.id, input.sourceAccountId),
+        eq(financialAccounts.userId, input.userId),
+      ),
+    );
   const currentBalance = await getSettledAccountBalanceThroughPeriod(
     transaction,
     input.userId,
@@ -397,6 +408,7 @@ async function assertSufficientTransferBalance(
     input.period,
   );
   assertTransferWithinAvailableBalance({
+    allowsNegativeBalance: account?.allowNegativeBalance === true,
     amount: input.amount,
     availableBalance:
       input.balanceSnapshot.displayed +
@@ -1927,7 +1939,18 @@ export async function updateTransferPairForUser(
     const incomingRow = rows.find((row) => Number(row.amount) > 0);
     if (!outgoingRow || !incomingRow || rows.length !== 2) return null;
 
-    if (outgoing.isSettled && outgoing.accountId) {
+    if (
+      outgoing.isSettled &&
+      outgoing.accountId &&
+      transferEditNeedsBalanceCheck({
+        previous: {
+          accountId: outgoingRow.accountId,
+          amount: Number(outgoingRow.amount),
+          isSettled: outgoingRow.isSettled === true,
+        },
+        next: { accountId: outgoing.accountId, amount: Number(outgoing.amount) },
+      })
+    ) {
       const replacedPostingEffect = rows.reduce(
         (total, row) =>
           row.isSettled && row.accountId === outgoing.accountId && row.period <= currentPeriod

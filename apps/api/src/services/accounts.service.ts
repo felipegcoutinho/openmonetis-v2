@@ -42,6 +42,7 @@ type AccountRecord = {
   logo: string | null;
   note: string | null;
   excludeFromBalance: boolean;
+  allowNegativeBalance: boolean;
   isArchived: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -54,6 +55,7 @@ type AccountCreateRecord = {
   logo: string | null;
   note: string | null;
   excludeFromBalance: boolean;
+  allowNegativeBalance: boolean;
 };
 
 type AccountUpdateRecord = Partial<Omit<AccountCreateRecord, "userId"> & { isArchived: boolean }>;
@@ -157,6 +159,7 @@ function toAccountOutput(account: AccountRecord, summary: AccountPeriodSummary):
     logo: account.logo,
     note: account.note,
     excludeFromBalance: account.excludeFromBalance,
+    allowNegativeBalance: account.allowNegativeBalance,
     isArchived: account.isArchived,
     summary,
     createdAt: account.createdAt.toISOString(),
@@ -315,6 +318,7 @@ export function createAccountsService(
           logo: input.logo ?? null,
           note: input.note ?? null,
           excludeFromBalance: input.excludeFromBalance,
+          allowNegativeBalance: input.allowNegativeBalance,
         }),
       );
       return summarizeAccount(account, userId, getCurrentPeriodInBrazil());
@@ -363,6 +367,9 @@ export function createAccountsService(
         logo: input.logo ?? null,
         note: input.note ?? null,
         excludeFromBalance: input.excludeFromBalance,
+        ...(input.allowNegativeBalance === undefined
+          ? {}
+          : { allowNegativeBalance: input.allowNegativeBalance }),
         isArchived: input.isArchived,
       });
 
@@ -382,6 +389,9 @@ export function createAccountsService(
       if (input.note !== undefined) values.note = input.note ?? null;
       if (input.excludeFromBalance !== undefined) {
         values.excludeFromBalance = input.excludeFromBalance;
+      }
+      if (input.allowNegativeBalance !== undefined) {
+        values.allowNegativeBalance = input.allowNegativeBalance;
       }
       if (input.isArchived !== undefined) values.isArchived = input.isArchived;
 

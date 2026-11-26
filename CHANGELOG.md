@@ -12,6 +12,13 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Menu do usuário: novo item **Apoiar o projeto**, que abre a página do OpenMonetis no GitHub
   Sponsors em outra aba. O README ganhou a seção **Apoie o projeto** e o repositório passa a
   exibir o botão **Sponsor**.
+- Contas: nova opção **Permitir saldo negativo**, desligada por padrão. Com ela ligada na conta de
+  origem, uma transferência é registrada mesmo sem saldo, como no cheque especial, e a conta mostra
+  o saldo negativo normalmente. Veja [transferências](docs/transfers.md#permitir-saldo-negativo).
+- API: contas aceitam e informam `allowNegativeBalance`; em `PUT /accounts/{id}`, omitir o campo
+  mantém o valor atual. Migration `0039_account_negative_balance`.
+- Transferências: as listas de conta de origem e de destino mostram o saldo atual de cada conta,
+  em vermelho quando negativo e oculto no modo privacidade.
 - Importação de lançamentos: cada lançamento importado para uma conta pode ter a própria forma de
   pagamento, escolhida na lista de revisão. A forma escolhida para a importação continua como
   padrão das demais linhas.
@@ -62,15 +69,22 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Alterado
 
-- A confirmação de exclusão de conta avisa que transferências avulsas e recorrentes com outras
-  contas também são removidas.
+- Transferências: quando a conta de origem não tem saldo, a mensagem indica a opção **Permitir saldo
+  negativo** da conta.
+- Transferências: no formulário, origem e destino aparecem em dois cartões ligados por uma seta,
+  cada um tingido com a cor do logo da conta escolhida.
 - Lançamentos recorrentes: a lista de frequências mostra a cadência de cada opção, como "a cada 14
   dias", alinhada à direita do nome.
+- A confirmação de exclusão de conta avisa que transferências avulsas e recorrentes com outras
+  contas também são removidas.
 
 ### Corrigido
 
 - No celular, listas com busca abertas em folha de seleção, como a de categorias, voltam a rolar:
   o gesto ficava preso na lista e a folha não se movia.
+- Transferências: editar a descrição ou a data de uma transferência efetivada de uma conta que
+  ficou negativa por outros lançamentos deixa de ser recusado por saldo insuficiente. Só edições
+  que levam mais ou trocam a conta de origem verificam o saldo de novo.
 - Importação de lançamentos em cartão: linhas já importadas antes deixam de contar no limite do
   cartão, que antes podia recusar a importação mesmo sem nenhuma compra nova acima do limite.
 - Importação de lançamentos: na revisão, o selo **Já importado** fica ao lado da descrição, que é

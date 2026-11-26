@@ -1,10 +1,11 @@
 import { Plus } from "lucide-react";
 
 import { MobileRecordSelect } from "@/components/forms/mobile-record-select";
-
 import { MobileSelectContent as SelectContent } from "@/components/forms/mobile-select-content";
+import { MoneyValue } from "@/components/money-value";
 
 import { SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
 import { EntityOption } from "./transaction-entity-option";
 import { FieldShellControl } from "./transaction-field-shell";
 import type { AccountSelectProps } from "./transaction-form.types";
@@ -12,12 +13,20 @@ import { createValue, noneValue } from "./transaction-form-options";
 
 export function AccountSelect({
   accounts,
+  showBalance = false,
+  triggerClassName,
   value,
   disabled,
   error,
   onChange,
   onCreate,
 }: AccountSelectProps) {
+  const option = (account: AccountSelectProps["accounts"][number] | undefined) => (
+    <EntityOption
+      aside={showBalance && account ? <AccountBalance amount={account.summary.balance} /> : null}
+      entity={account}
+    />
+  );
   return (
     <MobileRecordSelect
       title="Conta"
@@ -26,7 +35,7 @@ export function AccountSelect({
         ...accounts.map((item) => ({
           value: item.id,
           label: item.name,
-          content: <EntityOption entity={item} />,
+          content: option(item),
         })),
       ]}
       createOption={{ value: createValue, label: "Criar conta…" }}
@@ -42,9 +51,9 @@ export function AccountSelect({
       value={value || noneValue}
     >
       <FieldShellControl>
-        <SelectTrigger className="w-full" aria-invalid={error}>
+        <SelectTrigger className={cn("w-full", triggerClassName)} aria-invalid={error}>
           <SelectValue placeholder="Selecione">
-            <EntityOption entity={accounts.find((account) => account.id === value)} />
+            {option(accounts.find((account) => account.id === value))}
           </SelectValue>
         </SelectTrigger>
       </FieldShellControl>
@@ -52,7 +61,7 @@ export function AccountSelect({
         <SelectItem value={noneValue}>Selecione</SelectItem>
         {accounts.map((account) => (
           <SelectItem key={account.id} value={account.id}>
-            <EntityOption entity={account} />
+            {option(account)}
           </SelectItem>
         ))}
         <SelectSeparator />
@@ -62,5 +71,14 @@ export function AccountSelect({
         </SelectItem>
       </SelectContent>
     </MobileRecordSelect>
+  );
+}
+
+function AccountBalance({ amount }: { amount: number }) {
+  return (
+    <MoneyValue
+      amount={amount}
+      className={amount < 0 ? "text-destructive text-xs" : "text-muted-foreground text-xs"}
+    />
   );
 }

@@ -1,0 +1,1 @@
+ALTER TABLE "financial_accounts" ADD COLUMN "allow_negative_balance" boolean DEFAULT false NOT NULL;

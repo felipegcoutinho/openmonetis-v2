@@ -29,6 +29,7 @@ import {
   splitAmountIntoInstallments,
   summarizeTransactionSelection,
   type TransactionSelectionItem,
+  transferEditNeedsBalanceCheck,
 } from "./transactions";
 
 test("transfers conserve cents between distinct source and destination accounts", () => {
@@ -99,6 +100,45 @@ test("transfer balance checks reject overspending, negative balances and nonfini
       InsufficientTransferBalanceError,
     );
   }
+});
+
+test("an account that allows a negative balance accepts any valid transfer amount", () => {
+  for (const availableBalance of [0, -150, 10.01]) {
+    assert.doesNotThrow(() =>
+      assertTransferWithinAvailableBalance({
+        amount: 150,
+        availableBalance,
+        allowsNegativeBalance: true,
+      }),
+    );
+  }
+  for (const amount of [0, -1, NaN, Infinity]) {
+    assert.throws(
+      () =>
+        assertTransferWithinAvailableBalance({
+          amount,
+          availableBalance: 100,
+          allowsNegativeBalance: true,
+        }),
+      InsufficientTransferBalanceError,
+      "an invalid amount is refused even when the balance may go negative",
+    );
+  }
+});
+
+test("editing a settled transfer checks the balance only when it takes more or moves", () => {
+  const previous = { accountId: "checking", amount: -150, isSettled: true };
+  const check = (next: { accountId: string; amount: number }, before = previous) =>
+    transferEditNeedsBalanceCheck({ previous: before, next });
+  assert.equal(check({ accountId: "checking", amount: 150 }), false, "same amount, same account");
+  assert.equal(check({ accountId: "checking", amount: 100 }), false, "a smaller amount");
+  assert.equal(check({ accountId: "checking", amount: 150.01 }), true, "a larger amount");
+  assert.equal(check({ accountId: "savings", amount: 150 }), true, "another source account");
+  assert.equal(
+    check({ accountId: "checking", amount: 150 }, { ...previous, isSettled: false }),
+    true,
+    "settling a pending transfer moves money for the first time",
+  );
 });
 
 test("partial and final refunds consume the remaining original amount exactly", () => {

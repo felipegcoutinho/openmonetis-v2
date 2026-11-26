@@ -15,6 +15,7 @@ const account = {
   logo: null,
   note: null,
   excludeFromBalance: false,
+  allowNegativeBalance: false,
   isArchived: false,
   createdAt: new Date("2026-01-01T00:00:00.000Z"),
   updatedAt: new Date("2026-01-01T00:00:00.000Z"),

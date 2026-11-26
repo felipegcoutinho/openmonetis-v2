@@ -49,6 +49,10 @@ export type FieldShellProps = {
 
 export type AccountSelectProps = {
   accounts: AccountOutput[];
+  /** Shows each account's current balance, as reported by the API. */
+  showBalance?: boolean;
+  /** Extra classes for the trigger, such as a quieter surface inside a tinted card. */
+  triggerClassName?: string;
   value: string;
   disabled: boolean;
   error: boolean;

@@ -540,21 +540,38 @@ export function mergeTransferLegs<
   });
 }
 
+/**
+ * A transfer cannot take more than the source account holds, unless the account allows a
+ * negative balance: then it records what the bank already did, as with an overdraft.
+ */
 export function assertTransferWithinAvailableBalance(input: {
   amount: number;
   availableBalance: number;
+  allowsNegativeBalance?: boolean;
 }) {
+  if (!Number.isFinite(input.amount) || input.amount <= 0) {
+    throw new InsufficientTransferBalanceError();
+  }
+  if (input.allowsNegativeBalance) return;
   const amountCents = toPositiveCents(input.amount);
   const availableBalanceCents = Math.round(Number(input.availableBalance) * 100);
 
-  if (
-    !Number.isFinite(input.amount) ||
-    input.amount <= 0 ||
-    !Number.isFinite(input.availableBalance) ||
-    amountCents > availableBalanceCents
-  ) {
+  if (!Number.isFinite(input.availableBalance) || amountCents > availableBalanceCents) {
     throw new InsufficientTransferBalanceError();
   }
+}
+
+/**
+ * Whether editing a settled transfer must check the balance again: only when it takes more from
+ * the account than before, or takes it from another account. Renaming a transfer of an account
+ * that is already negative is never refused.
+ */
+export function transferEditNeedsBalanceCheck(input: {
+  previous: { accountId: string | null; amount: number; isSettled: boolean };
+  next: { accountId: string; amount: number };
+}) {
+  if (!input.previous.isSettled || input.previous.accountId !== input.next.accountId) return true;
+  return toPositiveCents(input.next.amount) > toPositiveCents(input.previous.amount);
 }
 
 export function toDisplayAmount(amount: string | number) {

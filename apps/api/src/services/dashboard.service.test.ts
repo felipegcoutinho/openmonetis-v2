@@ -126,6 +126,7 @@ function accountBalance(period: string, balance: number) {
     logo: null,
     note: null,
     excludeFromBalance: false,
+    allowNegativeBalance: false,
     isArchived: false,
     summary: { period, openingBalance: balance, income: 0, expenses: 0, netAmount: 0, balance },
     createdAt: "2026-01-01T00:00:00.000Z",

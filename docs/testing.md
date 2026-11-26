@@ -201,7 +201,10 @@ acompanha o destino e que cartões não oferecem transferência. A Caixa de entr
 pelo token do Companion, mostra **Possível correspondência** só na captura com lançamento
 parecido, concilia sem criar lançamento e desfaz o vínculo. Transferências recorrentes são criadas
 pelo formulário com frequência quinzenal, projetam ocorrências a cada 14 dias e só movem saldo
-quando a ocorrência é realizada.
+quando a ocorrência é realizada. Uma transferência maior que o saldo da conta de origem é recusada
+ao ser realizada, com a mensagem que aponta **Permitir saldo negativo**; depois de ligar a opção no
+formulário da conta, o formulário de transferência mostra o aviso, a transferência é realizada e
+a lista de contas mostra o saldo negativo.
 
 Distribuição financeira verifica fluxos e totais, previsões, subcategorias, filtros, exportações
 CSV e PNG, privacidade e visualização mobile. Sua integração verifica isolamento entre usuários,

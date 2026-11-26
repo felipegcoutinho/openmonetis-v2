@@ -326,6 +326,132 @@ test("assembled API protects financial endpoints and persists transfers and refu
       assert.deepEqual(await balances(owner, f.source.id, f.destination.id), [100, 0]);
     });
 
+    await t.test(
+      "an account that allows a negative balance records transfers the bank already made",
+      async () => {
+        // Its own user, so these writes do not consume the shared user's rate limit.
+        const owner = await register();
+        // The example of the request: R$ 0,00 at the source and R$ 200,00 at the destination.
+        const f = await fixture(owner, 0);
+        await data(
+          await request("/transactions", owner, "POST", {
+            ...f.transfer,
+            type: "income",
+            paymentMethod: "pix",
+            name: "Funding",
+            amount: 200,
+            accountId: f.destination.id,
+            categoryId: owner.incomeCategoryId,
+            sourceAccountId: undefined,
+            destinationAccountId: undefined,
+            settledDate: date,
+          }),
+          201,
+        );
+        await error(
+          await request("/transactions", owner, "POST", { ...f.transfer, amount: 150 }),
+          400,
+          "INSUFFICIENT_TRANSFER_BALANCE",
+        );
+        const enabled = await data<Account & { allowNegativeBalance: boolean }>(
+          await request(`/accounts/${f.source.id}`, owner, "PATCH", { allowNegativeBalance: true }),
+        );
+        assert.equal(enabled.allowNegativeBalance, true);
+
+        const transfer = await data<TransactionOutput>(
+          await request("/transactions", owner, "POST", { ...f.transfer, amount: 150 }),
+          201,
+        );
+        assert.deepEqual(await balances(owner, f.source.id, f.destination.id), [-150, 350]);
+
+        // A pending transfer is settled and a settled one is edited to take more.
+        const pending = await data<TransactionOutput>(
+          await request("/transactions", owner, "POST", {
+            ...f.transfer,
+            amount: 10,
+            isSettled: false,
+          }),
+          201,
+        );
+        await data(
+          await request("/transactions/settlement", owner, "PATCH", {
+            ids: [pending.recordId],
+            isSettled: true,
+          }),
+        );
+        await data(
+          await request(`/transactions/${transfer.recordId}`, owner, "PATCH", { amount: 160 }),
+        );
+        assert.deepEqual(await balances(owner, f.source.id, f.destination.id), [-170, 370]);
+
+        // A recurring transfer occurrence is confirmed from the negative account as well.
+        const { isSettled: _settled, ...recurringBody } = f.transfer;
+        const recurring = await data<TransactionOutput>(
+          await request("/transactions", owner, "POST", {
+            ...recurringBody,
+            amount: 5,
+            condition: "recurring",
+            recurrenceFrequency: "monthly",
+          }),
+          201,
+        );
+        await data(
+          await request("/transactions/recurring-occurrences/settlement", owner, "PATCH", {
+            recurringRuleId: recurring.recurringRuleId,
+            purchaseDate: date,
+            isSettled: true,
+            settledDate: date,
+          }),
+        );
+        assert.deepEqual(await balances(owner, f.source.id, f.destination.id), [-175, 375]);
+
+        // A later income brings the balance back without touching the transfers.
+        await data(
+          await request("/transactions", owner, "POST", {
+            ...f.expense,
+            type: "income",
+            name: "Deposit",
+            amount: 175,
+            categoryId: owner.incomeCategoryId,
+          }),
+          201,
+        );
+        assert.deepEqual(await balances(owner, f.source.id, f.destination.id), [0, 375]);
+
+        // With the option off again, transfers already made stay and new ones are checked.
+        await data(
+          await request(`/accounts/${f.source.id}`, owner, "PATCH", {
+            allowNegativeBalance: false,
+          }),
+        );
+        await data(
+          await request("/transactions", owner, "POST", {
+            ...f.expense,
+            name: "Purchase after",
+            amount: 50,
+          }),
+          201,
+        );
+        assert.deepEqual(await balances(owner, f.source.id, f.destination.id), [-50, 375]);
+        await data(
+          await request(`/transactions/${transfer.recordId}`, owner, "PATCH", {
+            name: "Renamed transfer",
+          }),
+        );
+        await error(
+          await request(`/transactions/${transfer.recordId}`, owner, "PATCH", { amount: 160.01 }),
+          400,
+          "INSUFFICIENT_TRANSFER_BALANCE",
+        );
+        await error(
+          await request("/transactions", owner, "POST", { ...f.transfer, amount: 1 }),
+          400,
+          "INSUFFICIENT_TRANSFER_BALANCE",
+        );
+        assert.deepEqual(await balances(owner, f.source.id, f.destination.id), [-50, 375]);
+      },
+    );
+
     await t.test("concurrent transfers cannot spend the same available balance twice", async () => {
       const f = await fixture();
       const outcomes = await Promise.all([

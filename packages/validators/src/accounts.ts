@@ -20,6 +20,9 @@ export const CreateAccountInputSchema = z
     logo: LogoSchema,
     note: z.string().trim().max(1000).nullable().optional(),
     excludeFromBalance: z.boolean().default(false),
+    allowNegativeBalance: z.boolean().default(false).openapi({
+      description: "Transfers from this account may leave its balance below zero",
+    }),
   })
   .openapi("CreateAccountInput");
 
@@ -30,6 +33,10 @@ export const ReplaceAccountInputSchema = z
     logo: LogoSchema,
     note: z.string().trim().max(1000).nullable().optional(),
     excludeFromBalance: z.boolean(),
+    allowNegativeBalance: z.boolean().optional().openapi({
+      description:
+        "Transfers from this account may leave its balance below zero; kept when omitted",
+    }),
     isArchived: z.boolean(),
   })
   .openapi("ReplaceAccountInput");
@@ -130,6 +137,7 @@ export const AccountOutputSchema = z
     logo: z.string().nullable(),
     note: z.string().nullable(),
     excludeFromBalance: z.boolean(),
+    allowNegativeBalance: z.boolean(),
     isArchived: z.boolean(),
     summary: AccountPeriodSummarySchema,
     createdAt: z.iso.datetime(),

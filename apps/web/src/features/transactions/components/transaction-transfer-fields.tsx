@@ -1,4 +1,6 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowDown } from "lucide-react";
+import type { CSSProperties, ReactNode } from "react";
+import { useLogoColors } from "@/hooks/useLogoColors";
 import type { useTransactionForm } from "../useTransactionForm";
 import { AccountSelect } from "./transaction-account-select";
 import { FieldShell } from "./transaction-field-shell";
@@ -22,57 +24,98 @@ export function TransactionTransferFields({
   isSubmitting: boolean;
 }) {
   return (
-    <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-end">
+    <div className="grid">
       <form.Field name="sourceAccountId">
         {(field) => (
-          <FieldShell
-            error={getTransactionFormErrorMessage("sourceAccountId", field.state.meta.errors)}
-            label="Conta de origem"
+          <TransferAccountCard
+            logo={activeAccounts.find((account) => account.id === field.state.value)?.logo}
           >
-            <AccountSelect
-              onCreate={() => {
-                setRelatedAccountField("sourceAccountId");
-                setRelatedRecord("account");
-              }}
-              accounts={activeAccounts.filter(
-                (account) => account.id !== values.destinationAccountId,
-              )}
-              disabled={isSubmitting}
-              error={field.state.meta.errors.length > 0}
-              onChange={field.handleChange}
-              value={field.state.value}
-            />
-          </FieldShell>
+            <FieldShell
+              error={getTransactionFormErrorMessage("sourceAccountId", field.state.meta.errors)}
+              label="Conta de origem"
+            >
+              <AccountSelect
+                showBalance
+                onCreate={() => {
+                  setRelatedAccountField("sourceAccountId");
+                  setRelatedRecord("account");
+                }}
+                accounts={activeAccounts.filter(
+                  (account) => account.id !== values.destinationAccountId,
+                )}
+                disabled={isSubmitting}
+                error={field.state.meta.errors.length > 0}
+                onChange={field.handleChange}
+                triggerClassName={transferAccountTriggerClassName}
+                value={field.state.value}
+              />
+            </FieldShell>
+          </TransferAccountCard>
         )}
       </form.Field>
 
-      <div
-        aria-hidden="true"
-        className="flex h-5 items-center justify-center text-muted-foreground sm:h-9"
-      >
-        <ArrowRight className="size-4 rotate-90 sm:rotate-0" />
+      {/* The arrow overlaps both cards, joining origin and destination into one movement. */}
+      <div aria-hidden="true" className="relative z-10 -my-2.5 flex justify-center">
+        <span className="grid size-8 place-items-center rounded-full border bg-popover text-muted-foreground shadow-xs">
+          <ArrowDown className="size-4" />
+        </span>
       </div>
 
       <form.Field name="destinationAccountId">
         {(field) => (
-          <FieldShell
-            error={getTransactionFormErrorMessage("destinationAccountId", field.state.meta.errors)}
-            label="Conta de destino"
+          <TransferAccountCard
+            logo={activeAccounts.find((account) => account.id === field.state.value)?.logo}
           >
-            <AccountSelect
-              onCreate={() => {
-                setRelatedAccountField("destinationAccountId");
-                setRelatedRecord("account");
-              }}
-              accounts={activeAccounts.filter((account) => account.id !== values.sourceAccountId)}
-              disabled={isSubmitting}
-              error={field.state.meta.errors.length > 0}
-              onChange={field.handleChange}
-              value={field.state.value}
-            />
-          </FieldShell>
+            <FieldShell
+              error={getTransactionFormErrorMessage(
+                "destinationAccountId",
+                field.state.meta.errors,
+              )}
+              label="Conta de destino"
+            >
+              <AccountSelect
+                showBalance
+                onCreate={() => {
+                  setRelatedAccountField("destinationAccountId");
+                  setRelatedRecord("account");
+                }}
+                accounts={activeAccounts.filter((account) => account.id !== values.sourceAccountId)}
+                disabled={isSubmitting}
+                error={field.state.meta.errors.length > 0}
+                onChange={field.handleChange}
+                triggerClassName={transferAccountTriggerClassName}
+                value={field.state.value}
+              />
+            </FieldShell>
+          </TransferAccountCard>
         )}
       </form.Field>
+
+      {activeAccounts.find((account) => account.id === values.sourceAccountId)
+        ?.allowNegativeBalance ? (
+        <p className="mt-2 text-muted-foreground text-xs">
+          Esta conta permite saldo negativo: a transferência é registrada mesmo sem saldo.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** The select inside a tinted card stays a clear, clickable surface. */
+const transferAccountTriggerClassName = "bg-popover shadow-none";
+
+/**
+ * Each side of the transfer is a card tinted with its account's logo color, so origin and
+ * destination read as two different places at a glance. Without a logo it stays neutral.
+ */
+function TransferAccountCard({ children, logo }: { children: ReactNode; logo?: string | null }) {
+  const colors = useLogoColors(logo);
+  return (
+    <div
+      className="min-w-0 rounded-xl border border-[color-mix(in_oklab,var(--account-accent,var(--border))_35%,var(--border))] bg-[color-mix(in_oklab,var(--account-accent,var(--muted))_10%,var(--popover))] p-3 transition-colors duration-300 motion-reduce:transition-none"
+      style={colors ? ({ "--account-accent": colors.backgroundColor } as CSSProperties) : undefined}
+    >
+      {children}
     </div>
   );
 }

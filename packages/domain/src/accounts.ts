@@ -124,6 +124,8 @@ export type AccountCreateDraft = {
   logo: string | null;
   note: string | null;
   excludeFromBalance: boolean;
+  /** Transfers may leave the account below zero, like an overdraft the bank allows. */
+  allowNegativeBalance: boolean;
 };
 
 export type AccountBalanceAdjustmentDraft = {

@@ -37,6 +37,7 @@ type FormValues = {
   logo: string | null;
   note: string;
   excludeFromBalance: boolean;
+  allowNegativeBalance: boolean;
   isArchived: boolean;
 };
 
@@ -47,6 +48,7 @@ function getInitialValues(account?: AccountOutput | null): FormValues {
     logo: account?.logo ?? null,
     note: account?.note ?? "",
     excludeFromBalance: account?.excludeFromBalance ?? false,
+    allowNegativeBalance: account?.allowNegativeBalance ?? false,
     isArchived: account?.isArchived ?? false,
   };
 }
@@ -72,6 +74,7 @@ export function AccountForm(props: AccountFormProps) {
         logo: value.logo || null,
         note: value.note.trim() || null,
         excludeFromBalance: value.excludeFromBalance,
+        allowNegativeBalance: value.allowNegativeBalance,
       };
       const submit = getAccountSubmit(props, baseInput, value.isArchived);
 
@@ -262,6 +265,34 @@ export function AccountForm(props: AccountFormProps) {
               >
                 Desconsiderar do saldo total (útil para contas de investimento ou reserva)
               </Label>
+            </div>
+          )}
+        </form.Field>
+        <form.Field name="allowNegativeBalance">
+          {(field) => (
+            <div className="flex items-start gap-2">
+              <Checkbox
+                aria-describedby={`${fieldId(field.name)}-description`}
+                checked={field.state.value}
+                id={fieldId(field.name)}
+                name={field.name}
+                onBlur={field.handleBlur}
+                onCheckedChange={(checked) => field.handleChange(checked === true)}
+              />
+              <div className="grid gap-0.5">
+                <Label
+                  className="cursor-pointer font-normal leading-tight"
+                  htmlFor={fieldId(field.name)}
+                >
+                  Permitir saldo negativo
+                </Label>
+                <p
+                  className="text-muted-foreground text-xs"
+                  id={`${fieldId(field.name)}-description`}
+                >
+                  Transferências podem deixar esta conta negativa, como no cheque especial.
+                </p>
+              </div>
             </div>
           )}
         </form.Field>

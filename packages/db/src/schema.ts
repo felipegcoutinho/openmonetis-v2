@@ -489,6 +489,7 @@ export const financialAccounts = pgTable(
     logo: varchar("logo", { length: 255 }),
     note: text("note"),
     excludeFromBalance: boolean("exclude_from_balance").notNull().default(false),
+    allowNegativeBalance: boolean("allow_negative_balance").notNull().default(false),
     isArchived: boolean("is_archived").notNull().default(false),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at")

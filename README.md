@@ -158,6 +158,8 @@ detalhes e as convenções no [`guia de arquitetura`](docs/architecture.md).
 - [`docs/environment-variables.md`](docs/environment-variables.md): configuração dos serviços e integrações;
 - [`docs/recurring-transactions.md`](docs/recurring-transactions.md): séries, versões, ocorrências e ações de recorrência;
 - [`docs/settlements.md`](docs/settlements.md): baixas efetivas, extratos e contas a pagar;
+- [`docs/transfers.md`](docs/transfers.md): transferências entre contas, verificação de saldo e
+  saldo negativo permitido;
 - [`docs/calendar.md`](docs/calendar.md): calendário de vencimentos, faturas e tarefas do mês;
 - [`docs/budgets.md`](docs/budgets.md): limites do mês, orçamentos recorrentes e ajustes mensais;
 - [`docs/person-reports.md`](docs/person-reports.md): extrato mensal de cada pessoa externa;

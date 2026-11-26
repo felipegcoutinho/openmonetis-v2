@@ -378,7 +378,8 @@ const transactionMutationErrorMessages: Record<string, string> = {
   SETTLEMENT_DATE_FUTURE: "A data do pagamento não pode estar no futuro.",
   validation_error: "Revise os campos destacados e tente novamente.",
   CARD_LIMIT_EXCEEDED: "O valor ultrapassa o limite disponível do cartão.",
-  INSUFFICIENT_TRANSFER_BALANCE: "O valor ultrapassa o saldo disponível da conta de origem.",
+  INSUFFICIENT_TRANSFER_BALANCE:
+    "O valor ultrapassa o saldo da conta de origem. Para registrar mesmo assim, ative “Permitir saldo negativo” na conta.",
   INVOICE_ALREADY_PAID: "A fatura selecionada já foi paga. Escolha outra fatura.",
   SOURCE_RECURRING_TRANSACTION_UNSUPPORTED:
     "Capturas e lançamentos compartilhados não podem virar recorrências. Escolha única ou parcelada.",
