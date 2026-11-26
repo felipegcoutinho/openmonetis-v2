@@ -290,7 +290,9 @@ export function TransactionsContainer({
               isSettled
                 ? item?.type === "income"
                   ? "Recebimento registrado"
-                  : "Pagamento registrado"
+                  : item?.type === "transfer"
+                    ? "Transferência confirmada"
+                    : "Pagamento registrado"
                 : "Lançamento marcado em aberto",
             );
           } catch {

@@ -11,4 +11,6 @@ export const accountPaymentMethods = [
   "bank_transfer",
 ] as const;
 
+export type AccountPaymentMethod = (typeof accountPaymentMethods)[number];
+
 export const formatDate = (value: string) => formatDateInBrazil(dateOnlyToSafeInstant(value), {});

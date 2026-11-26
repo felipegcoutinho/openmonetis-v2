@@ -23,6 +23,7 @@ import {
   settlementEvents,
   type Transaction,
   transactionAttachments,
+  transactionImportReconciliations,
   transactionRefunds,
   transactionSplits,
   transactions,
@@ -30,6 +31,7 @@ import {
 } from "@openmonetis/db";
 import { createEstablishmentNameKey } from "@openmonetis/domain/establishments";
 import { selectNewExternalExpenseAssignmentKeys } from "@openmonetis/domain/external-expenses";
+import { importReconcilableOrigins } from "@openmonetis/domain/reconciliation";
 import { planRecurringScheduleChange } from "@openmonetis/domain/recurring-transactions";
 import { SettlementError } from "@openmonetis/domain/settlements";
 import {
@@ -48,6 +50,7 @@ import {
   isNull,
   lte,
   ne,
+  notExists,
   notInArray,
   notLike,
   or,
@@ -237,6 +240,7 @@ async function confirmTransactionSource(
     .set({
       status: "processed",
       transactionId,
+      resolution: "created",
       processedAt: confirmation.confirmedAt,
       discardedAt: null,
       updatedAt: confirmation.confirmedAt,
@@ -692,6 +696,7 @@ export async function insertTransactionRefundForUser(data: {
   return refundId ? findTransactionByIdForUser(refundId, data.userId) : null;
 }
 
+/** External IDs of a source already imported, as a new transaction or as a reconciled one. */
 export async function listImportedExternalIdsForUser(
   userId: string,
   sourceFingerprint: string,
@@ -699,18 +704,166 @@ export async function listImportedExternalIdsForUser(
 ) {
   if (!externalIds.length) return [];
 
-  const rows = await db
-    .select({ externalId: transactions.importExternalId })
+  const [created, reconciled] = await Promise.all([
+    db
+      .select({ externalId: transactions.importExternalId })
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          eq(transactions.importSourceFingerprint, sourceFingerprint),
+          inArray(transactions.importExternalId, externalIds),
+        ),
+      ),
+    db
+      .select({ externalId: transactionImportReconciliations.externalId })
+      .from(transactionImportReconciliations)
+      .where(
+        and(
+          eq(transactionImportReconciliations.userId, userId),
+          eq(transactionImportReconciliations.sourceFingerprint, sourceFingerprint),
+          inArray(transactionImportReconciliations.externalId, externalIds),
+        ),
+      ),
+  ]);
+
+  return [...new Set([...created, ...reconciled].map((row) => row.externalId as string))];
+}
+
+export type ImportReconciliationCandidateRecord = {
+  id: string;
+  name: string;
+  type: Transaction["type"];
+  origin: Transaction["origin"];
+  amount: string;
+  purchaseDate: Date;
+  isSettled: boolean | null;
+  settledAmount: string | null;
+  settledDate: Date | null;
+  accountId: string | null;
+  cardId: string | null;
+};
+
+const importReconciliationCandidateColumns = {
+  id: transactions.id,
+  name: transactions.name,
+  type: transactions.type,
+  origin: transactions.origin,
+  amount: transactions.amount,
+  purchaseDate: transactions.purchaseDate,
+  isSettled: transactions.isSettled,
+  settledAmount: transactions.settledAmount,
+  settledDate: transactions.settledDate,
+  accountId: transactions.accountId,
+  cardId: transactions.cardId,
+};
+
+/**
+ * Transactions of the import destination a statement row may correspond to: movements the bank
+ * also shows, in the date window by purchase or settlement, not yet reconciled with another row.
+ */
+export async function listImportReconciliationCandidatesForUser(
+  userId: string,
+  input: { destinationType: "account" | "card"; destinationId: string; from: Date; to: Date },
+): Promise<ImportReconciliationCandidateRecord[]> {
+  return db
+    .select(importReconciliationCandidateColumns)
     .from(transactions)
     .where(
       and(
         eq(transactions.userId, userId),
-        eq(transactions.importSourceFingerprint, sourceFingerprint),
-        inArray(transactions.importExternalId, externalIds),
+        input.destinationType === "account"
+          ? eq(transactions.accountId, input.destinationId)
+          : eq(transactions.cardId, input.destinationId),
+        inArray(transactions.origin, [...importReconcilableOrigins]),
+        or(
+          and(gte(transactions.purchaseDate, input.from), lte(transactions.purchaseDate, input.to)),
+          and(gte(transactions.settledDate, input.from), lte(transactions.settledDate, input.to)),
+        ),
+        notExists(
+          db
+            .select({ id: transactionImportReconciliations.id })
+            .from(transactionImportReconciliations)
+            .where(
+              and(
+                eq(transactionImportReconciliations.userId, userId),
+                eq(transactionImportReconciliations.transactionId, transactions.id),
+              ),
+            ),
+        ),
+      ),
+    )
+    .orderBy(asc(transactions.purchaseDate), asc(transactions.id));
+}
+
+/** The chosen transactions as they are now, for revalidating a reconciliation before writing. */
+export async function listImportReconciliationTargetsForUser(userId: string, ids: string[]) {
+  if (!ids.length) return [];
+  return db
+    .select({
+      ...importReconciliationCandidateColumns,
+      reconciliationId: transactionImportReconciliations.id,
+    })
+    .from(transactions)
+    .leftJoin(
+      transactionImportReconciliations,
+      and(
+        eq(transactionImportReconciliations.userId, userId),
+        eq(transactionImportReconciliations.transactionId, transactions.id),
+      ),
+    )
+    .where(and(eq(transactions.userId, userId), inArray(transactions.id, ids)));
+}
+
+export async function markImportReconciliationSettledForUser(input: {
+  userId: string;
+  batchId: string;
+  transactionId: string;
+  settledAmount: number;
+  settledDate: Date;
+}) {
+  await db
+    .update(transactionImportReconciliations)
+    .set({
+      settledByImport: true,
+      settledAmount: input.settledAmount.toFixed(2),
+      settledDate: input.settledDate,
+    })
+    .where(
+      and(
+        eq(transactionImportReconciliations.userId, input.userId),
+        eq(transactionImportReconciliations.batchId, input.batchId),
+        eq(transactionImportReconciliations.transactionId, input.transactionId),
       ),
     );
+}
 
-  return rows.map((row) => row.externalId as string);
+export async function listImportBatchReconciliationsForUser(batchId: string, userId: string) {
+  return db
+    .select({
+      transactionId: transactionImportReconciliations.transactionId,
+      settledByImport: transactionImportReconciliations.settledByImport,
+      settledAmount: transactionImportReconciliations.settledAmount,
+      settledDate: transactionImportReconciliations.settledDate,
+      currentIsSettled: transactions.isSettled,
+      currentSettledAmount: transactions.settledAmount,
+      currentSettledDate: transactions.settledDate,
+      currentAccountId: transactions.accountId,
+    })
+    .from(transactionImportReconciliations)
+    .innerJoin(
+      transactions,
+      and(
+        eq(transactions.id, transactionImportReconciliations.transactionId),
+        eq(transactions.userId, userId),
+      ),
+    )
+    .where(
+      and(
+        eq(transactionImportReconciliations.userId, userId),
+        eq(transactionImportReconciliations.batchId, batchId),
+      ),
+    );
 }
 
 export async function listImportCategoryMappingsForUser(userId: string, descriptionKeys: string[]) {
@@ -735,18 +888,57 @@ export async function listImportCategoryMappingsForUser(userId: string, descript
     );
 }
 
+export class ImportReconciliationConflictError extends Error {
+  constructor() {
+    super("A reconciled transaction or statement row is already linked");
+    this.name = "ImportReconciliationConflictError";
+  }
+}
+
 export async function insertImportedTransactions(
   data: TransactionCreateRecord[],
   mappings: { userId: string; descriptionKey: string; categoryId: string }[],
+  reconciliations: Array<{
+    userId: string;
+    batchId: string;
+    transactionId: string;
+    sourceFingerprint: string;
+    externalId: string | null;
+  }> = [],
+  /** Transfer pairs with the statement's own leg first; the other leg follows only if it lands. */
+  transferPairs: Array<[TransactionCreateRecord, TransactionCreateRecord]> = [],
 ) {
-  if (!data.length) return [];
+  if (!data.length && !reconciliations.length && !transferPairs.length) return [];
 
   return db.transaction(async (databaseTransaction) => {
-    const inserted = await databaseTransaction
-      .insert(transactions)
-      .values(data)
-      .onConflictDoNothing()
-      .returning({ id: transactions.id });
+    if (reconciliations.length) {
+      try {
+        await databaseTransaction.insert(transactionImportReconciliations).values(reconciliations);
+      } catch (error) {
+        const cause = error as { code?: string; cause?: { code?: string } };
+        if (cause.code === "23505" || cause.cause?.code === "23505")
+          throw new ImportReconciliationConflictError();
+        throw error;
+      }
+    }
+    const inserted = data.length
+      ? await databaseTransaction
+          .insert(transactions)
+          .values(data)
+          .onConflictDoNothing()
+          .returning({ id: transactions.id })
+      : [];
+    for (const [statementLeg, otherLeg] of transferPairs) {
+      // A concurrent import of the same row keeps the first one: never leave a lone other leg.
+      const [landed] = await databaseTransaction
+        .insert(transactions)
+        .values(statementLeg)
+        .onConflictDoNothing()
+        .returning({ id: transactions.id });
+      if (!landed) continue;
+      await databaseTransaction.insert(transactions).values(otherLeg);
+      inserted.push(landed);
+    }
 
     if (mappings.length) {
       await databaseTransaction
@@ -762,11 +954,27 @@ export async function insertImportedTransactions(
   });
 }
 
+/**
+ * Removes what the batch created and releases what it reconciled. Reconciled transactions belong
+ * to the user and are never deleted here; settlements made by the import are undone beforehand.
+ */
 export async function deleteTransactionImportBatchForUser(batchId: string, userId: string) {
-  return db
-    .delete(transactions)
-    .where(and(eq(transactions.importBatchId, batchId), eq(transactions.userId, userId)))
-    .returning({ id: transactions.id });
+  return db.transaction(async (databaseTransaction) => {
+    const unlinked = await databaseTransaction
+      .delete(transactionImportReconciliations)
+      .where(
+        and(
+          eq(transactionImportReconciliations.batchId, batchId),
+          eq(transactionImportReconciliations.userId, userId),
+        ),
+      )
+      .returning({ transactionId: transactionImportReconciliations.transactionId });
+    const deleted = await databaseTransaction
+      .delete(transactions)
+      .where(and(eq(transactions.importBatchId, batchId), eq(transactions.userId, userId)))
+      .returning({ id: transactions.id });
+    return { deleted, unlinked };
+  });
 }
 
 export async function insertTransactionsWithSplits(
@@ -1114,6 +1322,11 @@ export async function listSettledRecurringBoletoOccurrencesByPaymentDateForUser(
     );
 }
 
+export type RecurringTransferBalanceCheck = {
+  period: string;
+  snapshot: { displayed: number; persisted: number };
+};
+
 export async function settleRecurringOccurrenceForUser(
   recurringRuleId: string,
   purchaseDate: Date,
@@ -1122,6 +1335,7 @@ export async function settleRecurringOccurrenceForUser(
   settledDate: Date | null,
   accountId?: string,
   amount?: number,
+  transferBalance?: RecurringTransferBalanceCheck,
 ) {
   return settleRecurringTransaction({
     id: recurringRuleId,
@@ -1131,6 +1345,18 @@ export async function settleRecurringOccurrenceForUser(
     date: settledDate ?? new Date(),
     accountId,
     amount,
+    assertTransferBalance: transferBalance
+      ? async (transaction, sourceAccountId, transferAmount) => {
+          await lockTransferSourceAccounts(transaction, userId, [sourceAccountId]);
+          await assertSufficientTransferBalance(transaction, {
+            userId,
+            sourceAccountId,
+            amount: transferAmount,
+            balanceSnapshot: transferBalance.snapshot,
+            period: transferBalance.period,
+          });
+        }
+      : undefined,
   });
 }
 
@@ -2289,6 +2515,8 @@ export async function updateRecurringRuleWithSplitsForUser(
       "personId",
       "accountId",
       "cardId",
+      "sourceAccountId",
+      "destinationAccountId",
       "dueDate",
       "dueDateRuleExcluded",
 

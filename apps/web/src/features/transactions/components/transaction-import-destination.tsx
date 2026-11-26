@@ -24,8 +24,10 @@ export function TransactionImportDestination({
   isCard,
   selectedAccount,
   selectedCard,
+  onDestinationChange,
 }: {
   form: ReturnType<typeof useTransactionImportReview>["form"];
+  onDestinationChange: ReturnType<typeof useTransactionImportReview>["refreshMatches"];
   accounts: Props["accounts"];
   cards: Props["cards"];
   isCard: boolean;
@@ -39,7 +41,7 @@ export function TransactionImportDestination({
           Escolha onde registrar os lançamentos
         </h3>
         <p className="text-muted-foreground text-xs">
-          Estes dados serão usados em todos os lançamentos importados.
+          A conta ou o cartão vale para todos os lançamentos importados.
         </p>
       </div>
       <div className="grid gap-4 md:grid-cols-2">
@@ -54,6 +56,7 @@ export function TransactionImportDestination({
                     "paymentMethod",
                     next.startsWith("card:") ? "credit_card" : "pix",
                   );
+                  void onDestinationChange(next);
                 }}
                 value={field.state.value}
               >
@@ -106,7 +109,7 @@ export function TransactionImportDestination({
                   <SelectTrigger className="h-auto min-h-14 w-full px-3 py-2">
                     <SelectValue>
                       <TextOption
-                        description="Aplicada aos lançamentos desta importação"
+                        description="Padrão da importação; ajuste exceções na lista"
                         label={paymentMethodLabels[field.state.value]}
                       />
                     </SelectValue>

@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
 import {
   assertInboxItemTransition,
+  assertInboxItemUnlink,
   type InboxClearableStatus,
+  type InboxItemResolution,
   type InboxItemStatus,
   InboxTransitionError,
   isInboxNotificationTimestampAllowed,
@@ -9,11 +11,20 @@ import {
   summarizePendingInboxBySource,
 } from "@openmonetis/domain/inbox";
 import { resolveInboxRules } from "@openmonetis/domain/inbox-rules";
+import {
+  getReconciliationWindow,
+  isInboxReconcilable,
+  rankReconciliationCandidates,
+} from "@openmonetis/domain/reconciliation";
+import type { TransactionOrigin } from "@openmonetis/domain/transactions";
+import { getCurrentDateInBrazil } from "@openmonetis/shared/date-time";
 import type {
   CompanionInboxItemInput,
   DiscardInboxItemsOutput,
   InboxItemOutput,
   InboxItemSummaryOutput,
+  InboxMatchesOutput,
+  InboxMatchStatusOutput,
   InboxPageOutput,
   InboxSnapshotOutput,
   ListInboxItemsQuery,
@@ -37,6 +48,7 @@ export type InboxItemRecord = {
   payloadFingerprint: string;
   status: InboxItemStatus;
   transactionId: string | null;
+  resolution: InboxItemResolution | null;
   processedAt: Date | null;
   discardedAt: Date | null;
   createdAt: Date;
@@ -45,8 +57,29 @@ export type InboxItemRecord = {
 
 type InboxItemDraft = Omit<
   InboxItemRecord,
-  "id" | "status" | "transactionId" | "processedAt" | "discardedAt" | "createdAt" | "updatedAt"
+  | "id"
+  | "status"
+  | "transactionId"
+  | "resolution"
+  | "processedAt"
+  | "discardedAt"
+  | "createdAt"
+  | "updatedAt"
 >;
+
+export type InboxReconciliationCandidateRecord = {
+  id: string;
+  name: string;
+  type: "income" | "expense" | "transfer";
+  paymentMethod: TransactionOutput["paymentMethod"];
+  amount: string;
+  purchaseDate: Date;
+  isSettled: boolean | null;
+  settledAmount: string | null;
+  settledDate: Date | null;
+  accountName: string | null;
+  cardName: string | null;
+};
 
 export type InboxRepository = {
   insertOrFind(draft: InboxItemDraft): Promise<{
@@ -76,18 +109,36 @@ export type InboxRepository = {
     pendingCount: number;
   }>;
   findByIdForUser(id: string, userId: string): Promise<InboxItemRecord | null>;
-  transactionExistsForUser(transactionId: string, userId: string): Promise<boolean>;
+  /** The user's transaction as a reconciliation target, or null when it is not theirs. */
+  findReconciliationTargetForUser(
+    transactionId: string,
+    userId: string,
+  ): Promise<{ origin: TransactionOrigin; type: TransactionOutput["type"]; amount: string } | null>;
   transitionForUser(input: {
     id: string;
     userId: string;
     expectedStatus: InboxItemStatus;
     targetStatus: InboxItemStatus;
     transactionId?: string | null;
+    resolution?: InboxItemResolution;
+    changedAt: Date;
+  }): Promise<InboxItemRecord | null | "transaction_already_linked">;
+  unlinkForUser(input: {
+    id: string;
+    userId: string;
     changedAt: Date;
   }): Promise<InboxItemRecord | null>;
+  listPendingByIdsForUser(ids: string[], userId: string): Promise<InboxItemRecord[]>;
+  /** Transactions whose expected or settled amount is one of `amounts`, dated in the window. */
+  listReconciliationCandidatesForUser(
+    userId: string,
+    input: { amounts: number[]; from: string; to: string; limit: number },
+  ): Promise<InboxReconciliationCandidateRecord[]>;
   deleteForUser(id: string, userId: string): Promise<boolean>;
   deleteByStatusForUser(status: InboxClearableStatus, userId: string): Promise<number>;
 };
+
+const reconciliationCandidateLimit = 50;
 
 type InboxIngestionContext = {
   deviceTokenId: string;
@@ -270,12 +321,82 @@ export function createInboxService(
       return transition(id, userId, "pending");
     },
 
+    /** Links the capture to a transaction the user already registered, without creating one. */
     async process(id: string, transactionId: string, userId: string) {
-      const ownedTransaction = await repository.transactionExistsForUser(transactionId, userId);
-      if (!ownedTransaction) {
+      const target = await repository.findReconciliationTargetForUser(transactionId, userId);
+      if (!target) {
         throw notFound("Transaction not found", "transaction_not_found");
       }
-      return transition(id, userId, "processed", transactionId);
+      // Only what listMatches could offer is accepted, whatever the client sends.
+      if (!isInboxReconcilable({ ...target, amount: Number(target.amount) })) {
+        throw badRequest(
+          "The transaction cannot be linked to a capture",
+          "inbox_transaction_not_reconcilable",
+        );
+      }
+      return transition(id, userId, "processed", transactionId, "reconciled");
+    },
+
+    async unlink(id: string, userId: string) {
+      const current = await findItem(id, userId, repository);
+      try {
+        assertInboxItemUnlink(current.status, current.resolution);
+      } catch (error) {
+        if (!(error instanceof InboxTransitionError)) throw error;
+        throw conflict(error.message, error.code);
+      }
+      const updated = await repository.unlinkForUser({ id, userId, changedAt: now() });
+      if (!updated) {
+        throw conflict("The inbox item changed. Reload and try again", "inbox_item_state_conflict");
+      }
+      return toSummaryOutput(updated);
+    },
+
+    async listMatches(id: string, userId: string): Promise<InboxMatchesOutput> {
+      const current = await findItem(id, userId, repository);
+      assertAllowedTransition(current.status, "processed");
+      if (current.parsedAmount === null) return { status: "none", candidates: [] };
+
+      const ranked = await rankCaptureCandidates(current, Number(current.parsedAmount), userId);
+      return {
+        status: ranked.status,
+        candidates: ranked.matches.map(({ candidate, referenceDate, dayDistance }) => ({
+          transactionId: candidate.id,
+          name: candidate.name,
+          type: candidate.type,
+          paymentMethod: candidate.paymentMethod,
+          amount: Math.abs(candidate.amount),
+          purchaseDate: candidate.purchaseDate,
+          isSettled: candidate.isSettled,
+          settledAmount:
+            candidate.settledAmount === null ? null : Math.abs(candidate.settledAmount),
+          settledDate: candidate.settledDate,
+          accountName: candidate.accountName,
+          cardName: candidate.cardName,
+          referenceDate,
+          dayDistance,
+        })),
+      };
+    },
+
+    /**
+     * Tells, for a page of pending captures, whether each one has an existing transaction that
+     * may correspond, so the list can show it before the user opens the review.
+     */
+    async listMatchStatuses(ids: string[], userId: string): Promise<InboxMatchStatusOutput> {
+      const items = (await repository.listPendingByIdsForUser(ids, userId)).flatMap((item) =>
+        item.parsedAmount === null ? [] : [{ item, amount: Number(item.parsedAmount) }],
+      );
+      // Each capture reads its own window: a shared read for the page would have to be capped,
+      // and a cap silently drops the candidates of some captures.
+      return {
+        items: await Promise.all(
+          items.map(async ({ item, amount }) => {
+            const ranked = await rankCaptureCandidates(item, amount, userId);
+            return { id: item.id, status: ranked.status, candidateCount: ranked.matches.length };
+          }),
+        ),
+      };
     },
 
     async confirm(id: string, input: TransactionInput, userId: string) {
@@ -303,11 +424,25 @@ export function createInboxService(
     },
   };
 
+  /** Existing transactions a capture may be, best first, within the reconciliation window. */
+  async function rankCaptureCandidates(item: InboxItemRecord, amount: number, userId: string) {
+    const target = toReconciliationTarget(item, amount);
+    const window = getReconciliationWindow([target.date]);
+    const records = await repository.listReconciliationCandidatesForUser(userId, {
+      amounts: [amount],
+      from: window.from,
+      to: window.to,
+      limit: reconciliationCandidateLimit,
+    });
+    return rankReconciliationCandidates(target, records.map(toReconciliationCandidate));
+  }
+
   async function transition(
     id: string,
     userId: string,
     targetStatus: InboxItemStatus,
     transactionId: string | null = null,
+    resolution?: InboxItemResolution,
   ): Promise<InboxItemSummaryOutput> {
     const current = await findItem(id, userId, repository);
     assertAllowedTransition(current.status, targetStatus);
@@ -318,8 +453,15 @@ export function createInboxService(
       expectedStatus: current.status,
       targetStatus,
       transactionId,
+      ...(resolution ? { resolution } : {}),
       changedAt: now(),
     });
+    if (updated === "transaction_already_linked") {
+      throw conflict(
+        "The transaction is already linked to another capture",
+        "inbox_transaction_already_linked",
+      );
+    }
     if (!updated) {
       throw conflict("The inbox item changed. Reload and try again", "inbox_item_state_conflict");
     }
@@ -412,6 +554,7 @@ function toSummaryOutput(record: InboxItemRecord): InboxItemSummaryOutput {
     parsedAmount: record.parsedAmount === null ? null : Number(record.parsedAmount),
     status: record.status,
     transactionId: record.transactionId,
+    resolution: record.resolution,
     processedAt: record.processedAt?.toISOString() ?? null,
     discardedAt: record.discardedAt?.toISOString() ?? null,
     createdAt: record.createdAt.toISOString(),
@@ -419,4 +562,27 @@ function toSummaryOutput(record: InboxItemRecord): InboxItemSummaryOutput {
   };
 }
 
+function toDateString(value: Date) {
+  return value.toISOString().slice(0, 10);
+}
+
 export type InboxService = ReturnType<typeof createInboxService>;
+
+function toReconciliationTarget(item: InboxItemRecord, amount: number) {
+  return {
+    amount,
+    date: getCurrentDateInBrazil(item.notificationTimestamp),
+    description: item.parsedName,
+  };
+}
+
+function toReconciliationCandidate(record: InboxReconciliationCandidateRecord) {
+  return {
+    ...record,
+    amount: Number(record.amount),
+    purchaseDate: toDateString(record.purchaseDate),
+    isSettled: record.isSettled === true,
+    settledAmount: record.settledAmount === null ? null : Number(record.settledAmount),
+    settledDate: record.settledDate ? toDateString(record.settledDate) : null,
+  };
+}

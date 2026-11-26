@@ -166,8 +166,9 @@ export function AccountCard({
             <AlertDialogTitle>Excluir conta permanentemente?</AlertDialogTitle>
             <AlertDialogDescription>
               Todos os lançamentos, recorrências, pagamentos e cartões vinculados à conta &quot;
-              {account.name}&quot; serão removidos. Isso alterará saldos, receitas, despesas e
-              outros cálculos financeiros. Esta ação não pode ser desfeita.
+              {account.name}&quot; serão removidos, inclusive transferências avulsas e recorrentes
+              com outras contas, que também saem dessas contas. Isso alterará saldos, receitas,
+              despesas e outros cálculos financeiros. Esta ação não pode ser desfeita.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

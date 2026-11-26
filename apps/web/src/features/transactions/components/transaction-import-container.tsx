@@ -8,16 +8,19 @@ import { categoriesQueryOptions } from "@/features/categories/categories.queries
 import { peopleQueryOptions } from "@/features/people/people.queries";
 import {
   useImportTransactionsMutation,
+  useMatchTransactionImportMutation,
   usePreviewTransactionImportMutation,
   useTransactionImportTemplateMutation,
   useUndoTransactionImportMutation,
 } from "../transactions.mutations";
+import { describeImportResult } from "../transactions.presentation";
 import { TransactionImportScreen } from "./transaction-import-screen";
 
 export function TransactionImportContainer() {
   const navigate = useNavigate();
   const preview = usePreviewTransactionImportMutation();
   const importMutation = useImportTransactionsMutation();
+  const matchMutation = useMatchTransactionImportMutation();
   const undoMutation = useUndoTransactionImportMutation();
   const templateMutation = useTransactionImportTemplateMutation();
   const [accounts, cards, categories, people] = useQueries({
@@ -40,13 +43,10 @@ export function TransactionImportContainer() {
         const result = await importMutation.mutateAsync(input);
         onImported();
         await navigate({ to: "/transactions" });
-        toast.success(
-          result.skipped
-            ? `${result.imported} importados e ${result.skipped} duplicados ignorados`
-            : `${result.imported} lançamentos importados`,
-          {
-            duration: 8000,
-            action: result.imported
+        toast.success(describeImportResult(result), {
+          duration: 8000,
+          action:
+            result.imported || result.reconciled
               ? {
                   label: "Desfazer",
                   onClick: () => {
@@ -57,10 +57,10 @@ export function TransactionImportContainer() {
                   },
                 }
               : undefined,
-          },
-        );
+        });
       }}
       onPreview={(file) => preview.mutateAsync(file)}
+      onMatch={(input) => matchMutation.mutateAsync(input)}
       onDownloadTemplate={() => templateMutation.mutateAsync()}
       people={people.data?.filter((person) => person.status === "active") ?? []}
       isImporting={importMutation.isPending}

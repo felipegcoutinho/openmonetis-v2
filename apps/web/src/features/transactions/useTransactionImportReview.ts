@@ -8,14 +8,21 @@ import { useForm } from "@tanstack/react-form";
 
 import { useRef, useState } from "react";
 import {
+  applyImportMatch,
   findCategoryByImportedName,
+  fitRowToDestination,
   getCommonRowValue,
+  getImportTransferDirection,
   haveDifferentRowValues,
 } from "./components/transaction-import-review";
-import type { Props, ReviewRow } from "./components/transaction-import-screen.types";
+import type {
+  ImportRowMatch,
+  Props,
+  ReviewRow,
+} from "./components/transaction-import-screen.types";
 import {
+  type AccountPaymentMethod,
   acceptedExtensions,
-  type accountPaymentMethods,
 } from "./components/transaction-import-screen-options";
 import { getTransactionMutationErrorMessage } from "./transactions.presentation";
 
@@ -23,9 +30,13 @@ export function useTransactionImportReview({
   categories,
   people,
   onPreview,
+  onMatch,
   onDownloadTemplate,
   onImport,
 }: Props) {
+  const matchRequestRef = useRef(0);
+  const [matchesByRow, setMatchesByRow] = useState<ReadonlyMap<string, ImportRowMatch>>(new Map());
+  const [isMatching, setIsMatching] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const importCompletedRef = useRef(false);
   const [preview, setPreview] = useState<TransactionImportPreview | null>(null);
@@ -38,7 +49,7 @@ export function useTransactionImportReview({
   const form = useForm({
     defaultValues: {
       destination: "",
-      paymentMethod: "pix" as (typeof accountPaymentMethods)[number] | "credit_card",
+      paymentMethod: "pix" as AccountPaymentMethod | "credit_card",
       invoicePeriod: getCurrentPeriodInBrazil(),
     },
     onSubmit: async ({ value }) => {
@@ -58,18 +69,48 @@ export function useTransactionImportReview({
         invoicePeriod: destinationType === "card" ? value.invoicePeriod : null,
         rows: rows
           .filter((row) => row.selected)
-          .map((row) => ({
-            externalId: row.externalId,
-            purchaseDate: row.purchaseDate,
-            amount: row.amount,
-            name: row.name,
-            type: row.type,
-            personId: row.personId,
-            categoryId: row.categoryId,
-          })),
+          .map((row) =>
+            row.type === "transfer"
+              ? {
+                  externalId: row.externalId,
+                  purchaseDate: row.purchaseDate,
+                  amount: row.amount,
+                  name: row.name,
+                  type: row.type,
+                  resolution: "create" as const,
+                  personId: row.personId,
+                  transferDirection: getImportTransferDirection(row),
+                  transferAccountId: row.transferAccountId || undefined,
+                }
+              : row.reconcileTransactionId
+                ? {
+                    externalId: row.externalId,
+                    purchaseDate: row.purchaseDate,
+                    amount: row.amount,
+                    name: row.name,
+                    type: row.type,
+                    resolution: "reconcile" as const,
+                    reconcileTransactionId: row.reconcileTransactionId,
+                  }
+                : {
+                    externalId: row.externalId,
+                    purchaseDate: row.purchaseDate,
+                    amount: row.amount,
+                    name: row.name,
+                    type: row.type,
+                    resolution: "create" as const,
+                    personId: row.personId,
+                    categoryId: row.categoryId,
+                    ...(destinationType === "account" && row.paymentMethod
+                      ? { paymentMethod: row.paymentMethod }
+                      : {}),
+                  },
+          ),
       });
       if (!parsed.success) {
-        setError("Preencha a conta, a pessoa e a categoria dos lançamentos selecionados.");
+        setError(
+          "Preencha a conta, a pessoa e a categoria (ou a conta da transferência) dos lançamentos selecionados.",
+        );
         return;
       }
       setError(null);
@@ -85,7 +126,12 @@ export function useTransactionImportReview({
   });
 
   const selectedRows = rows.filter((row) => row.selected);
-  const incompleteRows = selectedRows.filter((row) => !row.personId || !row.categoryId);
+  const incompleteRows = selectedRows.filter((row) =>
+    row.type === "transfer"
+      ? !row.personId || !row.transferAccountId
+      : !row.reconcileTransactionId && (!row.personId || !row.categoryId),
+  );
+  const reconciledCount = selectedRows.filter((row) => row.reconcileTransactionId).length;
   const duplicateCount = rows.filter((row) => row.isDuplicate).length;
   const allAvailableSelected = rows.filter((row) => !row.isDuplicate).every((row) => row.selected);
   const selectedExpenseRows = selectedRows.filter((row) => row.type === "expense");
@@ -128,15 +174,64 @@ export function useTransactionImportReview({
       setRows(
         result.transactions.map((transaction) => ({
           ...transaction,
+          statementType: transaction.type,
+          transferAccountId: "",
           rowKey: crypto.randomUUID(),
           selected: !transaction.isDuplicate,
           personId: defaultPersonId,
           categoryId: findCategoryByImportedName(categories, transaction),
+          paymentMethod: null,
+          reconcileTransactionId: null,
         })),
       );
+      matchRequestRef.current += 1;
+      setMatchesByRow(new Map());
       setPreview(result);
     } catch {
       setError("Não foi possível ler o arquivo. Verifique o formato e tente novamente.");
+    }
+  }
+
+  /**
+   * Looks for transactions of the chosen destination that rows may already be. A clear match is
+   * proposed for reconciliation; when several are close the row waits, unselected, for the user.
+   */
+  async function refreshMatches(destination: string) {
+    const request = ++matchRequestRef.current;
+    setMatchesByRow(new Map());
+    const [destinationType, destinationId] = destination.split(":") as ["account" | "card", string];
+    setRows((current) =>
+      current.map((row) => ({
+        ...fitRowToDestination(row, destinationType ?? null, destinationId ?? ""),
+        reconcileTransactionId: null,
+      })),
+    );
+    const candidates = rows.filter((row) => !row.isDuplicate);
+    if (!destinationId || !candidates.length) return;
+    setIsMatching(true);
+    try {
+      const result = await onMatch({
+        destinationType,
+        destinationId,
+        rows: candidates.map((row) => ({
+          rowKey: row.rowKey,
+          purchaseDate: row.purchaseDate,
+          amount: row.amount,
+          name: row.name,
+          type: row.statementType,
+        })),
+      });
+      if (request !== matchRequestRef.current) return;
+      const matches = new Map(
+        result.rows.filter((row) => row.candidates.length).map((row) => [row.rowKey, row]),
+      );
+      setMatchesByRow(matches);
+      setRows((current) => current.map((row) => applyImportMatch(row, matches.get(row.rowKey))));
+    } catch {
+      if (request === matchRequestRef.current)
+        setError("Não foi possível procurar lançamentos já registrados. Revise as linhas.");
+    } finally {
+      if (request === matchRequestRef.current) setIsMatching(false);
     }
   }
 
@@ -146,6 +241,9 @@ export function useTransactionImportReview({
 
   function resetUpload() {
     importCompletedRef.current = false;
+    matchRequestRef.current += 1;
+    setMatchesByRow(new Map());
+    setIsMatching(false);
     setPreview(null);
     setRows([]);
     setError(null);
@@ -187,7 +285,11 @@ export function useTransactionImportReview({
     form,
     selectedRows,
     incompleteRows,
+    reconciledCount,
     duplicateCount,
+    matchesByRow,
+    isMatching,
+    refreshMatches,
     allAvailableSelected,
     selectedExpenseRows,
     selectedIncomeRows,

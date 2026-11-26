@@ -38,10 +38,12 @@ export function BulkCategorySelect({
                   : "Selecione uma categoria"
             }
           >
-            <CategoryOption
-              category={selectedCategory}
-              description={`${rowCount} lançamento${rowCount === 1 ? "" : "s"}`}
-            />
+            {selectedCategory ? (
+              <CategoryOption
+                category={selectedCategory}
+                description={`${rowCount} lançamento${rowCount === 1 ? "" : "s"}`}
+              />
+            ) : null}
           </SelectValue>
         </SelectTrigger>
         <SelectContent>
@@ -67,11 +69,16 @@ export function RowCategorySelect({
   onChange: (id: string) => void;
   value: string;
 }) {
+  const selectedCategory = categories.find((category) => category.id === value);
   return (
-    <Select disabled={disabled} onValueChange={(next) => onChange(next as string)} value={value}>
+    <Select
+      disabled={disabled}
+      onValueChange={(next) => onChange(next as string)}
+      value={value || null}
+    >
       <SelectTrigger className="h-8 w-full">
         <SelectValue placeholder="Categoria">
-          <CategoryOption category={categories.find((category) => category.id === value)} compact />
+          {selectedCategory ? <CategoryOption category={selectedCategory} compact /> : null}
         </SelectValue>
       </SelectTrigger>
       <SelectContent>

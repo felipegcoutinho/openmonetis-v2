@@ -9,7 +9,9 @@ import {
   deleteInboxItem,
   discardInboxItem,
   discardInboxItems,
+  reconcileInboxItem,
   restoreInboxItem,
+  unlinkInboxItem,
 } from "./inbox.api";
 import { inboxKeys } from "./inbox.queries";
 
@@ -45,6 +47,14 @@ export function useConfirmInboxItemMutation() {
       confirmInboxItem(id, data),
     onSuccess: () => refreshFinancialQueries(queryClient),
   });
+}
+
+export function useReconcileInboxItemMutation() {
+  return useInboxMutation(reconcileInboxItem);
+}
+
+export function useUnlinkInboxItemMutation() {
+  return useInboxMutation(unlinkInboxItem);
 }
 
 export function useDeleteInboxItemMutation() {

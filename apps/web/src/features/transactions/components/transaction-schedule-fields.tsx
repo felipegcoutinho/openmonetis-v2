@@ -72,7 +72,7 @@ export function TransactionScheduleFields({
     );
   return (
     <>
-      {!isSeriesEdit && !isTransfer ? (
+      {!isSeriesEdit ? (
         <div
           className={cn(
             "grid gap-4",
@@ -84,10 +84,10 @@ export function TransactionScheduleFields({
             {(field) => (
               <FieldShell
                 error={getTransactionFormErrorMessage("condition", field.state.meta.errors)}
-                label="Repetição ou parcelamento"
+                label={isTransfer ? "Repetição" : "Repetição ou parcelamento"}
               >
                 <Select
-                  disabled={isSubmitting || isTransfer}
+                  disabled={isSubmitting}
                   onValueChange={(value) => {
                     const condition = value as TransactionFormValues["condition"];
                     field.handleChange(condition);
@@ -116,6 +116,8 @@ export function TransactionScheduleFields({
                       .filter(
                         ([value]) =>
                           (!transaction?.isRecurring || value === "recurring") &&
+                          // A transfer happens once or repeats; it is never split into installments.
+                          (!isTransfer || value !== "installment") &&
                           (!allowedConditions ||
                             allowedConditions.includes(
                               value as TransactionFormValues["condition"],
@@ -232,7 +234,7 @@ export function TransactionScheduleFields({
           ) : null}
         </div>
       ) : null}
-      {values.condition === "recurring" && !isTransfer ? (
+      {values.condition === "recurring" ? (
         <form.Field name="recurrenceEndDate">
           {(field) => (
             <FieldShell

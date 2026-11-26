@@ -15,8 +15,11 @@ import type {
   RecurringOccurrenceActionInput,
   TransactionActionScope,
   TransactionExportOutput,
+  TransactionImportMatchesInput,
+  TransactionImportMatchesOutput,
   TransactionImportPreview,
   TransactionImportResult,
+  TransactionImportUndoResult,
   TransactionInput,
   TransactionOutput,
   TransactionRefundOutput,
@@ -160,8 +163,15 @@ export function importTransactions(data: ImportTransactionsInput) {
 }
 
 export function undoTransactionImport(batchId: string) {
-  return request<{ batchId: string; deleted: number }>(`/transactions/imports/${batchId}`, {
+  return request<TransactionImportUndoResult>(`/transactions/imports/${batchId}`, {
     method: "DELETE",
+  });
+}
+
+export function matchTransactionImport(data: TransactionImportMatchesInput) {
+  return request<TransactionImportMatchesOutput>("/transactions/imports/matches", {
+    method: "POST",
+    body: JSON.stringify(data),
   });
 }
 

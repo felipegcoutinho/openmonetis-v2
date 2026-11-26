@@ -1,9 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  formatInboxMatchDayDistance,
   formatInboxTimestamp,
+  getInboxMatchReference,
+  getInboxMatchSourceLabel,
+  getInboxMatchStatusLabel,
   getInboxPurchaseDate,
+  getInboxReconcileErrorMessage,
   groupInboxItemsByDate,
+  type InboxMatchCandidate,
 } from "./inbox.presentation";
 
 const baseItem = {
@@ -14,6 +20,7 @@ const baseItem = {
   parsedAmount: 10,
   status: "pending" as const,
   transactionId: null,
+  resolution: null,
   processedAt: null,
   discardedAt: null,
   createdAt: "2026-08-18T03:05:00.000Z",
@@ -50,4 +57,61 @@ test("inbox widget formats timestamps in Sao Paulo time", () => {
   assert.match(formatted, /17/);
   assert.match(formatted, /21:30/);
   assert.doesNotMatch(formatted, /18/);
+});
+
+const candidate: InboxMatchCandidate = {
+  transactionId: "00000000-0000-4000-8000-000000000009",
+  name: "Boleto",
+  type: "expense",
+  paymentMethod: "boleto",
+  amount: 100,
+  purchaseDate: "2026-08-01",
+  isSettled: true,
+  settledAmount: 103.5,
+  settledDate: "2026-08-05",
+  accountName: "Conta corrente",
+  cardName: null,
+  referenceDate: "2026-08-05",
+  dayDistance: 1,
+};
+
+test("matches show the values they were made on and where the transaction lives", () => {
+  assert.deepEqual(getInboxMatchReference(candidate), { amount: 103.5, date: "2026-08-05" });
+  assert.deepEqual(
+    getInboxMatchReference({ ...candidate, isSettled: false, referenceDate: "2026-08-01" }),
+    { amount: 100, date: "2026-08-01" },
+  );
+  assert.equal(getInboxMatchSourceLabel(candidate), "Conta · Conta corrente");
+  assert.equal(getInboxMatchSourceLabel({ ...candidate, cardName: "Nubank" }), "Cartão · Nubank");
+  assert.equal(formatInboxMatchDayDistance(0), "Mesmo dia");
+  assert.equal(formatInboxMatchDayDistance(1), "1 dia de diferença");
+  assert.equal(formatInboxMatchDayDistance(3), "3 dias de diferença");
+});
+
+test("reconciliation errors are short Portuguese messages, never API text", () => {
+  assert.equal(
+    getInboxReconcileErrorMessage({ code: "inbox_transaction_already_linked" }),
+    "Esse lançamento já está vinculado a outra captura.",
+  );
+  assert.equal(
+    getInboxReconcileErrorMessage({ code: "inbox_transaction_not_reconcilable" }),
+    "Esse lançamento não pode ser vinculado a uma captura.",
+  );
+  assert.equal(
+    getInboxReconcileErrorMessage(new Error("database detail")),
+    "Não foi possível conciliar a captura.",
+  );
+});
+
+test("the list badge says whether a pending capture may already be registered", () => {
+  assert.equal(getInboxMatchStatusLabel(undefined), null);
+  assert.equal(getInboxMatchStatusLabel({ status: "none", candidateCount: 0 }), null);
+  assert.equal(
+    getInboxMatchStatusLabel({ status: "single", candidateCount: 1 }),
+    "Possível correspondência",
+  );
+  assert.equal(
+    getInboxMatchStatusLabel({ status: "multiple", candidateCount: 3 }),
+    "3 correspondências possíveis",
+  );
 });

@@ -1,6 +1,20 @@
 import { cards, db, financialAccounts, inboxItems, transactions } from "@openmonetis/db";
 import type { InboxItemStatus } from "@openmonetis/domain/inbox";
-import { and, asc, count, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { inboxReconcilableOrigins } from "@openmonetis/domain/reconciliation";
+import {
+  and,
+  asc,
+  between,
+  count,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  ne,
+  notExists,
+  or,
+  sql,
+} from "drizzle-orm";
 import type { InboxRepository } from "../services/inbox.service";
 
 export const inboxRepository: InboxRepository = {
@@ -155,36 +169,132 @@ export const inboxRepository: InboxRepository = {
     return item ?? null;
   },
 
-  async transactionExistsForUser(transactionId, userId) {
+  async findReconciliationTargetForUser(transactionId, userId) {
     const [record] = await db
-      .select({ id: transactions.id })
+      .select({ origin: transactions.origin, type: transactions.type, amount: transactions.amount })
       .from(transactions)
       .where(and(eq(transactions.id, transactionId), eq(transactions.userId, userId)))
       .limit(1);
-    return Boolean(record);
+    return record ?? null;
   },
 
   async transitionForUser(input) {
     const processed = input.targetStatus === "processed";
     const discarded = input.targetStatus === "discarded";
+    try {
+      const [updated] = await db
+        .update(inboxItems)
+        .set({
+          status: input.targetStatus,
+          transactionId: processed ? (input.transactionId ?? null) : null,
+          resolution: processed ? (input.resolution ?? "created") : null,
+          processedAt: processed ? input.changedAt : null,
+          discardedAt: discarded ? input.changedAt : null,
+          updatedAt: input.changedAt,
+        })
+        .where(
+          and(
+            eq(inboxItems.id, input.id),
+            eq(inboxItems.userId, input.userId),
+            eq(inboxItems.status, input.expectedStatus),
+          ),
+        )
+        .returning();
+      return updated ?? null;
+    } catch (error) {
+      if (isUniqueViolation(error)) return "transaction_already_linked";
+      throw error;
+    }
+  },
+
+  async unlinkForUser(input) {
     const [updated] = await db
       .update(inboxItems)
       .set({
-        status: input.targetStatus,
-        transactionId: processed ? (input.transactionId ?? null) : null,
-        processedAt: processed ? input.changedAt : null,
-        discardedAt: discarded ? input.changedAt : null,
+        status: "pending",
+        transactionId: null,
+        resolution: null,
+        processedAt: null,
         updatedAt: input.changedAt,
       })
       .where(
         and(
           eq(inboxItems.id, input.id),
           eq(inboxItems.userId, input.userId),
-          eq(inboxItems.status, input.expectedStatus),
+          eq(inboxItems.status, "processed"),
+          eq(inboxItems.resolution, "reconciled"),
         ),
       )
       .returning();
     return updated ?? null;
+  },
+
+  async listPendingByIdsForUser(ids, userId) {
+    if (!ids.length) return [];
+    return db
+      .select()
+      .from(inboxItems)
+      .where(
+        and(
+          eq(inboxItems.userId, userId),
+          inArray(inboxItems.id, ids),
+          eq(inboxItems.status, "pending"),
+        ),
+      );
+  },
+
+  async listReconciliationCandidatesForUser(userId, input) {
+    const amounts = [...new Set(input.amounts.map((amount) => amount.toFixed(2)))];
+    const from = dateOnly(input.from);
+    const to = dateOnly(input.to);
+    const rows = await db
+      .select({
+        id: transactions.id,
+        name: transactions.name,
+        type: transactions.type,
+        paymentMethod: transactions.paymentMethod,
+        amount: transactions.amount,
+        purchaseDate: transactions.purchaseDate,
+        isSettled: transactions.isSettled,
+        settledAmount: transactions.settledAmount,
+        settledDate: transactions.settledDate,
+        accountName: financialAccounts.name,
+        cardName: cards.name,
+      })
+      .from(transactions)
+      .leftJoin(
+        financialAccounts,
+        and(eq(financialAccounts.id, transactions.accountId), eq(financialAccounts.userId, userId)),
+      )
+      .leftJoin(cards, and(eq(cards.id, transactions.cardId), eq(cards.userId, userId)))
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          inArray(transactions.origin, [...inboxReconcilableOrigins]),
+          // A transfer between the user's own accounts is one movement: offer its outgoing leg.
+          or(ne(transactions.type, "transfer"), sql`${transactions.amount} < 0`),
+          // The domain ranks by expected and effective values; fetch any of them in the window.
+          or(
+            inArray(sql`abs(${transactions.amount})`, amounts),
+            inArray(sql`abs(${transactions.settledAmount})`, amounts),
+          ),
+          or(
+            between(transactions.purchaseDate, from, to),
+            between(transactions.settledDate, from, to),
+          ),
+          notExists(
+            db
+              .select({ id: inboxItems.id })
+              .from(inboxItems)
+              .where(
+                and(eq(inboxItems.userId, userId), eq(inboxItems.transactionId, transactions.id)),
+              ),
+          ),
+        ),
+      )
+      .orderBy(desc(transactions.purchaseDate), desc(transactions.createdAt))
+      .limit(input.limit);
+    return rows;
   },
 
   async deleteForUser(id, userId) {
@@ -209,3 +319,12 @@ export const inboxRepository: InboxRepository = {
     return deleted.length;
   },
 };
+
+function dateOnly(value: string) {
+  return new Date(`${value}T00:00:00.000Z`);
+}
+
+function isUniqueViolation(error: unknown) {
+  const cause = error as { code?: string; cause?: { code?: string } } | null;
+  return cause?.code === "23505" || cause?.cause?.code === "23505";
+}

@@ -318,6 +318,9 @@ function importFixture() {
     },
     listImportedExternalIdsForUser: async () => [],
     listImportCategoryMappingsForUser: async () => [],
+    listImportReconciliationTargetsForUser: async () => [],
+    listImportBatchReconciliationsForUser: async () => [],
+    markImportReconciliationSettledForUser: async () => undefined,
     insertImportedTransactions: async (
       ...args: Parameters<TransactionsServiceDependencies["insertImportedTransactions"]>
     ) => {
@@ -333,6 +336,7 @@ function importFixture() {
     rows: [
       {
         externalId: "purchase-1",
+        resolution: "create",
         name: "  Mercado  ",
         amount: 10.01,
         type: "expense",
@@ -371,6 +375,20 @@ test("account import signs amounts, scopes mappings and reports concurrent dedup
   assert.deepEqual(f.batches[0][1], [
     { userId, descriptionKey: "mercado", categoryId: f.source.categoryId },
   ]);
+});
+
+test("account import keeps each row's payment method and falls back to the batch one", async () => {
+  const f = importFixture();
+  f.input.rows.push({
+    ...f.input.rows[0],
+    externalId: "purchase-2",
+    paymentMethod: "debit_card",
+  });
+  await f.service.importTransactions(f.input, userId);
+  assert.deepEqual(
+    f.batches[0][0].map((r) => r.paymentMethod),
+    ["pix", "debit_card"],
+  );
 });
 
 test("card import checks the selected invoice and expense limit and leaves items unsettled", async () => {
@@ -422,17 +440,268 @@ for (const [label, method, result, code] of [
   });
 }
 
+const reconciledId = "90000000-0000-4000-8000-000000000009";
+
+function reconciliationTarget(overrides: Record<string, unknown> = {}) {
+  return {
+    id: reconciledId,
+    name: "Mercado",
+    type: "expense" as const,
+    origin: "regular" as const,
+    amount: "-10.01",
+    purchaseDate: new Date("2026-08-31T00:00:00.000Z"),
+    isSettled: false,
+    settledAmount: null,
+    settledDate: null,
+    accountId: null as string | null,
+    cardId: null as string | null,
+    reconciliationId: null as string | null,
+    ...overrides,
+  };
+}
+
+function reconcileFixture(overrides: Record<string, unknown> = {}) {
+  const f = importFixture();
+  const target = reconciliationTarget({ accountId: f.source.accountId, ...overrides });
+  f.input.rows = [
+    {
+      externalId: "purchase-1",
+      resolution: "reconcile",
+      reconcileTransactionId: reconciledId,
+      name: "Mercado",
+      amount: 10.01,
+      type: "expense",
+      purchaseDate: "2026-09-01",
+    },
+  ];
+  f.dependencies.listImportReconciliationTargetsForUser = async (owner, ids) => {
+    assert.equal(owner, userId);
+    assert.deepEqual(ids, [reconciledId]);
+    return [target];
+  };
+  const settlements: unknown[][] = [];
+  const marks: unknown[] = [];
+  f.dependencies.settleTransactionsForUser = async (...args) => {
+    settlements.push(args);
+    return [{ id: reconciledId }];
+  };
+  f.dependencies.markImportReconciliationSettledForUser = async (input) => {
+    marks.push(input);
+  };
+  // Keep the lazy service getter: tests replace dependencies after building the fixture.
+  return Object.assign(f, { settlements, marks });
+}
+
+test("reconciled rows link the transaction instead of creating it and settle it when pending", async () => {
+  const f = reconcileFixture();
+  const result = await f.service.importTransactions(f.input, userId);
+  assert.deepEqual([result.imported, result.reconciled, result.settled], [0, 1, 1]);
+  assert.deepEqual(f.batches[0][0], []);
+  assert.deepEqual(f.batches[0][1], [], "reconciled rows never teach a category");
+  assert.deepEqual(f.batches[0][2], [
+    {
+      userId,
+      batchId: result.batchId,
+      transactionId: reconciledId,
+      sourceFingerprint: "a".repeat(64),
+      externalId: "purchase-1",
+    },
+  ]);
+  const [ids, owner, isSettled, , , date, amount, accountId] = f.settlements[0] as [
+    string[],
+    string,
+    boolean,
+    string,
+    unknown,
+    Date,
+    number,
+    string,
+  ];
+  assert.deepEqual([ids, owner, isSettled], [[reconciledId], userId, true]);
+  assert.equal(date.toISOString().slice(0, 10), "2026-09-01");
+  assert.equal(amount, 10.01);
+  assert.equal(accountId, f.source.accountId);
+  assert.equal(f.marks.length, 1);
+});
+
+test("already settled or card transactions are linked without a new settlement", async () => {
+  for (const overrides of [{ isSettled: true }, { isSettled: null }]) {
+    const f = reconcileFixture(overrides);
+    const result = await f.service.importTransactions(f.input, userId);
+    assert.deepEqual([result.reconciled, result.settled], [1, 0]);
+    assert.deepEqual(f.settlements, []);
+  }
+});
+
+for (const [label, overrides] of [
+  ["missing", null],
+  ["already reconciled", { reconciliationId: "other" }],
+  ["another account", { accountId: "80000000-0000-4000-8000-000000000099" }],
+  ["opposite direction", { amount: "10.01" }],
+  ["different amount", { amount: "-10.02" }],
+  ["too far in time", { purchaseDate: new Date("2026-08-20T00:00:00.000Z") }],
+  ["balance adjustment", { origin: "accountBalanceAdjustment" }],
+] as const) {
+  test(`reconciling a ${label} transaction is refused before any write`, async () => {
+    const f = reconcileFixture(overrides ?? {});
+    if (!overrides) f.dependencies.listImportReconciliationTargetsForUser = async () => [];
+    await assert.rejects(f.service.importTransactions(f.input, userId), {
+      code: "IMPORT_MATCH_STALE",
+    });
+    assert.deepEqual(f.batches, []);
+    assert.deepEqual(f.settlements, []);
+  });
+}
+
+test("a reconciliation conflict found while writing is reported as stale", async () => {
+  const { ImportReconciliationConflictError } = await import(
+    "../repositories/transactions.repository"
+  );
+  const f = reconcileFixture();
+  f.dependencies.insertImportedTransactions = async () => {
+    throw new ImportReconciliationConflictError();
+  };
+  await assert.rejects(f.service.importTransactions(f.input, userId), {
+    code: "IMPORT_MATCH_STALE",
+  });
+  assert.deepEqual(f.settlements, []);
+});
+
+test("new rows already reconciled by an earlier import of the file are skipped", async () => {
+  const f = importFixture();
+  f.dependencies.listImportedExternalIdsForUser = async () => ["purchase-1"];
+  const result = await f.service.importTransactions(f.input, userId);
+  assert.deepEqual([result.imported, result.skipped], [0, 1]);
+  assert.deepEqual(f.batches[0][0], []);
+});
+
+test("rows already imported do not count against the card limit again", async () => {
+  const f = importFixture();
+  const cardId = "80000000-0000-4000-8000-000000000008";
+  Object.assign(f.input, {
+    destinationType: "card",
+    destinationId: cardId,
+    paymentMethod: "credit_card",
+    invoicePeriod: "2026-10",
+  });
+  f.input.rows.push({ ...f.input.rows[0], externalId: "purchase-2", amount: 5 });
+  Object.assign(f.dependencies, {
+    findCardByIdForUser: async () => ({ id: cardId, status: "active", limit: "100.00" }),
+    listPaidInvoicePeriodsForUser: async () => [],
+    // 90 used: the new 5.00 row fits, the 10.01 row imported before would not.
+    getCardExpenseTotalForUser: async () => 90,
+    listImportedExternalIdsForUser: async () => ["purchase-1"],
+  });
+  const result = await f.service.importTransactions(f.input, userId);
+  assert.deepEqual([result.imported, result.skipped], [1, 1]);
+  assert.deepEqual(
+    f.batches[0][0].map((record) => record.importExternalId),
+    ["purchase-2"],
+  );
+});
+
+test("matches pair expenses with outgoing and income with incoming transactions only", async () => {
+  const f = importFixture();
+  f.dependencies.listImportReconciliationCandidatesForUser = async (owner, input) => {
+    assert.equal(owner, userId);
+    assert.equal(input.from.toISOString().slice(0, 10), "2026-08-29");
+    assert.equal(input.to.toISOString().slice(0, 10), "2026-09-05");
+    return [
+      reconciliationTarget({ id: "out", amount: "-50.00", name: "Farmácia" }),
+      reconciliationTarget({ id: "in", amount: "50.00", name: "Pix recebido" }),
+    ];
+  };
+  const result = await f.service.matchTransactionImport(
+    {
+      destinationType: "account",
+      destinationId: f.source.accountId as string,
+      rows: [
+        { rowKey: "a", purchaseDate: "2026-09-01", amount: 50, type: "expense", name: "Farmacia" },
+        { rowKey: "b", purchaseDate: "2026-09-02", amount: 50, type: "income", name: "Pix" },
+        { rowKey: "c", purchaseDate: "2026-09-02", amount: 50, type: "expense", name: "Farmacia" },
+      ],
+    },
+    userId,
+  );
+  assert.deepEqual(
+    result.rows.map((row) => [row.rowKey, row.status, row.suggestedTransactionId]),
+    [
+      ["a", "single", "out"],
+      ["b", "single", "in"],
+      ["c", "none", null],
+    ],
+  );
+});
+
+test("undo reverts only settlements the import still owns, then releases the batch", async () => {
+  const f = importFixture();
+  const unsettled: string[] = [];
+  f.dependencies.listImportBatchReconciliationsForUser = async () => [
+    {
+      transactionId: "mine",
+      settledByImport: true,
+      settledAmount: "10.01",
+      settledDate: new Date("2026-09-01T00:00:00.000Z"),
+      currentIsSettled: true,
+      currentSettledAmount: "-10.01",
+      currentSettledDate: new Date("2026-09-01T00:00:00.000Z"),
+      currentAccountId: null,
+    },
+    {
+      transactionId: "changed",
+      settledByImport: true,
+      settledAmount: "10.01",
+      settledDate: new Date("2026-09-01T00:00:00.000Z"),
+      currentIsSettled: true,
+      currentSettledAmount: "-12.00",
+      currentSettledDate: new Date("2026-09-03T00:00:00.000Z"),
+      currentAccountId: null,
+    },
+    {
+      transactionId: "linked",
+      settledByImport: false,
+      settledAmount: null,
+      settledDate: null,
+      currentIsSettled: true,
+      currentSettledAmount: null,
+      currentSettledDate: null,
+      currentAccountId: null,
+    },
+  ];
+  f.dependencies.settleTransactionsForUser = async (ids, owner, isSettled) => {
+    assert.equal(owner, userId);
+    assert.equal(isSettled, false);
+    unsettled.push(...ids);
+    return ids.map((id) => ({ id }));
+  };
+  f.dependencies.deleteTransactionImportBatchForUser = async () => ({
+    deleted: [],
+    unlinked: [
+      { transactionId: "mine" },
+      { transactionId: "changed" },
+      { transactionId: "linked" },
+    ],
+  });
+  assert.deepEqual(await f.service.undoTransactionImport("batch", userId), {
+    batchId: "batch",
+    deleted: 0,
+    unlinked: 3,
+  });
+  assert.deepEqual(unsettled, ["mine"]);
+});
+
 test("import undo scopes the batch and returns not found when no owned records were deleted", async () => {
   const f = importFixture();
   let deleted = [{ id: transactionId }];
   f.dependencies.deleteTransactionImportBatchForUser = async (batch, owner) => {
     assert.equal(batch, "batch");
     assert.equal(owner, userId);
-    return deleted;
+    return { deleted, unlinked: [] };
   };
   assert.deepEqual(await f.service.undoTransactionImport("batch", userId), {
     batchId: "batch",
     deleted: 1,
+    unlinked: 0,
   });
   deleted = [];
   await assert.rejects(f.service.undoTransactionImport("batch", userId), {
@@ -524,6 +793,41 @@ test("OFX preview identifies existing external IDs before any import write", asy
     ],
   );
   assert.deepEqual(f.batches, []);
+});
+
+test("spreadsheet preview identifies rows of an already imported file by row number", async () => {
+  const f = importFixture();
+  const contentBase64 = await spreadsheet([
+    ["Data", "Descrição", "Valor"],
+    ["2026-09-01", "Coffee", -5],
+    ["2026-09-01", "Coffee", -5],
+    ["2026-09-02", "Market", -80],
+  ]);
+  let checkedFingerprint = "";
+  f.dependencies.listImportedExternalIdsForUser = async (owner, fingerprint, ids) => {
+    assert.equal(owner, userId);
+    checkedFingerprint = fingerprint;
+    assert.deepEqual(ids, ["spreadsheet-row:2", "spreadsheet-row:3", "spreadsheet-row:4"]);
+    return ["spreadsheet-row:2", "spreadsheet-row:3"];
+  };
+  const first = await f.service.previewTransactionImport(
+    { fileName: "statement.xlsx", contentBase64 },
+    userId,
+  );
+  const again = await f.service.previewTransactionImport(
+    { fileName: "copy.xlsx", contentBase64 },
+    userId,
+  );
+  assert.equal(first.sourceFingerprint, again.sourceFingerprint);
+  assert.equal(checkedFingerprint, first.sourceFingerprint);
+  assert.deepEqual(
+    again.transactions.map((row) => [row.externalId, row.isDuplicate]),
+    [
+      ["spreadsheet-row:2", true],
+      ["spreadsheet-row:3", true],
+      ["spreadsheet-row:4", false],
+    ],
+  );
 });
 
 test("spreadsheet preview refuses more than 1000 usable rows before querying duplicates", async () => {

@@ -202,6 +202,15 @@ export async function settleRecurringTransaction(input: {
   date: Date;
   amount?: number;
   accountId?: string;
+  /**
+   * Required to confirm a transfer occurrence: locks the source account and fails when it cannot
+   * cover the amount, inside the same database transaction.
+   */
+  assertTransferBalance?: (
+    tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+    sourceAccountId: string,
+    amount: number,
+  ) => Promise<void>;
 }) {
   return db.transaction(async (tx) => {
     const versions = await lockRecurringVersionsForUser(tx, input.id, input.userId);
@@ -221,7 +230,13 @@ export async function settleRecurringTransaction(input: {
       )
     )
       return null;
-    if (rule.paymentMethod === "credit_card" || rule.type === "transfer")
+    if (rule.paymentMethod === "credit_card") throw new SettlementError("SETTLEMENT_UNSUPPORTED");
+    // A transfer moves exactly its amount between its own two accounts.
+    if (
+      rule.type === "transfer" &&
+      (input.accountId ||
+        (input.amount !== undefined && Math.abs(input.amount) !== Math.abs(Number(rule.amount))))
+    )
       throw new SettlementError("SETTLEMENT_UNSUPPORTED");
     if (input.accountId) {
       const [account] = await tx
@@ -248,6 +263,11 @@ export async function settleRecurringTransaction(input: {
       );
     if (input.isSettled && previous?.isSettled)
       throw new SettlementError("SETTLEMENT_ALREADY_CONFIRMED");
+    if (input.isSettled && rule.type === "transfer") {
+      if (!rule.sourceAccountId || !input.assertTransferBalance)
+        throw new SettlementError("SETTLEMENT_UNSUPPORTED");
+      await input.assertTransferBalance(tx, rule.sourceAccountId, Math.abs(Number(rule.amount)));
+    }
     if (!input.isSettled && (previous?.isSettled ?? rule.isSettled) !== true)
       return { recurringRuleId: rule.id };
     const shares = await tx
@@ -331,9 +351,10 @@ export async function settleRecurringTransaction(input: {
       settledDate: plan ? input.date : null,
       settledAmount: plan?.amount ?? null,
       settledAllocations: plan?.allocations ?? null,
-      accountId: input.isSettled
-        ? (input.accountId ?? previous?.accountId ?? rule.accountId)
-        : null,
+      accountId:
+        input.isSettled && rule.type !== "transfer"
+          ? (input.accountId ?? previous?.accountId ?? rule.accountId)
+          : null,
       boletoPaymentDate: input.isSettled && rule.paymentMethod === "boleto" ? input.date : null,
     };
     const [result] = await tx

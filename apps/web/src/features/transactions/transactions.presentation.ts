@@ -2,6 +2,7 @@ import type { BulkTransactionTarget } from "@openmonetis/domain/transactions";
 import { dateOnlyToSafeInstant, formatDateInBrazil } from "@openmonetis/shared/date-time";
 import type {
   InstallmentOptionOutput,
+  TransactionImportResult,
   TransactionInput,
   TransactionOutput,
 } from "@openmonetis/validators/transactions";
@@ -241,6 +242,7 @@ export function formatPaymentMethodTable(
 
 export const recurrenceFrequencyLabels: Record<RecurrenceFrequency, string> = {
   weekly: "Semanal",
+  biweekly: "Quinzenal",
   monthly: "Mensal",
   bimonthly: "Bimestral",
   quarterly: "Trimestral",
@@ -250,6 +252,7 @@ export const recurrenceFrequencyLabels: Record<RecurrenceFrequency, string> = {
 
 export const recurrenceFrequencyOptionLabels: Record<RecurrenceFrequency, string> = {
   ...recurrenceFrequencyLabels,
+  biweekly: "Quinzenal (A cada 14 dias)",
   bimonthly: "Bimestral (A cada 2 meses)",
   quarterly: "Trimestral (A cada 3 meses)",
   semiannual: "Semestral (A cada 6 meses)",
@@ -349,6 +352,8 @@ export function serializeFilterSlugs(values: string[]) {
 }
 
 const transactionMutationErrorMessages: Record<string, string> = {
+  IMPORT_MATCH_STALE:
+    "Um lançamento escolhido para conciliar mudou. Escolha a conta de novo para atualizar a lista.",
   INVALID_RECURRING_TRANSITION:
     "A recorrência mudou ou esta data não aceita a ação. Atualize a lista e confira a ocorrência.",
   RECURRING_OCCURRENCE_SETTLED:
@@ -373,6 +378,8 @@ const transactionMutationErrorMessages: Record<string, string> = {
   CARD_LIMIT_EXCEEDED: "O valor ultrapassa o limite disponível do cartão.",
   INSUFFICIENT_TRANSFER_BALANCE: "O valor ultrapassa o saldo disponível da conta de origem.",
   INVOICE_ALREADY_PAID: "A fatura selecionada já foi paga. Escolha outra fatura.",
+  SOURCE_RECURRING_TRANSACTION_UNSUPPORTED:
+    "Capturas e lançamentos compartilhados não podem virar recorrências. Escolha única ou parcelada.",
   PERSON_NOT_FOUND: "A pessoa selecionada não está mais disponível. Atualize a página.",
   SPLIT_PERSON_NOT_FOUND: "Uma das pessoas da divisão não está mais disponível. Revise a divisão.",
   CATEGORY_NOT_FOUND: "A categoria selecionada não está mais disponível. Escolha outra.",
@@ -624,4 +631,28 @@ export function describeBulkTransactionAction(
         ? `${copy.label} · ${availability.count} de ${availability.total}`
         : copy.label,
   };
+}
+
+/** One sentence with what the import created, recognised and left out. */
+export function describeImportResult(
+  result: Pick<TransactionImportResult, "imported" | "skipped" | "reconciled" | "settled">,
+) {
+  const parts = [
+    result.imported === 1 ? "1 lançamento importado" : `${result.imported} lançamentos importados`,
+  ];
+  if (result.reconciled)
+    parts.push(
+      result.reconciled === 1
+        ? "1 conciliado com lançamento existente"
+        : `${result.reconciled} conciliados com lançamentos existentes`,
+    );
+  if (result.settled)
+    parts.push(result.settled === 1 ? "1 efetivado" : `${result.settled} efetivados`);
+  if (result.skipped)
+    parts.push(
+      result.skipped === 1
+        ? "1 já importado ignorado"
+        : `${result.skipped} já importados ignorados`,
+    );
+  return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} e ${parts.at(-1)}`;
 }

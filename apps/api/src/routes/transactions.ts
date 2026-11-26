@@ -26,8 +26,11 @@ import {
   TransactionActionQuerySchema,
   TransactionExportOutputSchema,
   TransactionImportBatchParamsSchema,
+  TransactionImportMatchesInputSchema,
+  TransactionImportMatchesOutputSchema,
   TransactionImportPreviewOutputSchema,
   TransactionImportResultSchema,
+  TransactionImportUndoResultSchema,
   TransactionInputSchema,
   TransactionOutputSchema,
   TransactionParamsSchema,
@@ -121,6 +124,7 @@ export function createTransactionsRoute(service: TransactionsService) {
     settleTransactions,
     tagTransactions,
     undoTransactionImport,
+    matchTransactionImport,
     updateRecurringRule,
     updateTransaction,
   } = service;
@@ -377,9 +381,52 @@ export function createTransactionsRoute(service: TransactionsService) {
           description: "Linked resource not found",
           content: { "application/json": { schema: errorSchema } },
         },
+        409: {
+          description: "A reconciled transaction changed since the matches were listed",
+          content: { "application/json": { schema: errorSchema } },
+        },
       },
     }),
     async (c) => c.json(ok(await importTransactions(c.req.valid("json"), c.get("userId"))), 201),
+  );
+
+  transactionsRoute.openapi(
+    createRoute({
+      method: "post",
+      path: "/imports/matches",
+      tags: ["Transactions"],
+      request: {
+        body: {
+          required: true,
+          content: { "application/json": { schema: TransactionImportMatchesInputSchema } },
+        },
+      },
+      responses: {
+        200: {
+          description:
+            "Existing transactions of the destination that statement rows may already be",
+          content: {
+            "application/json": {
+              schema: z.object({ data: TransactionImportMatchesOutputSchema, error: z.null() }),
+            },
+          },
+        },
+        400: {
+          description: "Invalid request",
+          content: { "application/json": { schema: errorSchema } },
+        },
+        401: {
+          description: "Authentication required",
+          content: { "application/json": { schema: errorSchema } },
+        },
+        404: {
+          description: "Destination not found",
+          content: { "application/json": { schema: errorSchema } },
+        },
+      },
+    }),
+    async (c) =>
+      c.json(ok(await matchTransactionImport(c.req.valid("json"), c.get("userId"))), 200),
   );
 
   transactionsRoute.openapi(
@@ -393,10 +440,7 @@ export function createTransactionsRoute(service: TransactionsService) {
           description: "Undid a transaction import batch",
           content: {
             "application/json": {
-              schema: z.object({
-                data: z.object({ batchId: z.string().uuid(), deleted: z.number().int() }),
-                error: z.null(),
-              }),
+              schema: z.object({ data: TransactionImportUndoResultSchema, error: z.null() }),
             },
           },
         },

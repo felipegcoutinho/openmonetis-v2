@@ -26,6 +26,7 @@ export const paymentMethods = [
 ] as const;
 export const recurrenceFrequencies = [
   "weekly",
+  "biweekly",
   "monthly",
   "bimonthly",
   "quarterly",
@@ -221,6 +222,13 @@ export type ImportedStatement = {
   period: { from: string; to: string } | null;
   isCreditCard: boolean;
   transactions: ImportedTransaction[];
+};
+
+/** Frequencies counted in fixed days from the anchor; the others step whole months. */
+const frequencyDays: Partial<Record<RecurrenceFrequency, number>> = {
+  weekly: 7,
+  // Quinzenal: every 14 days, so the weekday is kept and the day of the month moves.
+  biweekly: 14,
 };
 
 const frequencyMonths: Partial<Record<RecurrenceFrequency, number>> = {
@@ -439,6 +447,56 @@ export function buildTransferPostings(input: {
     { accountId: input.sourceAccountId, amount: -amount, direction: "outgoing" },
     { accountId: input.destinationAccountId, amount, direction: "incoming" },
   ];
+}
+
+/**
+ * A recurring transfer occurrence is projected, never persisted: it gets the same two signed legs
+ * as a persisted transfer so balances, account statements and per-entry readers treat both alike.
+ */
+export function projectTransferOccurrenceLegs(input: {
+  sourceAccountId: string;
+  destinationAccountId: string;
+  amount: number;
+}) {
+  return buildTransferPostings({ ...input, amount: Math.abs(input.amount) }).map((posting) => ({
+    accountId: posting.accountId,
+    amount: posting.amount,
+    transferLeg: (posting.direction === "outgoing" ? "source" : "destination") as Exclude<
+      TransferLeg,
+      "both"
+    >,
+  }));
+}
+
+/** What an imported statement row becomes; a transfer needs the account on the other side. */
+export const importRowTypes = ["income", "expense", "transfer"] as const;
+export type ImportRowType = (typeof importRowTypes)[number];
+/** Direction of an imported transfer relative to the account the statement belongs to. */
+export const importTransferDirections = ["outgoing", "incoming"] as const;
+export type ImportTransferDirection = (typeof importTransferDirections)[number];
+
+/**
+ * A statement row recognised as a transfer: money left the statement's account for another of the
+ * user's accounts, or came from one. Returns the pair with the statement's own leg first.
+ */
+export function buildImportedTransferPostings(input: {
+  statementAccountId: string;
+  otherAccountId: string;
+  direction: ImportTransferDirection;
+  amount: number;
+}) {
+  const outgoing = input.direction === "outgoing";
+  const sourceAccountId = outgoing ? input.statementAccountId : input.otherAccountId;
+  const destinationAccountId = outgoing ? input.otherAccountId : input.statementAccountId;
+  const postings = buildTransferPostings({
+    sourceAccountId,
+    destinationAccountId,
+    amount: Math.abs(input.amount),
+  });
+  const statementLeg = postings.find((posting) => posting.accountId === input.statementAccountId);
+  const otherLeg = postings.find((posting) => posting.accountId === input.otherAccountId);
+  if (!statementLeg || !otherLeg) throw new Error("Transfer accounts must be different");
+  return { sourceAccountId, destinationAccountId, statementLeg, otherLeg };
 }
 
 export const transferLegs = ["source", "destination", "both"] as const;
@@ -1057,8 +1115,8 @@ export function listRecurrenceDatesInPeriod(input: {
   if (start > periodEnd) return [];
   const effectiveStart = start > periodStart ? start : periodStart;
   const dates: string[] = [];
-  if (input.frequency === "weekly") {
-    const step = 7;
+  const step = frequencyDays[input.frequency];
+  if (step) {
     let current = anchor;
     if (current < effectiveStart) {
       const elapsed = Math.floor((effectiveStart.getTime() - current.getTime()) / 86_400_000);
@@ -1134,7 +1192,8 @@ export function calculateRecurrenceEndDate(input: {
 }
 
 function getRecurrenceDateAt(anchor: Date, frequency: RecurrenceFrequency, index: number) {
-  if (frequency === "weekly") return addDays(anchor, 7 * index);
+  const days = frequencyDays[frequency];
+  if (days) return addDays(anchor, days * index);
   return addMonths(anchor, (frequencyMonths[frequency] as number) * index);
 }
 

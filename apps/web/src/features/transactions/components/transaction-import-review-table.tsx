@@ -1,3 +1,4 @@
+import type { AccountOutput } from "@openmonetis/validators/accounts";
 import { useId } from "react";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -15,19 +16,28 @@ import type { useTransactionImportReview } from "../useTransactionImportReview";
 import { TransactionImportReviewItem } from "./transaction-import-review-item";
 import { TransactionImportReviewRow } from "./transaction-import-review-row";
 
-import type { Props } from "./transaction-import-screen.types";
+import type { ImportRowMatch, Props } from "./transaction-import-screen.types";
+import type { AccountPaymentMethod } from "./transaction-import-screen-options";
 
 export function TransactionImportReviewTable({
   rows,
   setRows,
   selectableCategories,
   allAvailableSelected,
+  defaultPaymentMethod,
+  transferAccounts,
+  matchesByRow,
   people,
 }: {
   rows: ReturnType<typeof useTransactionImportReview>["rows"];
   setRows: ReturnType<typeof useTransactionImportReview>["setRows"];
   selectableCategories: ReturnType<typeof useTransactionImportReview>["selectableCategories"];
   allAvailableSelected: ReturnType<typeof useTransactionImportReview>["allAvailableSelected"];
+  /** Payment method of rows without their own; null when the import goes to a card. */
+  defaultPaymentMethod: AccountPaymentMethod | null;
+  /** Accounts a row can transfer to or from; null when the destination is not an account. */
+  transferAccounts: AccountOutput[] | null;
+  matchesByRow: ReadonlyMap<string, ImportRowMatch>;
   people: Props["people"];
 }) {
   const isMobile = useIsMobile();
@@ -63,6 +73,9 @@ export function TransactionImportReviewTable({
                 index={index}
                 setRows={setRows}
                 selectableCategories={selectableCategories}
+                defaultPaymentMethod={defaultPaymentMethod}
+                transferAccounts={transferAccounts}
+                match={matchesByRow.get(row.rowKey)}
                 people={people}
               />
             ))}
@@ -70,7 +83,7 @@ export function TransactionImportReviewTable({
         </CardContent>
       ) : (
         <CardContent className="max-h-128 overflow-auto px-0">
-          <Table className="min-w-230">
+          <Table className={defaultPaymentMethod ? "min-w-282" : "min-w-242"}>
             <TableHeader className="sticky top-0 z-10 bg-background">
               <TableRow>
                 <TableHead className="font-mono w-10">
@@ -83,8 +96,13 @@ export function TransactionImportReviewTable({
                 <TableHead className="font-mono w-28">Data</TableHead>
                 <TableHead className="font-mono">Descrição</TableHead>
                 <TableHead className="font-mono w-56">Pessoa</TableHead>
-                <TableHead className="font-mono w-48">Categoria</TableHead>
-                <TableHead className="font-mono w-24">Tipo</TableHead>
+                <TableHead className="font-mono w-48">
+                  {rows.some((row) => row.type === "transfer") ? "Categoria ou conta" : "Categoria"}
+                </TableHead>
+                {defaultPaymentMethod ? (
+                  <TableHead className="font-mono w-40">Forma de pagamento</TableHead>
+                ) : null}
+                <TableHead className="font-mono w-36">Tipo</TableHead>
                 <TableHead className="font-mono w-32 text-right">Valor</TableHead>
               </TableRow>
             </TableHeader>
@@ -96,6 +114,9 @@ export function TransactionImportReviewTable({
                   index={index}
                   setRows={setRows}
                   selectableCategories={selectableCategories}
+                  defaultPaymentMethod={defaultPaymentMethod}
+                  transferAccounts={transferAccounts}
+                  match={matchesByRow.get(row.rowKey)}
                   people={people}
                 />
               ))}

@@ -8,7 +8,11 @@ import {
 } from "@openmonetis/shared/date-time";
 import type { AccountOutput } from "@openmonetis/validators/accounts";
 import type { CardOutput } from "@openmonetis/validators/cards";
-import type { InboxItemSummaryOutput } from "@openmonetis/validators/inbox";
+import type {
+  InboxItemSummaryOutput,
+  InboxMatchesOutput,
+  InboxMatchStatusOutput,
+} from "@openmonetis/validators/inbox";
 import { formatCurrency } from "../../lib/money-presentation";
 
 export type InboxSourceMatch = {
@@ -155,4 +159,64 @@ function getInboxDateGroupLabel(dateKey: string, now: Date) {
     month: "long",
     year: dateKey.startsWith(currentYear) ? undefined : "numeric",
   });
+}
+
+export type InboxMatchCandidate = InboxMatchesOutput["candidates"][number];
+
+export function formatInboxMatchDayDistance(days: number) {
+  if (days === 0) return "Mesmo dia";
+  return days === 1 ? "1 dia de diferença" : `${days} dias de diferença`;
+}
+
+export function formatInboxMatchDate(value: string) {
+  return formatDateInBrazil(dateOnlyToSafeInstant(value), { day: "2-digit", month: "short" });
+}
+
+/** What moved once settled, what was expected while pending, on the date closest to the capture. */
+export function getInboxMatchReference(candidate: InboxMatchCandidate) {
+  return {
+    amount: candidate.isSettled ? (candidate.settledAmount ?? candidate.amount) : candidate.amount,
+    date: candidate.referenceDate,
+  };
+}
+
+export function getInboxMatchSourceLabel(candidate: InboxMatchCandidate) {
+  if (candidate.cardName) return `Cartão · ${candidate.cardName}`;
+  if (candidate.accountName) return `Conta · ${candidate.accountName}`;
+  return null;
+}
+
+/** Short list badge for a pending capture that may already be registered; null when none. */
+export function getInboxMatchStatusLabel(
+  match: Pick<InboxMatchStatusOutput["items"][number], "status" | "candidateCount"> | undefined,
+) {
+  if (!match || match.status === "none") return null;
+  return match.status === "single"
+    ? "Possível correspondência"
+    : `${match.candidateCount} correspondências possíveis`;
+}
+
+export function getInboxMatchesDescription(matches: InboxMatchesOutput) {
+  if (matches.status === "single") {
+    return "Encontramos um lançamento com o mesmo valor perto da data da captura. Concilie para não registrar a mesma movimentação duas vezes.";
+  }
+  return `Encontramos ${matches.candidates.length} lançamentos com o mesmo valor perto da data da captura. Escolha o correspondente ou crie um novo.`;
+}
+
+export function getInboxReconcileErrorMessage(error: unknown) {
+  const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
+  switch (code) {
+    case "inbox_transaction_already_linked":
+      return "Esse lançamento já está vinculado a outra captura.";
+    case "transaction_not_found":
+      return "O lançamento não existe mais. Atualize a lista.";
+    case "inbox_transaction_not_reconcilable":
+      return "Esse lançamento não pode ser vinculado a uma captura.";
+    case "inbox_item_state_conflict":
+    case "inbox_item_already_processed":
+    case "inbox_item_invalid_transition":
+      return "A captura mudou. Atualize a lista e tente de novo.";
+    default:
+      return "Não foi possível conciliar a captura.";
+  }
 }

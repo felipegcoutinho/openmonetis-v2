@@ -15,6 +15,15 @@ import {
   resolveDueDate,
 } from "@openmonetis/domain/due-date-rules";
 import {
+  assignReconciliationMatches,
+  getReconciliationWindow,
+  isImportReconcilable,
+  matchesStatementDirection,
+  type ReconciliationAssignment,
+  type ReconciliationCandidate,
+  rankReconciliationCandidates,
+} from "@openmonetis/domain/reconciliation";
+import {
   getNextRecurringOccurrenceDate,
   getRecurringDueDate,
 } from "@openmonetis/domain/recurring-expenses";
@@ -31,6 +40,7 @@ import {
   allocateAmountProportionally,
   allocateInstallmentShares,
   allocateRefundByResponsibility,
+  buildImportedTransferPostings,
   buildTrackedInstallmentSchedule,
   buildTransferPostings,
   calculateInstallmentEndPeriod,
@@ -46,6 +56,7 @@ import {
   getPeriodEndDate,
   getPeriodFromDate,
   getTransferLeg,
+  type ImportTransferDirection,
   InsufficientTransferBalanceError,
   listRecurrenceDatesInPeriod,
   mergeTransferLegs,
@@ -56,6 +67,7 @@ import {
   parseOfxStatement,
   previewInstallmentOptions,
   projectTransactionAllocations,
+  projectTransferOccurrenceLegs,
   resolveEditedTransactionPeriod,
   splitAmountIntoInstallments,
   toDisplayAmount,
@@ -75,6 +87,8 @@ import type {
   RecurrenceEndDateQuery,
   RecurringOccurrenceActionInput,
   TransactionActionScope,
+  TransactionImportMatchesInput,
+  TransactionImportMatchesOutput,
   TransactionInput,
   TransactionOutput,
   TransactionRefundOutput,
@@ -88,6 +102,10 @@ import type {
   TransactionCreateRecord,
   TransactionUpdateRecord,
   TransactionWithRelations,
+} from "../repositories/transactions.repository";
+import {
+  type ImportReconciliationCandidateRecord,
+  ImportReconciliationConflictError,
 } from "../repositories/transactions.repository";
 import { badRequest, conflict, notFound } from "../utils/errors";
 import { createTransactionsExport } from "../utils/transactions-export";
@@ -115,8 +133,12 @@ export type TransactionsServiceDependencies = Pick<
   | "insertTransactionRefundForUser"
   | "insertTransactionsWithSplits"
   | "insertTransferWithBalanceCheck"
+  | "listImportBatchReconciliationsForUser"
   | "listImportCategoryMappingsForUser"
   | "listImportedExternalIdsForUser"
+  | "listImportReconciliationCandidatesForUser"
+  | "listImportReconciliationTargetsForUser"
+  | "markImportReconciliationSettledForUser"
   | "listPaidInvoicePeriodsForUser"
   | "listRecentEstablishmentNamesForUser"
   | "listRecurringOccurrencesForUser"
@@ -186,6 +208,22 @@ function toDateString(value: Date) {
   return value.toISOString().slice(0, 10);
 }
 
+type ImportReconciliationCandidate = ReconciliationCandidate;
+
+function toImportReconciliationCandidate(
+  record: ImportReconciliationCandidateRecord,
+): ImportReconciliationCandidate {
+  return {
+    id: record.id,
+    name: record.name,
+    amount: Number(record.amount),
+    purchaseDate: toDateString(record.purchaseDate),
+    isSettled: record.isSettled === true,
+    settledAmount: record.settledAmount === null ? null : Number(record.settledAmount),
+    settledDate: record.settledDate ? toDateString(record.settledDate) : null,
+  };
+}
+
 function toIsoString(value: Date) {
   return value.toISOString();
 }
@@ -204,6 +242,7 @@ function assertBoletoPaymentDateIsNotFuture(data: TransactionInput) {
 
 const recentEstablishmentsLookbackMonths = 2;
 const recentEstablishmentsLimit = 100;
+const spreadsheetRowIdPrefix = "spreadsheet-row:";
 
 async function translateTransferBalanceError<T>(operation: () => Promise<T>) {
   try {
@@ -300,8 +339,12 @@ export function createTransactionsService(
     insertTransferWithBalanceCheck,
     listCategoriesByIdsForUser,
     listCategoryFamilyIdsForUser,
+    listImportBatchReconciliationsForUser,
     listImportCategoryMappingsForUser,
     listImportedExternalIdsForUser,
+    listImportReconciliationCandidatesForUser,
+    listImportReconciliationTargetsForUser,
+    markImportReconciliationSettledForUser,
     listPaidInvoicePeriodsForUser,
     listPeopleByIdsForUser,
     listRecentEstablishmentNamesForUser,
@@ -525,7 +568,7 @@ export function createTransactionsService(
       destinationAccountId: rule.destinationAccountId,
       destinationAccountName: rule.destinationAccountName,
       destinationAccountLogo: rule.destinationAccountLogo,
-      transferLeg: null,
+      transferLeg: rule.type === "transfer" ? "both" : null,
       dueDate,
       originalDueDate: dueDate,
       dueDateRuleExcluded: actual?.dueDateRuleExcluded ?? rule.dueDateRuleExcluded ?? false,
@@ -772,12 +815,11 @@ export function createTransactionsService(
     };
   }
 
-  async function importTransactions(input: ImportTransactionsInput, userId: string) {
-    const personIds = [...new Set(input.rows.map((row) => row.personId))];
-    const categoryIds = [...new Set(input.rows.map((row) => row.categoryId))];
-    const [ownedPeople, ownedCategories, account, card] = await Promise.all([
-      listPeopleByIdsForUser(personIds, userId),
-      listCategoriesByIdsForUser(categoryIds, userId),
+  async function findImportDestination(
+    input: Pick<ImportTransactionsInput, "destinationType" | "destinationId">,
+    userId: string,
+  ) {
+    const [account, card] = await Promise.all([
       input.destinationType === "account"
         ? findAccountByIdForUser(input.destinationId, userId)
         : Promise.resolve(null),
@@ -785,15 +827,117 @@ export function createTransactionsService(
         ? findCardByIdForUser(input.destinationId, userId)
         : Promise.resolve(null),
     ]);
+    if (input.destinationType === "account" && (!account || account.isArchived)) {
+      throw notFound("Account not found", "ACCOUNT_NOT_FOUND");
+    }
+    if (input.destinationType === "card" && (!card || card.status === "inactive")) {
+      throw notFound("Card not found", "CARD_NOT_FOUND");
+    }
+    return { account, card };
+  }
+
+  /**
+   * Existing transactions of the destination each statement row may already be. Expenses only
+   * meet outgoing transactions and income only incoming ones; each transaction is offered as the
+   * suggestion of a single row.
+   */
+  async function matchTransactionImport(
+    input: TransactionImportMatchesInput,
+    userId: string,
+  ): Promise<TransactionImportMatchesOutput> {
+    await findImportDestination(input, userId);
+    const window = getReconciliationWindow(input.rows.map((row) => row.purchaseDate));
+    const candidates = await listImportReconciliationCandidatesForUser(userId, {
+      destinationType: input.destinationType,
+      destinationId: input.destinationId,
+      from: toDate(window.from),
+      to: toDate(window.to),
+    });
+    const assignments = new Map<string, ReconciliationAssignment<ImportReconciliationCandidate>>();
+    for (const type of ["expense", "income"] as const) {
+      const rows = input.rows.filter((row) => row.type === type);
+      if (!rows.length) continue;
+      const group = assignReconciliationMatches(
+        rows.map((row) => ({
+          key: row.rowKey,
+          target: { amount: row.amount, date: row.purchaseDate, description: row.name },
+        })),
+        candidates
+          .filter((candidate) => matchesStatementDirection(Number(candidate.amount), type))
+          .map(toImportReconciliationCandidate),
+      );
+      for (const [key, assignment] of group) assignments.set(key, assignment);
+    }
+    return {
+      rows: input.rows.map((row) => {
+        const assignment = assignments.get(row.rowKey);
+        return {
+          rowKey: row.rowKey,
+          status: assignment?.status ?? "none",
+          suggestedTransactionId: assignment?.suggestedCandidateId ?? null,
+          candidates: (assignment?.matches ?? []).map(
+            ({ candidate, referenceDate, dayDistance }) => ({
+              transactionId: candidate.id,
+              name: candidate.name,
+              amount: Math.abs(candidate.amount),
+              purchaseDate: candidate.purchaseDate,
+              isSettled: candidate.isSettled,
+              settledAmount:
+                candidate.settledAmount === null ? null : Math.abs(candidate.settledAmount),
+              settledDate: candidate.settledDate,
+              referenceDate,
+              dayDistance,
+            }),
+          ),
+        };
+      }),
+    };
+  }
+
+  async function importTransactions(input: ImportTransactionsInput, userId: string) {
+    const createRows = input.rows.filter((row) => row.resolution !== "reconcile");
+    // Rows the user marked as a move between their own accounts become transfer pairs.
+    const transferRows = createRows.filter(isImportedTransferRow);
+    const regularRows = createRows.filter(isImportedRegularRow);
+    const reconcileRows = input.rows
+      .filter(isImportedRegularRow)
+      .filter((row) => row.resolution === "reconcile");
+    const transferAccountIds = [
+      ...new Set(transferRows.map((row) => row.transferAccountId as string)),
+    ];
+    const personIds = [...new Set(createRows.map((row) => row.personId as string))];
+    const [ownedPeople, ownedCategories, { card }, targets, transferAccounts, transferCategory] =
+      await Promise.all([
+        listPeopleByIdsForUser(personIds, userId),
+        listCategoriesByIdsForUser(
+          [...new Set(regularRows.map((row) => row.categoryId as string))],
+          userId,
+        ),
+        findImportDestination(input, userId),
+        listImportReconciliationTargetsForUser(
+          userId,
+          reconcileRows.map((row) => row.reconcileTransactionId as string),
+        ),
+        Promise.all(transferAccountIds.map((id) => findAccountByIdForUser(id, userId))),
+        transferRows.length
+          ? findSystemCategoryByNameForUser(internalTransferCategoryName, userId)
+          : Promise.resolve(null),
+      ]);
+    if (transferAccounts.some((account) => !account || account.isArchived)) {
+      throw notFound("Account not found", "ACCOUNT_NOT_FOUND");
+    }
+    if (transferRows.length && !transferCategory) {
+      throw notFound("Category not found", "CATEGORY_NOT_FOUND");
+    }
     const peopleById = new Map(ownedPeople.map((person) => [person.id, person]));
     const categoriesById = new Map(ownedCategories.map((category) => [category.id, category]));
 
-    if (input.rows.some((row) => peopleById.get(row.personId)?.status !== "active")) {
+    if (createRows.some((row) => peopleById.get(row.personId as string)?.status !== "active")) {
       throw notFound("Person not found", "PERSON_NOT_FOUND");
     }
     if (
-      input.rows.some((row) => {
-        const category = categoriesById.get(row.categoryId);
+      regularRows.some((row) => {
+        const category = categoriesById.get(row.categoryId as string);
         return (
           !category ||
           category.type !== row.type ||
@@ -803,14 +947,41 @@ export function createTransactionsService(
     ) {
       throw notFound("Category not found", "CATEGORY_NOT_FOUND");
     }
-    if (input.destinationType === "account" && (!account || account.isArchived)) {
-      throw notFound("Account not found", "ACCOUNT_NOT_FOUND");
-    }
-    if (input.destinationType === "card" && (!card || card.status === "inactive")) {
-      throw notFound("Card not found", "CARD_NOT_FOUND");
+    // The choice was made on a preview: the transaction must still be the destination's, unlinked
+    // and a match of the row, or the user decides again on fresh data.
+    const targetsById = new Map(targets.map((target) => [target.id, target]));
+    const staleReconciliation = reconcileRows.some((row) => {
+      const target = targetsById.get(row.reconcileTransactionId as string);
+      return (
+        !target ||
+        target.reconciliationId !== null ||
+        (input.destinationType === "account"
+          ? target.accountId !== input.destinationId
+          : target.cardId !== input.destinationId) ||
+        !isImportReconcilable({ origin: target.origin, amount: Number(target.amount) }, row.type) ||
+        !rankReconciliationCandidates(
+          { amount: row.amount, date: row.purchaseDate, description: row.name },
+          [toImportReconciliationCandidate(target)],
+        ).matches.length
+      );
+    });
+    if (staleReconciliation) {
+      throw conflict("The reconciled transaction changed", "IMPORT_MATCH_STALE");
     }
 
-    if (card && input.invoicePeriod) {
+    // Rows imported or reconciled by an earlier import of the same file never come back as new transactions.
+    const alreadyImported = new Set(
+      await listImportedExternalIdsForUser(
+        userId,
+        input.sourceFingerprint,
+        createRows.flatMap((row) => (row.externalId ? [row.externalId] : [])),
+      ),
+    );
+    const isNew = (row: { externalId: string | null }) =>
+      !row.externalId || !alreadyImported.has(row.externalId);
+    const newRows = regularRows.filter(isNew);
+
+    if (card && input.invoicePeriod && createRows.length) {
       const paidPeriods = await listPaidInvoicePeriodsForUser(
         card.id,
         [input.invoicePeriod],
@@ -819,7 +990,8 @@ export function createTransactionsService(
       if (paidPeriods.length) {
         throw badRequest("Paid invoices cannot receive transactions", "INVOICE_ALREADY_PAID");
       }
-      const importedExpenses = input.rows
+      // Rows already imported are skipped, so they do not count against the limit again.
+      const importedExpenses = newRows
         .filter((row) => row.type === "expense")
         .reduce((total, row) => total + row.amount, 0);
       const used = await getCardExpenseTotalForUser(card.id, userId);
@@ -829,20 +1001,20 @@ export function createTransactionsService(
     }
 
     const batchId = randomUUID();
-    const records: TransactionCreateRecord[] = input.rows.map((row) => ({
+    const records: TransactionCreateRecord[] = newRows.map((row) => ({
       userId,
-      personId: row.personId,
+      personId: row.personId as string,
       type: row.type,
       origin: "regular",
       condition: "single",
-      paymentMethod: input.paymentMethod,
+      paymentMethod: row.paymentMethod ?? input.paymentMethod,
       name: row.name,
       amount: normalizeTransactionAmount(row.type, row.amount).toFixed(2),
       purchaseDate: toDate(row.purchaseDate),
       period: input.invoicePeriod ?? getPeriodFromDate(row.purchaseDate),
       accountId: input.destinationType === "account" ? input.destinationId : null,
       cardId: input.destinationType === "card" ? input.destinationId : null,
-      categoryId: row.categoryId,
+      categoryId: row.categoryId as string,
       sourceAccountId: null,
       destinationAccountId: null,
       dueDate: null,
@@ -858,27 +1030,186 @@ export function createTransactionsService(
       importExternalId: row.externalId,
       importBatchId: batchId,
     }));
+    const transferPairs = transferRows.filter(isNew).map((row) => {
+      const { sourceAccountId, destinationAccountId, statementLeg, otherLeg } =
+        buildImportedTransferPostings({
+          statementAccountId: input.destinationId,
+          otherAccountId: row.transferAccountId as string,
+          direction: row.transferDirection as ImportTransferDirection,
+          amount: row.amount,
+        });
+      const transferId = randomUUID();
+      const leg = (
+        posting: typeof statementLeg,
+        externalId: string | null,
+      ): TransactionCreateRecord => ({
+        userId,
+        personId: row.personId as string,
+        type: "transfer",
+        origin: "regular",
+        condition: "single",
+        paymentMethod: "bank_transfer",
+        name: row.name,
+        amount: posting.amount.toFixed(2),
+        purchaseDate: toDate(row.purchaseDate),
+        period: getPeriodFromDate(row.purchaseDate),
+        accountId: posting.accountId,
+        cardId: null,
+        categoryId: (transferCategory as { id: string }).id,
+        sourceAccountId,
+        destinationAccountId,
+        dueDate: null,
+        boletoPaymentDate: null,
+        installmentCount: null,
+        currentInstallment: null,
+        seriesId: null,
+        transferId,
+        recurringRuleId: null,
+        isSettled: true,
+        note: null,
+        importSourceFingerprint: input.sourceFingerprint,
+        // Only the statement's own leg carries the row id, so re-sending the file finds it once.
+        importExternalId: externalId,
+        importBatchId: batchId,
+      });
+      return [leg(statementLeg, row.externalId), leg(otherLeg, null)] as [
+        TransactionCreateRecord,
+        TransactionCreateRecord,
+      ];
+    });
+    // Only rows the user categorised teach the category of a description.
     const mappings = [
       ...new Map(
-        input.rows.map((row) => [
+        newRows.map((row) => [
           normalizeImportedDescriptionKey(row.name),
           {
             userId,
             descriptionKey: normalizeImportedDescriptionKey(row.name),
-            categoryId: row.categoryId,
+            categoryId: row.categoryId as string,
           },
         ]),
       ).values(),
     ];
-    const inserted = await insertImportedTransactions(records, mappings);
+    let inserted: Awaited<ReturnType<typeof insertImportedTransactions>>;
+    try {
+      inserted = await insertImportedTransactions(
+        records,
+        mappings,
+        reconcileRows.map((row) => ({
+          userId,
+          batchId,
+          transactionId: row.reconcileTransactionId as string,
+          sourceFingerprint: input.sourceFingerprint,
+          externalId: row.externalId,
+        })),
+        transferPairs,
+      );
+    } catch (error) {
+      if (error instanceof ImportReconciliationConflictError) {
+        throw conflict("The reconciled transaction changed", "IMPORT_MATCH_STALE");
+      }
+      throw error;
+    }
 
-    return { batchId, imported: inserted.length, skipped: records.length - inserted.length };
+    const settled = await settleReconciledImportRows(
+      input,
+      reconcileRows.flatMap((row) => {
+        const target = targetsById.get(row.reconcileTransactionId as string);
+        return target ? [{ row, target }] : [];
+      }),
+      batchId,
+      userId,
+    );
+
+    return {
+      batchId,
+      imported: inserted.length,
+      skipped: createRows.length - inserted.length,
+      reconciled: reconcileRows.length,
+      settled,
+    };
+  }
+
+  /**
+   * A pending account transaction found on the statement has been paid: it is settled with the
+   * amount and date the bank shows, through the regular settlement flow. A failure leaves the
+   * link in place and the transaction pending for the user to settle.
+   */
+  async function settleReconciledImportRows(
+    input: ImportTransactionsInput,
+    pairs: Array<{
+      row: ImportTransactionsInput["rows"][number];
+      target: ImportReconciliationCandidateRecord;
+    }>,
+    batchId: string,
+    userId: string,
+  ) {
+    if (input.destinationType !== "account") return 0;
+    const today = getCurrentDateInBrazil();
+    let settled = 0;
+    for (const { row, target } of pairs) {
+      if (target.isSettled !== false || target.origin !== "regular" || target.type === "transfer")
+        continue;
+      if (row.purchaseDate > today) continue;
+      try {
+        await settleTransactionsForUser(
+          [target.id],
+          userId,
+          true,
+          getCurrentPeriodInBrazil(),
+          {},
+          toDate(row.purchaseDate),
+          row.amount,
+          input.destinationId,
+        );
+        await markImportReconciliationSettledForUser({
+          userId,
+          batchId,
+          transactionId: target.id,
+          settledAmount: row.amount,
+          settledDate: toDate(row.purchaseDate),
+        });
+        settled += 1;
+      } catch (error) {
+        if (!(error instanceof SettlementError)) throw error;
+      }
+    }
+    return settled;
   }
 
   async function undoTransactionImport(batchId: string, userId: string) {
-    const deleted = await deleteTransactionImportBatchForUser(batchId, userId);
-    if (!deleted.length) throw notFound("Import batch not found", "IMPORT_BATCH_NOT_FOUND");
-    return { batchId, deleted: deleted.length };
+    // Settlements made by the import are undone only while they are still the import's: a
+    // settlement the user changed afterwards is theirs to keep.
+    const reconciliations = await listImportBatchReconciliationsForUser(batchId, userId);
+    for (const reconciliation of reconciliations) {
+      if (
+        !reconciliation.settledByImport ||
+        reconciliation.currentIsSettled !== true ||
+        !reconciliation.settledDate ||
+        !reconciliation.currentSettledDate ||
+        toDateString(reconciliation.settledDate) !==
+          toDateString(reconciliation.currentSettledDate) ||
+        Math.abs(Number(reconciliation.settledAmount)) !==
+          Math.abs(Number(reconciliation.currentSettledAmount))
+      )
+        continue;
+      try {
+        await settleTransactionsForUser(
+          [reconciliation.transactionId],
+          userId,
+          false,
+          getCurrentPeriodInBrazil(),
+          {},
+          toDate(getCurrentDateInBrazil()),
+        );
+      } catch (error) {
+        if (!(error instanceof SettlementError)) throw error;
+      }
+    }
+    const { deleted, unlinked } = await deleteTransactionImportBatchForUser(batchId, userId);
+    if (!deleted.length && !unlinked.length)
+      throw notFound("Import batch not found", "IMPORT_BATCH_NOT_FOUND");
+    return { batchId, deleted: deleted.length, unlinked: unlinked.length };
   }
 
   async function parseSpreadsheetStatement(content: Buffer): Promise<ImportedStatement> {
@@ -916,7 +1247,9 @@ export function createTransactionsService(
       if (!purchaseDate || !name || !amount || amount <= 0) return;
 
       transactions.push({
-        externalId: null,
+        // Spreadsheets carry no bank ID. The fingerprint already hashes the file bytes, so the row
+        // number identifies the line within that exact file and a re-upload is recognised.
+        externalId: `${spreadsheetRowIdPrefix}${rowNumber}`,
         purchaseDate,
         amount,
         name,
@@ -1063,7 +1396,7 @@ export function createTransactionsService(
       }
     }
 
-    if (data.type === "transfer") {
+    if (data.type === "transfer" && data.condition !== "recurring") {
       if (!data.sourceAccountId || !data.destinationAccountId) {
         throw badRequest("Transfer accounts are required", "TRANSFER_ACCOUNTS_REQUIRED");
       }
@@ -1291,6 +1624,34 @@ export function createTransactionsService(
       undefined,
       transaction.frozenDueDate ? toDateString(transaction.frozenDueDate) : null,
     );
+  }
+
+  /** Projects a recurring transfer occurrence as the two signed legs of a persisted transfer. */
+  function splitRecurringTransferOccurrence<T extends TransactionOutput>(item: T): T[] {
+    if (
+      !item.isRecurring ||
+      item.type !== "transfer" ||
+      !item.sourceAccountId ||
+      !item.destinationAccountId
+    )
+      return [item];
+    return projectTransferOccurrenceLegs({
+      sourceAccountId: item.sourceAccountId,
+      destinationAccountId: item.destinationAccountId,
+      amount: item.amount,
+    }).map((leg) => {
+      const isSource = leg.transferLeg === "source";
+      return {
+        ...item,
+        id: isSource ? item.id : `${item.id}:destination`,
+        accountId: leg.accountId,
+        accountName: isSource ? item.sourceAccountName : item.destinationAccountName,
+        accountLogo: isSource ? item.sourceAccountLogo : item.destinationAccountLogo,
+        amount: leg.amount,
+        displayAmount: toDisplayAmount(leg.amount),
+        transferLeg: leg.transferLeg,
+      };
+    });
   }
 
   // Lists each persisted posting; internal readers rely on the signed transfer legs.
@@ -1609,7 +1970,7 @@ export function createTransactionsService(
         ),
       };
     });
-    const output = presentedTransactions.flatMap((item) =>
+    const output = presentedTransactions.flatMap(splitRecurringTransferOccurrence).flatMap((item) =>
       projectTransactionAllocations({
         id: item.id,
         amount: item.amount,
@@ -1674,7 +2035,13 @@ export function createTransactionsService(
       transactions.map((transaction) => [transaction.id, transaction.transferId]),
     );
     const entries = mergeTransfers
-      ? mergeTransferLegs(filtered, (item) => transferIdsByRecordId.get(item.recordId ?? ""))
+      ? mergeTransferLegs(filtered, (item) =>
+          item.recordId
+            ? transferIdsByRecordId.get(item.recordId)
+            : item.recurringRuleId
+              ? `recurring:${item.recurringRuleId}:${item.purchaseDate}`
+              : null,
+        )
       : filtered;
     // Paginate purchases/occurrences, keeping every matching allocation together.
     const groups = new Map<string, TransactionOutput[]>();
@@ -2525,6 +2892,18 @@ export function createTransactionsService(
     if (!validOccurrence) {
       throw badRequest("Invalid recurring occurrence date", "INVALID_RECURRING_OCCURRENCE");
     }
+    const balancePeriod = getCurrentPeriodInBrazil();
+    const transferBalance =
+      isSettled && rule.type === "transfer" && rule.sourceAccountId
+        ? {
+            period: balancePeriod,
+            snapshot: await getAccountBalanceSnapshotForUser(
+              rule.sourceAccountId,
+              userId,
+              balancePeriod,
+            ),
+          }
+        : undefined;
     const occurrence = await translateTransferBalanceError(() =>
       settleRecurringOccurrenceForUser(
         recurringRuleId,
@@ -2534,6 +2913,7 @@ export function createTransactionsService(
         toDate(settledDate ?? getCurrentDateInBrazil()),
         settlementAccountId,
         settledAmount,
+        transferBalance,
       ),
     );
     if (!occurrence) throw notFound("Recurring rule not found", "RECURRING_RULE_NOT_FOUND");
@@ -2930,6 +3310,7 @@ export function createTransactionsService(
     getTransactionById,
     getRecurringRuleOccurrence,
     importTransactions,
+    matchTransactionImport,
     listRecentEstablishments,
     listTransactions,
     listTransactionEntries,
@@ -2945,3 +3326,13 @@ export function createTransactionsService(
 }
 
 export type TransactionsService = ReturnType<typeof createTransactionsService>;
+
+type ImportRow = ImportTransactionsInput["rows"][number];
+
+function isImportedTransferRow(row: ImportRow): row is ImportRow & { type: "transfer" } {
+  return row.type === "transfer";
+}
+
+function isImportedRegularRow(row: ImportRow): row is ImportRow & { type: "income" | "expense" } {
+  return row.type !== "transfer";
+}

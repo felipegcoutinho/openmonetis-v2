@@ -4,6 +4,8 @@ import type {
   DiscardInboxItemsOutput,
   InboxItemOutput,
   InboxItemSummaryOutput,
+  InboxMatchesOutput,
+  InboxMatchStatusOutput,
   InboxPageOutput,
   InboxSnapshotOutput,
 } from "@openmonetis/validators/inbox";
@@ -61,6 +63,26 @@ export function confirmInboxItem(id: string, data: TransactionInput) {
     method: "POST",
     body: JSON.stringify(data),
   });
+}
+
+export function getInboxMatchStatuses(ids: string[]) {
+  const params = new URLSearchParams({ ids: ids.join(",") });
+  return request<InboxMatchStatusOutput>(`/inbox/matches?${params.toString()}`);
+}
+
+export function getInboxItemMatches(id: string) {
+  return request<InboxMatchesOutput>(`/inbox/${id}/matches`);
+}
+
+export function reconcileInboxItem({ id, transactionId }: { id: string; transactionId: string }) {
+  return request<InboxItemSummaryOutput>(`/inbox/${id}/process`, {
+    method: "POST",
+    body: JSON.stringify({ transactionId }),
+  });
+}
+
+export function unlinkInboxItem(id: string) {
+  return request<InboxItemSummaryOutput>(`/inbox/${id}/unlink`, { method: "POST" });
 }
 
 export function deleteInboxItem(id: string) {

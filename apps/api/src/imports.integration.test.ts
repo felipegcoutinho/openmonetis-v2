@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 import type {
+  TransactionImportMatchesOutput,
   TransactionImportPreview,
   TransactionImportResult,
 } from "@openmonetis/validators/transactions";
@@ -204,6 +205,217 @@ test("OFX and spreadsheet imports persist reviewed data, deduplicate and undo ow
           (await db.select().from(transactions).where(eq(transactions.accountId, foreign.id)))
             .length,
           2,
+        );
+      },
+    );
+    await t.test(
+      "a statement row marked as a transfer creates both legs and undo removes them",
+      async () => {
+        const { and } = await import("drizzle-orm");
+        const statementAccount = await api.account(owner);
+        const savings = await api.account(owner);
+        const transferInput = {
+          sourceFingerprint: "c".repeat(64),
+          destinationType: "account",
+          destinationId: statementAccount.id,
+          paymentMethod: "pix",
+          rows: [
+            {
+              externalId: "to-savings",
+              name: "TED para poupança",
+              amount: 250.55,
+              type: "transfer",
+              transferDirection: "outgoing",
+              transferAccountId: savings.id,
+              purchaseDate: "2020-02-03",
+              personId: owner.personId,
+            },
+            {
+              externalId: "from-savings",
+              name: "Resgate poupança",
+              amount: 40,
+              type: "transfer",
+              transferDirection: "incoming",
+              transferAccountId: savings.id,
+              purchaseDate: "2020-02-04",
+              personId: owner.personId,
+            },
+          ],
+        };
+        for (const [change, status] of [
+          [{ transferAccountId: foreign.id }, 404],
+          [{ transferAccountId: statementAccount.id }, 400],
+          [{ categoryId: owner.expenseCategoryId }, 400],
+          [{ transferDirection: undefined }, 400],
+          [{ resolution: "reconcile", reconcileTransactionId: randomUUID() }, 400],
+        ] as const) {
+          await api.error(
+            await api.request("/transactions/imports", owner, "POST", {
+              ...transferInput,
+              rows: [{ ...transferInput.rows[0], ...change }],
+            }),
+            status,
+          );
+        }
+        const result = await api.data<TransactionImportResult>(
+          await api.request("/transactions/imports", owner, "POST", transferInput),
+          201,
+        );
+        assert.equal(result.imported, 2);
+        const legs = await db
+          .select()
+          .from(transactions)
+          .where(eq(transactions.importBatchId, result.batchId));
+        assert.equal(legs.length, 4);
+        const byRow = (externalName: string) =>
+          legs
+            .filter((leg) => leg.name === externalName)
+            .map((leg) => [leg.accountId, leg.amount, leg.type, leg.isSettled])
+            .sort();
+        assert.deepEqual(
+          byRow("TED para poupança"),
+          [
+            [savings.id, "250.55", "transfer", true],
+            [statementAccount.id, "-250.55", "transfer", true],
+          ].sort(),
+        );
+        assert.deepEqual(
+          byRow("Resgate poupança"),
+          [
+            [savings.id, "-40.00", "transfer", true],
+            [statementAccount.id, "40.00", "transfer", true],
+          ].sort(),
+        );
+        assert.equal(new Set(legs.map((leg) => leg.transferId)).size, 2, "one pair per row");
+
+        // Sending the same rows again creates nothing: the statement's leg is recognised.
+        const again = await api.data<TransactionImportResult>(
+          await api.request("/transactions/imports", owner, "POST", transferInput),
+          201,
+        );
+        assert.deepEqual([again.imported, again.skipped], [0, 2]);
+
+        const undo = await api.data<{ deleted: number; unlinked: number }>(
+          await api.request(`/transactions/imports/${result.batchId}`, owner, "DELETE"),
+        );
+        assert.equal(undo.deleted, 4);
+        assert.deepEqual(
+          await db
+            .select()
+            .from(transactions)
+            .where(and(eq(transactions.userId, owner.id), eq(transactions.accountId, savings.id))),
+          [],
+          "no lone leg is left in the other account",
+        );
+      },
+    );
+
+    await t.test(
+      "reconciling settles a pending transaction with the statement and undo restores it",
+      async () => {
+        const { transactionImportReconciliations } = await import("@openmonetis/db");
+        const target = await api.account(owner);
+        const pending = await api.data<{ recordId: string }>(
+          await api.request("/transactions", owner, "POST", {
+            type: "expense",
+            paymentMethod: "boleto",
+            name: "Conta de luz",
+            amount: 100,
+            purchaseDate: "2020-01-08",
+            personId: owner.personId,
+            categoryId: owner.expenseCategoryId,
+            accountId: target.id,
+          }),
+          201,
+        );
+        const statementRow = {
+          externalId: "light-bill",
+          name: "PAGAMENTO CONTA DE LUZ",
+          amount: 103.5,
+          type: "expense",
+          purchaseDate: "2020-01-10",
+        };
+        const matches = await api.data<TransactionImportMatchesOutput>(
+          await api.request("/transactions/imports/matches", owner, "POST", {
+            destinationType: "account",
+            destinationId: target.id,
+            rows: [{ rowKey: "light", ...statementRow, amount: 100 }],
+          }),
+        );
+        assert.equal(matches.rows[0]?.suggestedTransactionId, pending.recordId);
+        await api.error(
+          await api.request("/transactions/imports/matches", stranger, "POST", {
+            destinationType: "account",
+            destinationId: target.id,
+            rows: [{ rowKey: "light", ...statementRow }],
+          }),
+          404,
+        );
+
+        const reconcileInput = {
+          sourceFingerprint: "b".repeat(64),
+          destinationType: "account",
+          destinationId: target.id,
+          paymentMethod: "pix",
+          rows: [
+            {
+              ...statementRow,
+              amount: 100,
+              resolution: "reconcile",
+              reconcileTransactionId: pending.recordId,
+            },
+          ],
+        };
+        const responses = await Promise.all([
+          api.request("/transactions/imports", owner, "POST", reconcileInput),
+          api.request("/transactions/imports", owner, "POST", reconcileInput),
+        ]);
+        const statuses = responses.map((response) => response.status).sort();
+        assert.deepEqual(statuses, [201, 409], "a transaction is reconciled by a single batch");
+        const created = responses.find((response) => response.status === 201) as Response;
+        const result = await api.data<TransactionImportResult>(created, 201);
+        assert.deepEqual([result.imported, result.reconciled, result.settled], [0, 1, 1]);
+
+        const [settled] = await db
+          .select()
+          .from(transactions)
+          .where(eq(transactions.id, pending.recordId));
+        assert.equal(settled?.isSettled, true);
+        assert.equal(settled?.amount, "-100.00", "the expected amount is preserved");
+        assert.equal(settled?.settledDate?.toISOString().slice(0, 10), "2020-01-10");
+        assert.equal(
+          (await db.select().from(transactions).where(eq(transactions.accountId, target.id)))
+            .length,
+          1,
+          "no duplicate transaction was created",
+        );
+
+        const again = await api.data<TransactionImportMatchesOutput>(
+          await api.request("/transactions/imports/matches", owner, "POST", {
+            destinationType: "account",
+            destinationId: target.id,
+            rows: [{ rowKey: "light", ...statementRow, amount: 100 }],
+          }),
+        );
+        assert.deepEqual(again.rows[0]?.candidates, [], "a reconciled transaction is not offered");
+
+        const undo = await api.data<{ deleted: number; unlinked: number }>(
+          await api.request(`/transactions/imports/${result.batchId}`, owner, "DELETE"),
+        );
+        assert.deepEqual([undo.deleted, undo.unlinked], [0, 1]);
+        const [restored] = await db
+          .select()
+          .from(transactions)
+          .where(eq(transactions.id, pending.recordId));
+        assert.equal(restored?.isSettled, false);
+        assert.equal(restored?.settledDate, null);
+        assert.equal(restored?.amount, "-100.00");
+        assert.deepEqual(
+          await db
+            .select()
+            .from(transactionImportReconciliations)
+            .where(eq(transactionImportReconciliations.transactionId, pending.recordId)),
+          [],
         );
       },
     );

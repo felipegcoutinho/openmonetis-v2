@@ -84,11 +84,10 @@ export function CategoryOption({
   compact = false,
   description,
 }: {
-  category?: CategoryOutput;
+  category: CategoryOutput;
   compact?: boolean;
   description?: string;
 }) {
-  if (!category) return <span>Categorias diferentes</span>;
   return (
     <span className="flex min-w-0 items-center gap-2.5">
       <span

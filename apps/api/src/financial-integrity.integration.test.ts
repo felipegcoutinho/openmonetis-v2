@@ -21,6 +21,7 @@ test("financial mutations preserve cents, occurrence history and ownership", {
       recurringTransactionSplits,
       settlementEvents,
     } = await import("@openmonetis/db");
+    const { and, eq } = await import("drizzle-orm");
     async function snapshot() {
       const tables = await Promise.all([
         db.select().from(transactions),
@@ -699,5 +700,305 @@ test("financial mutations preserve cents, occurrence history and ownership", {
         assert.equal(preserved.amount, 200.02);
       },
     );
+
+    await t.test(
+      "a recurring transfer moves money only when each occurrence is settled",
+      async () => {
+        const source = await api.account(owner);
+        const destination = await api.account(owner);
+        await api.data(
+          await api.request("/transactions", owner, "POST", {
+            type: "income",
+            paymentMethod: "pix",
+            name: "Salary",
+            amount: 1000,
+            purchaseDate: "2020-01-05",
+            personId: owner.personId,
+            categoryId: owner.incomeCategoryId,
+            accountId: source.id,
+            isSettled: true,
+            settledDate: "2020-01-05",
+          }),
+          201,
+        );
+        type AccountSummary = { id: string; summary: Record<string, number | string> };
+        async function summaries(period: string, ids: string[]) {
+          const accounts = await api.data<AccountSummary[]>(
+            await api.request(`/accounts?period=${period}`, owner),
+          );
+          return ids.map((id) => accounts.find((account) => account.id === id)?.summary);
+        }
+        async function balances() {
+          return (await summaries("2020-03", [source.id, destination.id])).map(
+            (summary) => summary?.balance,
+          );
+        }
+        const transferBody = {
+          type: "transfer",
+          condition: "recurring",
+          recurrenceFrequency: "monthly",
+          recurrenceEndDate: "2020-03-15",
+          paymentMethod: "bank_transfer",
+          name: "Reserve",
+          amount: 300.01,
+          purchaseDate: "2020-01-15",
+          personId: owner.personId,
+          sourceAccountId: source.id,
+          destinationAccountId: destination.id,
+        };
+        await api.error(
+          await api.request("/transactions", owner, "POST", {
+            ...transferBody,
+            condition: "installment",
+            installmentCount: 2,
+            recurrenceFrequency: undefined,
+            recurrenceEndDate: undefined,
+          }),
+          400,
+        );
+        await api.error(
+          await api.request("/transactions", owner, "POST", {
+            ...transferBody,
+            destinationAccountId: foreignAccount.id,
+          }),
+          404,
+        );
+        const created = await api.data<TransactionOutput>(
+          await api.request("/transactions", owner, "POST", transferBody),
+          201,
+        );
+        assert.ok(created.recurringRuleId);
+        assert.deepEqual(await balances(), [1000, 0], "pending occurrences do not move money");
+
+        const january = (await listing("2020-01")).items.filter(
+          (item) => item.recurringRuleId === created.recurringRuleId,
+        );
+        assert.deepEqual(
+          january.map((item) => [item.type, item.transferLeg, item.amount, item.isSettled]),
+          [["transfer", "both", 300.01, false]],
+          "people read one entry per occurrence",
+        );
+        const sourceStatement = await api.data<{ items: TransactionOutput[] }>(
+          await api.request(
+            `/transactions?period=2020-01&pageSize=100&accountIds=${source.id}`,
+            owner,
+          ),
+        );
+        assert.deepEqual(
+          sourceStatement.items
+            .filter((item) => item.recurringRuleId === created.recurringRuleId)
+            .map((item) => [item.accountId, item.amount]),
+          [[source.id, -300.01]],
+          "an account view keeps the signed leg",
+        );
+
+        const settle = {
+          recurringRuleId: created.recurringRuleId,
+          purchaseDate: "2020-01-15",
+          isSettled: true,
+          settledDate: "2020-01-15",
+        };
+        const before = await snapshot();
+        await api.error(
+          await api.request("/transactions/recurring-occurrences/settlement", owner, "PATCH", {
+            ...settle,
+            settledAmount: 299,
+          }),
+          400,
+          "SETTLEMENT_UNSUPPORTED",
+        );
+        await api.error(
+          await api.request("/transactions/recurring-occurrences/settlement", owner, "PATCH", {
+            ...settle,
+            accountId: destination.id,
+          }),
+          400,
+          "SETTLEMENT_UNSUPPORTED",
+        );
+        await api.error(
+          await api.request("/transactions/recurring-occurrences/settlement", stranger, "PATCH", {
+            ...settle,
+          }),
+          404,
+        );
+        assert.deepEqual(await snapshot(), before);
+
+        await api.data(
+          await api.request(
+            "/transactions/recurring-occurrences/settlement",
+            owner,
+            "PATCH",
+            settle,
+          ),
+        );
+        assert.deepEqual(await balances(), [699.99, 300.01]);
+
+        // The same movement registered as a single transfer must report identical summaries.
+        const singleSource = await api.account(owner);
+        const singleDestination = await api.account(owner);
+        await api.data(
+          await api.request("/transactions", owner, "POST", {
+            type: "income",
+            paymentMethod: "pix",
+            name: "Salary",
+            amount: 1000,
+            purchaseDate: "2020-01-05",
+            personId: owner.personId,
+            categoryId: owner.incomeCategoryId,
+            accountId: singleSource.id,
+            isSettled: true,
+            settledDate: "2020-01-05",
+          }),
+          201,
+        );
+        await api.data(
+          await api.request("/transactions", owner, "POST", {
+            ...transferBody,
+            condition: "single",
+            recurrenceFrequency: undefined,
+            recurrenceEndDate: undefined,
+            sourceAccountId: singleSource.id,
+            destinationAccountId: singleDestination.id,
+            isSettled: true,
+          }),
+          201,
+        );
+        assert.deepEqual(
+          await summaries("2020-01", [source.id, destination.id]),
+          await summaries("2020-01", [singleSource.id, singleDestination.id]),
+          "a settled recurring occurrence reports like a single transfer",
+        );
+
+        await api.data(
+          await api.request("/transactions/recurring-occurrences/settlement", owner, "PATCH", {
+            ...settle,
+            purchaseDate: "2020-02-15",
+            settledDate: "2020-02-15",
+          }),
+        );
+        assert.deepEqual(await balances(), [399.98, 600.02]);
+
+        await api.error(
+          await api.request(
+            `/transactions/recurring-rules/${created.recurringRuleId}`,
+            owner,
+            "PUT",
+            {
+              ...transferBody,
+              sourceAccountId: destination.id,
+              destinationAccountId: source.id,
+            },
+          ),
+          400,
+          "SETTLEMENT_REQUIRES_UNDO",
+        );
+
+        const large = await api.data<TransactionOutput>(
+          await api.request("/transactions", owner, "POST", {
+            ...transferBody,
+            name: "Too large",
+            amount: 500,
+          }),
+          201,
+        );
+        await api.error(
+          await api.request("/transactions/recurring-occurrences/settlement", owner, "PATCH", {
+            ...settle,
+            recurringRuleId: large.recurringRuleId,
+          }),
+          400,
+          "INSUFFICIENT_TRANSFER_BALANCE",
+        );
+
+        await api.data(
+          await api.request("/transactions/recurring-occurrences/settlement", owner, "PATCH", {
+            ...settle,
+            purchaseDate: "2020-02-15",
+            isSettled: false,
+          }),
+        );
+        assert.deepEqual(await balances(), [699.99, 300.01], "undo restores both accounts");
+
+        // Editing from February on and stopping in March keep the confirmed January intact.
+        await api.data(
+          await api.request(
+            `/transactions/recurring-rules/${created.recurringRuleId}?scope=future&occurrenceDate=2020-02-15`,
+            owner,
+            "PUT",
+            { ...transferBody, amount: 350, purchaseDate: "2020-02-15" },
+          ),
+        );
+        const amounts = async (period: string) =>
+          (await listing(period)).items
+            .filter(
+              (item) => item.isRecurring && item.type === "transfer" && item.name === "Reserve",
+            )
+            .map((item) => [item.purchaseDate, item.amount, item.isSettled]);
+        assert.deepEqual(await amounts("2020-01"), [["2020-01-15", 300.01, true]]);
+        assert.deepEqual(await amounts("2020-02"), [["2020-02-15", 350, false]]);
+        assert.deepEqual(await balances(), [699.99, 300.01], "a future edit keeps history");
+        const [february] = (await listing("2020-02")).items.filter(
+          (item) => item.isRecurring && item.type === "transfer" && item.name === "Reserve",
+        );
+        assert.ok(february?.recurringRuleId);
+        await api.data(
+          await api.request(
+            `/transactions/recurring-rules/${february.recurringRuleId}/actions`,
+            owner,
+            "POST",
+            { action: "stop", occurrenceDate: "2020-03-15" },
+          ),
+        );
+        assert.deepEqual(await amounts("2020-03"), [], "stopping removes later occurrences");
+        assert.deepEqual(await amounts("2020-01"), [["2020-01-15", 300.01, true]]);
+        assert.deepEqual(await balances(), [699.99, 300.01]);
+        const [occurrence] = await db
+          .select()
+          .from(recurringTransactionOccurrences)
+          .where(
+            and(
+              eq(recurringTransactionOccurrences.userId, owner.id),
+              eq(recurringTransactionOccurrences.purchaseDate, new Date("2020-01-15")),
+            ),
+          );
+        assert.equal(occurrence?.accountId, null, "a transfer occurrence keeps its own accounts");
+      },
+    );
+
+    await t.test("a biweekly series projects an occurrence every 14 days", async () => {
+      const rule = await api.expense(owner, {
+        name: "Biweekly",
+        amount: 50,
+        purchaseDate: "2020-01-06",
+        condition: "recurring",
+        recurrenceFrequency: "biweekly",
+        isSettled: false,
+      });
+      assert.equal(rule.recurrenceFrequency, "biweekly");
+      const dates = async (period: string) =>
+        (await listing(period)).items
+          .filter((item) => item.recurringRuleId === rule.recurringRuleId)
+          .map((item) => item.purchaseDate);
+      assert.deepEqual(await dates("2020-01"), ["2020-01-20", "2020-01-06"]);
+      assert.deepEqual(await dates("2020-03"), ["2020-03-30", "2020-03-16", "2020-03-02"]);
+      await api.data(
+        await api.request("/transactions/recurring-occurrences/settlement", owner, "PATCH", {
+          recurringRuleId: rule.recurringRuleId,
+          purchaseDate: "2020-01-20",
+          isSettled: true,
+          settledDate: "2020-01-20",
+        }),
+      );
+      await api.error(
+        await api.request("/transactions/recurring-occurrences/settlement", owner, "PATCH", {
+          recurringRuleId: rule.recurringRuleId,
+          purchaseDate: "2020-01-13",
+          isSettled: true,
+          settledDate: "2020-01-20",
+        }),
+        400,
+        "INVALID_RECURRING_OCCURRENCE",
+      );
+    });
   });
 });

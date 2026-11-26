@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   describeBulkTransactionAction,
+  describeImportResult,
   formatBulkTransactionResult,
   formatDate,
   formatInstallmentOption,
@@ -10,6 +11,7 @@ import {
   formatTransactionConditionSummary,
   formatTransactionSettlementSummary,
   getTransactionDateLabel,
+  getTransactionMutationErrorMessage,
   getTransactionSettlementAction,
   getTransactionSettlementLabel,
   getTransactionSettlementShortLabel,
@@ -270,5 +272,23 @@ test("transaction export file names include the scoped label as a slug", () => {
   assert.equal(
     labelTransactionExportFileName("lancamentos-2026-11.csv", "!!!"),
     "lancamentos-2026-11.csv",
+  );
+});
+
+test("import results list what was created, recognised and left out", () => {
+  assert.equal(
+    describeImportResult({ imported: 3, reconciled: 0, settled: 0, skipped: 0 }),
+    "3 lançamentos importados",
+  );
+  assert.equal(
+    describeImportResult({ imported: 1, reconciled: 2, settled: 1, skipped: 1 }),
+    "1 lançamento importado, 2 conciliados com lançamentos existentes, 1 efetivado e 1 já importado ignorado",
+  );
+});
+
+test("a source item turned into a recurrence gets a clear Portuguese message", () => {
+  assert.equal(
+    getTransactionMutationErrorMessage({ code: "SOURCE_RECURRING_TRANSACTION_UNSUPPORTED" }),
+    "Capturas e lançamentos compartilhados não podem virar recorrências. Escolha única ou parcelada.",
   );
 });

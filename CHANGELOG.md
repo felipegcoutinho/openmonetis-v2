@@ -7,10 +7,78 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+### Adicionado
+
+- Importação de lançamentos: cada lançamento importado para uma conta pode ter a própria forma de
+  pagamento, escolhida na lista de revisão. A forma escolhida para a importação continua como
+  padrão das demais linhas.
+- API: em `POST /transactions/imports`, cada linha aceita `paymentMethod` opcional, que substitui
+  o `paymentMethod` do lote naquela linha e segue as mesmas regras de conta e cartão.
+- Caixa de entrada: ao revisar uma captura, lançamentos já registrados com o mesmo valor perto da
+  data são oferecidos para conciliação. Conciliar vincula a captura ao lançamento escolhido sem
+  criar outro nem alterá-lo, e o vínculo pode ser desfeito em **Confirmados**. Um lançamento fica
+  vinculado a uma captura só. Veja [conciliação](docs/reconciliation.md).
+- API: `GET /inbox/{id}/matches` lista as candidatas de uma captura pendente e
+  `POST /inbox/{id}/unlink` desfaz uma conciliação. As capturas passam a informar `resolution`
+  (`created` ou `reconciled`), e `POST /inbox/{id}/process` responde
+  `409 inbox_transaction_already_linked` quando o lançamento já tem outra captura.
+- Importação de lançamentos: linhas do extrato que correspondem a um lançamento já registrado na
+  conta ou no cartão de destino aparecem como **Já registrado** e são conciliadas em vez de
+  duplicadas. Um lançamento pendente em conta é efetivado com o valor e a data do extrato, e
+  desfazer a importação volta só o que ela efetivou. Linhas com mais de um candidato são marcadas
+  como **Possível duplicata** e ficam para o usuário decidir. Veja
+  [conciliação](docs/reconciliation.md).
+- API: `POST /transactions/imports/matches` lista as candidatas de cada linha; em
+  `POST /transactions/imports`, cada linha aceita `resolution` (`create` ou `reconcile`) e
+  `reconcileTransactionId`. O resultado informa `reconciled` e `settled`, a importação responde
+  `409 IMPORT_MATCH_STALE` quando o lançamento escolhido já foi conciliado e desfazer um lote
+  informa `deleted` e `unlinked`.
+- Caixa de entrada: a lista de pendentes mostra **Possível correspondência** nas capturas que já
+  têm um lançamento parecido, antes de abri-las.
+- API: `GET /inbox/matches?ids=` informa a situação de até 100 capturas pendentes em uma chamada.
+  `POST /inbox/{id}/process` passa a recusar com `400 inbox_transaction_not_reconcilable`
+  lançamentos que a busca nunca ofereceria, como ajustes de saldo e o lado de entrada de uma
+  transferência.
+- Importação de lançamentos: em conta, o tipo de cada linha pode ser trocado na revisão, inclusive
+  para **Transferência** com a outra conta (**Para** num débito, **De** num crédito). As duas
+  pernas são criadas juntas e desfazer a importação remove ambas. Veja
+  [conciliação](docs/reconciliation.md#linhas-de-transferência).
+- API: em `POST /transactions/imports`, linhas aceitam `type: "transfer"` com
+  `transferDirection` e `transferAccountId`. Como registram o que o banco já fez, transferências
+  importadas não verificam o saldo da conta de origem.
+- Lançamentos recorrentes: nova frequência **Quinzenal**, a cada 14 dias (`biweekly`), para
+  receitas, despesas e transferências. Migration `0038_recurrence_biweekly`.
+- Transferências entre contas podem se repetir semanal, quinzenal, mensal, bimestral,
+  trimestral, semestral ou anualmente, com prazo final opcional. Cada ocorrência é confirmada
+  manualmente, com a mesma verificação de saldo de uma transferência avulsa, e só então move o
+  dinheiro entre as contas. Veja
+  [transferências recorrentes](docs/recurring-transactions.md#transferências-recorrentes).
+- API: `POST /transactions` aceita `type: "transfer"` com `condition: "recurring"`. Ocorrências
+  de transferência listadas por conta trazem a perna daquela conta com sinal, e a baixa de uma
+  ocorrência responde `400 INSUFFICIENT_TRANSFER_BALANCE` quando a origem não cobre o valor.
+
+### Alterado
+
+- A confirmação de exclusão de conta avisa que transferências avulsas e recorrentes com outras
+  contas também são removidas.
+
 ### Corrigido
 
+- Importação de lançamentos em cartão: linhas já importadas antes deixam de contar no limite do
+  cartão, que antes podia recusar a importação mesmo sem nenhuma compra nova acima do limite.
+- Importação de lançamentos: na revisão, o selo **Já importado** fica ao lado da descrição, que é
+  truncada quando longa, em vez de invadir a coluna Pessoa.
+- Importação de lançamentos: na revisão, linhas sem categoria mostram "Categoria" em vez de
+  "Categorias diferentes", texto que agora aparece só na classificação em lote quando as linhas
+  selecionadas realmente divergem.
+- Caixa de entrada: ao revisar uma captura, a opção **Recorrente** não aparece mais. Capturas
+  registram uma compra só e a API já recusava a recorrência, mas o formulário a oferecia e
+  terminava num erro genérico. Se a API recusar, a mensagem agora explica o motivo.
 - API: corpo JSON malformado ou vazio passa a responder `400 invalid_request` em vez de
   `500 internal_server_error`, sem registrar o erro como falha interna do servidor.
+- Importação de lançamentos: reenviar a mesma planilha XLSX passa a marcar como **Já importado**
+  as linhas que entraram antes, em vez de importá-las de novo. Arquivos OFX e QFX já eram
+  reconhecidos pelo identificador do banco.
 
 ## [0.20.1] - 2026-11-23
 

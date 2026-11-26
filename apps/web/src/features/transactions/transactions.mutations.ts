@@ -15,6 +15,7 @@ import {
   exportTransactions,
   getTransactionImportTemplate,
   importTransactions,
+  matchTransactionImport,
   previewTransactionImport,
   refundTransaction,
   renameTransactions,
@@ -84,6 +85,11 @@ export function useImportTransactionsMutation() {
     mutationFn: importTransactions,
     onSuccess: () => refreshFinancialQueries(queryClient),
   });
+}
+
+/** Reads the destination's transactions only; nothing changes, so nothing is invalidated. */
+export function useMatchTransactionImportMutation() {
+  return useMutation({ mutationFn: matchTransactionImport });
 }
 
 export function useUndoTransactionImportMutation() {

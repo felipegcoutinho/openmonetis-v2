@@ -87,6 +87,7 @@ jobs:
           pnpm test:financial-integrity:integration
           pnpm test:connections:integration
           pnpm test:imports:integration
+          pnpm test:inbox:integration
           pnpm test:settings:integration
           pnpm test:ownership:integration
           pnpm test:migrations:integration

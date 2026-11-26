@@ -1,8 +1,11 @@
 export const inboxItemStatuses = ["pending", "processed", "discarded"] as const;
 export const inboxClearableStatuses = ["processed", "discarded"] as const;
+/** How a processed capture was resolved: by creating a transaction or by linking an existing one. */
+export const inboxItemResolutions = ["created", "reconciled"] as const;
 
 export type InboxItemStatus = (typeof inboxItemStatuses)[number];
 export type InboxClearableStatus = (typeof inboxClearableStatuses)[number];
+export type InboxItemResolution = (typeof inboxItemResolutions)[number];
 
 export const inboxSourceAppMaximumLength = 255;
 export const inboxSourceAppNameMaximumLength = 255;
@@ -17,7 +20,8 @@ export const inboxMaximumFutureSkewMinutes = 10;
 export type InboxTransitionCode =
   | "inbox_item_already_processed"
   | "inbox_item_already_pending"
-  | "inbox_item_invalid_transition";
+  | "inbox_item_invalid_transition"
+  | "inbox_item_not_reconciled";
 
 export class InboxTransitionError extends Error {
   readonly code: InboxTransitionCode;
@@ -52,6 +56,23 @@ export function assertInboxItemTransition(
     throw new InboxTransitionError(
       "inbox_item_invalid_transition",
       "The inbox item cannot move to the requested state",
+    );
+  }
+}
+
+/**
+ * Only a capture linked to a transaction the user already had can go back to pending: the
+ * transaction stays untouched. Undoing a capture that created its transaction would leave that
+ * transaction behind and invite a duplicate, so it is refused.
+ */
+export function assertInboxItemUnlink(
+  currentStatus: InboxItemStatus,
+  resolution: InboxItemResolution | null,
+) {
+  if (currentStatus !== "processed" || resolution !== "reconciled") {
+    throw new InboxTransitionError(
+      "inbox_item_not_reconciled",
+      "Only captures linked to an existing transaction can be unlinked",
     );
   }
 }

@@ -14,6 +14,9 @@ import {
   InboxItemOutputSchema,
   InboxItemParamsSchema,
   InboxItemSummaryOutputSchema,
+  InboxMatchesOutputSchema,
+  InboxMatchStatusOutputSchema,
+  InboxMatchStatusQuerySchema,
   InboxPageOutputSchema,
   InboxSnapshotOutputSchema,
   InboxSnapshotQuerySchema,
@@ -101,6 +104,32 @@ export function createInboxRoute(service: InboxService) {
   route.openapi(
     createRoute({
       method: "get",
+      path: "/matches",
+      tags: ["Inbox"],
+      request: { query: InboxMatchStatusQuerySchema },
+      responses: {
+        200: {
+          description:
+            "Whether each pending capture of a list page has existing transactions that may correspond",
+          content: {
+            "application/json": {
+              schema: z.object({ data: InboxMatchStatusOutputSchema, error: z.null() }),
+            },
+          },
+        },
+        ...errorResponses,
+      },
+    }),
+    async (context) =>
+      context.json(
+        ok(await service.listMatchStatuses(context.req.valid("query").ids, context.get("userId"))),
+        200,
+      ),
+  );
+
+  route.openapi(
+    createRoute({
+      method: "get",
       path: "/{id}",
       tags: ["Inbox"],
       request: { params: InboxItemParamsSchema },
@@ -153,7 +182,34 @@ export function createInboxRoute(service: InboxService) {
       ),
   );
 
-  for (const action of ["discard", "restore"] as const) {
+  route.openapi(
+    createRoute({
+      method: "get",
+      path: "/{id}/matches",
+      tags: ["Inbox"],
+      request: { params: InboxItemParamsSchema },
+      responses: {
+        200: {
+          description:
+            "Existing transactions that may correspond to a pending capture, best ranked first",
+          content: {
+            "application/json": {
+              schema: z.object({ data: InboxMatchesOutputSchema, error: z.null() }),
+            },
+          },
+        },
+        ...errorResponses,
+      },
+    }),
+    async (context) =>
+      context.json(
+        ok(await service.listMatches(context.req.valid("param").id, context.get("userId"))),
+        200,
+      ),
+  );
+
+  // unlink: returns a capture reconciled with an existing transaction to pending, keeping it.
+  for (const action of ["discard", "restore", "unlink"] as const) {
     route.openapi(
       createRoute({
         method: "post",

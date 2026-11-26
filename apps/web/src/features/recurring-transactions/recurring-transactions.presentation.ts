@@ -13,6 +13,7 @@ export const recurringStatusLabels = {
 /** Suffix placed after an occurrence amount, e.g. "R$ 50,00 /mês". */
 export const recurringAmountSuffixLabels: Record<RecurrenceFrequency, string> = {
   weekly: "/semana",
+  biweekly: "/quinzena",
   monthly: "/mês",
   bimonthly: "/bimestre",
   quarterly: "/trimestre",

@@ -253,6 +253,27 @@
       "when": 1795108844392,
       "tag": "0035_user_palettes",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1795536201871,
+      "tag": "0036_inbox_reconciliation",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1795537548457,
+      "tag": "0037_import_reconciliations",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1795624769367,
+      "tag": "0038_recurrence_biweekly",
+      "breakpoints": true
     }
   ]
 }

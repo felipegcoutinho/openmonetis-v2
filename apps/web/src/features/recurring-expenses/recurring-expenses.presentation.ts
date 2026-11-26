@@ -3,6 +3,7 @@ import { dateOnlyToSafeInstant, formatDateInBrazil } from "@openmonetis/shared/d
 
 export const recurringFrequencyLabels: Record<RecurrenceFrequency, string> = {
   weekly: "Semanal",
+  biweekly: "Quinzenal",
   monthly: "Mensal",
   bimonthly: "Bimestral",
   quarterly: "Trimestral",

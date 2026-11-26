@@ -3,7 +3,7 @@ import type { PersonOutput } from "@openmonetis/validators/people";
 
 import { useQuery } from "@tanstack/react-query";
 
-import { ChevronRight, Eye, Workflow } from "lucide-react";
+import { ChevronRight, Eye, Link2, SearchCheck, Workflow } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,23 +25,28 @@ import { InboxSourceLogo } from "./inbox-source-logo";
 
 export function InboxItemCard({
   item,
+  matchLabel = null,
   peopleByRuleId,
   onDelete,
   onDetails,
   onDiscard,
   onProcess,
   onRestore,
+  onUnlink,
   processing,
   selection,
   sourceMatch,
 }: {
   item: InboxItemSummaryOutput;
+  /** Set when the pending capture may already be registered; reviewing offers to reconcile. */
+  matchLabel?: string | null;
   peopleByRuleId: ReadonlyMap<string, PersonOutput>;
   onDelete: () => void;
   onDetails: () => void;
   onDiscard: () => void;
   onProcess: () => void;
   onRestore: () => void;
+  onUnlink: () => void;
   processing: boolean;
   selection?: { checked: boolean; onCheckedChange: (checked: boolean) => void };
   sourceMatch: InboxSourceMatch | null;
@@ -70,6 +75,18 @@ export function InboxItemCard({
       </Avatar>
     );
   }
+
+  const matchBadge =
+    item.status === "pending" && matchLabel ? (
+      <Badge
+        className="gap-1"
+        title="Revise para conciliar com o lançamento existente"
+        variant="outline"
+      >
+        <SearchCheck aria-hidden="true" className="size-3 shrink-0" />
+        {matchLabel}
+      </Badge>
+    ) : null;
 
   const selectionCheckbox = selection ? (
     <Checkbox
@@ -112,7 +129,8 @@ export function InboxItemCard({
                 </span>
               </button>
               <p className="mt-1 truncate text-muted-foreground text-xs">
-                {formatInboxTime(item.notificationTimestamp)} · {sourceLabel}
+                {formatInboxTime(item.notificationTimestamp)}
+                {item.resolution === "reconciled" ? " · Conciliado" : null} · {sourceLabel}
               </p>
             </div>
             <ChevronRight
@@ -120,9 +138,11 @@ export function InboxItemCard({
               className="-me-1.5 size-5 shrink-0 text-muted-foreground/70"
             />
           </div>
-          {item.status === "pending" && suggestionQuery.data?.appliedRules.length ? (
+          {matchBadge ||
+          (item.status === "pending" && suggestionQuery.data?.appliedRules.length) ? (
             <div className="flex min-w-0 flex-wrap gap-1.5">
-              {suggestionQuery.data.appliedRules.map((rule) => (
+              {matchBadge}
+              {suggestionQuery.data?.appliedRules.map((rule) => (
                 <Badge
                   className="max-w-full gap-1 text-xs"
                   key={rule.id}
@@ -148,7 +168,9 @@ export function InboxItemCard({
             onDiscard={onDiscard}
             onProcess={onProcess}
             onRestore={onRestore}
+            onUnlink={onUnlink}
             processing={processing}
+            resolution={item.resolution}
             status={item.status}
           />
         </div>
@@ -168,6 +190,12 @@ export function InboxItemCard({
               <InboxItemDetailsButton onDetails={onDetails} />
             </div>
             <Badge variant="secondary">{sourceLabel}</Badge>
+            {matchBadge}
+            {item.resolution === "reconciled" ? (
+              <Badge className="gap-1" variant="outline">
+                <Link2 aria-hidden="true" className="size-3" /> Conciliado
+              </Badge>
+            ) : null}
             {item.status === "pending"
               ? suggestionQuery.data?.appliedRules.map((rule) => (
                   <Badge
@@ -194,7 +222,9 @@ export function InboxItemCard({
             onDiscard={onDiscard}
             onProcess={onProcess}
             onRestore={onRestore}
+            onUnlink={onUnlink}
             processing={processing}
+            resolution={item.resolution}
             status={item.status}
           />
         </div>

@@ -20,6 +20,7 @@ import {
   maximumRecurrenceOccurrenceCount,
   mergeTransferLegs,
   previewInstallmentOptions,
+  projectTransferOccurrenceLegs,
   rebalanceTwoAmountShares,
   rebalanceTwoPercentageShares,
   resolveEditedTransactionPeriod,
@@ -292,6 +293,7 @@ test("recurrence end date keeps exactly the requested number of occurrences", ()
     { frequency: "monthly", startDate: "2026-11-15", occurrenceCount: 12, endDate: "2027-10-15" },
     { frequency: "monthly", startDate: "2026-01-31", occurrenceCount: 3, endDate: "2026-03-31" },
     { frequency: "weekly", startDate: "2026-11-02", occurrenceCount: 4, endDate: "2026-11-23" },
+    { frequency: "biweekly", startDate: "2026-11-02", occurrenceCount: 4, endDate: "2026-12-14" },
     { frequency: "quarterly", startDate: "2026-11-10", occurrenceCount: 10, endDate: "2029-02-10" },
     { frequency: "annual", startDate: "2024-02-29", occurrenceCount: 2, endDate: "2025-02-28" },
     {
@@ -632,5 +634,48 @@ test("merges both legs of a transfer into one unsigned entry", () => {
       { id: "expense", amount: -30, transferLeg: null },
       { id: "lonely", amount: 50, transferLeg: "destination" },
     ],
+  );
+});
+
+test("a recurring transfer occurrence projects the same signed legs as a persisted transfer", () => {
+  assert.deepEqual(
+    projectTransferOccurrenceLegs({
+      sourceAccountId: "source",
+      destinationAccountId: "destination",
+      amount: -300.01,
+    }),
+    [
+      { accountId: "source", amount: -300.01, transferLeg: "source" },
+      { accountId: "destination", amount: 300.01, transferLeg: "destination" },
+    ],
+  );
+  assert.throws(() =>
+    projectTransferOccurrenceLegs({
+      sourceAccountId: "same",
+      destinationAccountId: "same",
+      amount: 1,
+    }),
+  );
+});
+
+test("a biweekly recurrence repeats every 14 days across month and year boundaries", () => {
+  const datesIn = (period: string, startDate = "2026-01-05") =>
+    listRecurrenceDatesInPeriod({ startDate, endDate: null, frequency: "biweekly", period });
+  assert.deepEqual(datesIn("2026-01"), ["2026-01-05", "2026-01-19"]);
+  assert.deepEqual(datesIn("2026-02"), ["2026-02-02", "2026-02-16"]);
+  // Some months hold three occurrences, as in a pay-every-other-week schedule.
+  assert.deepEqual(datesIn("2026-03"), ["2026-03-02", "2026-03-16", "2026-03-30"]);
+  assert.deepEqual(datesIn("2027-01"), ["2027-01-04", "2027-01-18"]);
+  assert.deepEqual(datesIn("2025-12"), [], "nothing before the start");
+  assert.deepEqual(
+    listRecurrenceDatesInPeriod({
+      startDate: "2026-01-05",
+      endDate: null,
+      recurrenceEndDate: "2026-02-02",
+      frequency: "biweekly",
+      period: "2026-02",
+    }),
+    ["2026-02-02"],
+    "the deadline is inclusive",
   );
 });

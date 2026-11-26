@@ -12,12 +12,16 @@ export function TransactionImportSummary({
   selectedRows,
   incompleteRows,
   duplicateCount,
+  reconciledCount,
+  isMatching,
 }: {
   preview: TransactionImportPreview;
   rows: ReturnType<typeof useTransactionImportReview>["rows"];
   selectedRows: ReturnType<typeof useTransactionImportReview>["selectedRows"];
   incompleteRows: ReturnType<typeof useTransactionImportReview>["incompleteRows"];
   duplicateCount: ReturnType<typeof useTransactionImportReview>["duplicateCount"];
+  reconciledCount: ReturnType<typeof useTransactionImportReview>["reconciledCount"];
+  isMatching: boolean;
 }) {
   return (
     <Card className="border" size="sm">
@@ -48,6 +52,15 @@ export function TransactionImportSummary({
             {selectedRows.length} de {rows.length} selecionados
           </Badge>
           {duplicateCount ? <Badge variant="outline">{duplicateCount} já importados</Badge> : null}
+          {isMatching ? (
+            <Badge variant="outline">Procurando lançamentos já registrados…</Badge>
+          ) : reconciledCount ? (
+            <Badge variant="outline">
+              {reconciledCount === 1
+                ? "1 já registrado, será conciliado"
+                : `${reconciledCount} já registrados, serão conciliados`}
+            </Badge>
+          ) : null}
           {incompleteRows.length ? (
             <Badge variant="destructive">{incompleteRows.length} sem categoria ou pessoa</Badge>
           ) : null}

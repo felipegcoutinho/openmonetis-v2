@@ -25,6 +25,7 @@ function createRecord(overrides: Partial<InboxItemRecord> = {}): InboxItemRecord
     payloadFingerprint: "fingerprint",
     status: "pending",
     transactionId: null,
+    resolution: null,
     processedAt: null,
     discardedAt: null,
     createdAt: now,
@@ -52,8 +53,11 @@ function createRepository(overrides: Partial<InboxRepository> = {}): InboxReposi
     listRuleCandidatesForUser: async () => [],
     snapshotForUser: async () => ({ items: [], pendingCount: 0 }),
     findByIdForUser: async () => null,
-    transactionExistsForUser: async () => false,
+    findReconciliationTargetForUser: async () => null,
     transitionForUser: async () => null,
+    unlinkForUser: async () => null,
+    listPendingByIdsForUser: async () => [],
+    listReconciliationCandidatesForUser: async () => [],
     deleteForUser: async () => false,
     deleteByStatusForUser: async () => 0,
     ...overrides,
@@ -161,12 +165,16 @@ test("processing validates transaction ownership and uses a compare-and-set tran
   const service = createInboxService(
     createRepository({
       findByIdForUser: async () => createRecord(),
-      transactionExistsForUser: async (id, ownerId) => id === transactionId && ownerId === userId,
+      findReconciliationTargetForUser: async (id, ownerId) =>
+        id === transactionId && ownerId === userId
+          ? { origin: "regular", type: "expense", amount: "-12.50" }
+          : null,
       transitionForUser: async (transition) => {
         transitionUserId = transition.userId;
         return createRecord({
           status: transition.targetStatus,
           transactionId: transition.transactionId ?? null,
+          resolution: transition.resolution ?? null,
           processedAt: transition.changedAt,
         });
       },
@@ -177,7 +185,158 @@ test("processing validates transaction ownership and uses a compare-and-set tran
   const processed = await service.process(inboxId, transactionId, userId);
   assert.equal(processed.status, "processed");
   assert.equal(processed.transactionId, transactionId);
+  assert.equal(processed.resolution, "reconciled");
   assert.equal(transitionUserId, userId);
+});
+
+test("processing refuses a transaction already linked to another capture", async () => {
+  const service = createInboxService(
+    createRepository({
+      findByIdForUser: async () => createRecord(),
+      findReconciliationTargetForUser: async () => ({
+        origin: "regular",
+        type: "expense",
+        amount: "-12.50",
+      }),
+      transitionForUser: async () => "transaction_already_linked",
+    }),
+    { now: () => now },
+  );
+
+  await assert.rejects(service.process(inboxId, "00000000-0000-4000-8000-000000000004", userId), {
+    status: 409,
+    code: "inbox_transaction_already_linked",
+  });
+});
+
+test("only captures reconciled with an existing transaction can be unlinked", async () => {
+  let unlinked = 0;
+  for (const [record, allowed] of [
+    [createRecord({ status: "processed", resolution: "reconciled", processedAt: now }), true],
+    [createRecord({ status: "processed", resolution: "created", processedAt: now }), false],
+    [createRecord(), false],
+  ] as const) {
+    const service = createInboxService(
+      createRepository({
+        findByIdForUser: async () => record,
+        unlinkForUser: async (input) => {
+          assert.equal(input.userId, userId);
+          unlinked += 1;
+          return createRecord();
+        },
+      }),
+      { now: () => now },
+    );
+    if (allowed) {
+      const result = await service.unlink(inboxId, userId);
+      assert.equal(result.status, "pending");
+      assert.equal(result.resolution, null);
+    } else {
+      await assert.rejects(service.unlink(inboxId, userId), {
+        status: 409,
+        code: "inbox_item_not_reconciled",
+      });
+    }
+  }
+  assert.equal(unlinked, 1);
+});
+
+test("unlinking reports a concurrent change instead of overwriting it", async () => {
+  const service = createInboxService(
+    createRepository({
+      findByIdForUser: async () =>
+        createRecord({ status: "processed", resolution: "reconciled", processedAt: now }),
+      unlinkForUser: async () => null,
+    }),
+    { now: () => now },
+  );
+  await assert.rejects(service.unlink(inboxId, userId), { code: "inbox_item_state_conflict" });
+});
+
+test("matches search a Brazil-day window around the capture and rank by effective values", async () => {
+  let window: { amounts: number[]; from: string; to: string; limit: number } | null = null;
+  const service = createInboxService(
+    createRepository({
+      // 01:30 UTC is still the previous day in Brazil.
+      findByIdForUser: async () =>
+        createRecord({
+          notificationTimestamp: new Date("2026-08-10T01:30:00.000Z"),
+          parsedName: "Padaria Pão Quente",
+          parsedAmount: "12.50",
+        }),
+      listReconciliationCandidatesForUser: async (ownerId, input) => {
+        assert.equal(ownerId, userId);
+        window = input;
+        return [
+          {
+            id: "bakery",
+            name: "Padaria pão quente",
+            type: "expense",
+            paymentMethod: "debit_card",
+            amount: "-12.50",
+            purchaseDate: new Date("2026-08-09T00:00:00.000Z"),
+            isSettled: true,
+            settledAmount: null,
+            settledDate: null,
+            accountName: "Conta corrente",
+            cardName: null,
+          },
+          {
+            id: "adjusted",
+            name: "Boleto",
+            type: "expense",
+            paymentMethod: "boleto",
+            amount: "-10.00",
+            purchaseDate: new Date("2026-08-01T00:00:00.000Z"),
+            isSettled: true,
+            settledAmount: "12.50",
+            settledDate: new Date("2026-08-11T00:00:00.000Z"),
+            accountName: "Conta corrente",
+            cardName: null,
+          },
+        ];
+      },
+    }),
+    { now: () => now },
+  );
+
+  const result = await service.listMatches(inboxId, userId);
+  assert.deepEqual(window, { amounts: [12.5], from: "2026-08-06", to: "2026-08-12", limit: 50 });
+  assert.equal(result.status, "single");
+  assert.deepEqual(
+    result.candidates.map((candidate) => [candidate.transactionId, candidate.dayDistance]),
+    [
+      ["bakery", 0],
+      ["adjusted", 2],
+    ],
+  );
+  assert.equal(result.candidates[0]?.amount, 12.5);
+});
+
+test("matches are not offered for processed captures and are empty without an amount", async () => {
+  const processed = createInboxService(
+    createRepository({
+      findByIdForUser: async () =>
+        createRecord({ status: "processed", resolution: "created", processedAt: now }),
+    }),
+  );
+  await assert.rejects(processed.listMatches(inboxId, userId), { status: 409 });
+
+  let searched = false;
+  const withoutAmount = createInboxService(
+    createRepository({
+      findByIdForUser: async () => createRecord({ parsedAmount: null }),
+      listReconciliationCandidatesForUser: async () => {
+        searched = true;
+        return [];
+      },
+    }),
+  );
+  assert.deepEqual(await withoutAmount.listMatches(inboxId, userId), {
+    status: "none",
+    candidates: [],
+  });
+  assert.equal(searched, false);
 });
 
 test("confirmation delegates transaction creation with the inbox identity and timestamp", async () => {
@@ -508,4 +667,99 @@ test("discarding several items validates all of them before changing any", async
   const result = await service.discardMany([inboxId, otherId, inboxId], userId);
   assert.equal(result.discardedCount, 2);
   assert.deepEqual(transitioned, [inboxId, otherId]);
+});
+
+test("match statuses rank each capture of a page within its own window", async () => {
+  const reads: Array<{ amounts: number[]; from: string; to: string; limit: number }> = [];
+  const candidate = (id: string, amount: string, date: string) => ({
+    id,
+    name: id,
+    type: "expense" as const,
+    paymentMethod: "pix" as const,
+    amount,
+    purchaseDate: new Date(`${date}T00:00:00.000Z`),
+    isSettled: false,
+    settledAmount: null,
+    settledDate: null,
+    accountName: "Conta corrente",
+    cardName: null,
+  });
+  const service = createInboxService(
+    createRepository({
+      listPendingByIdsForUser: async (ids, ownerId) => {
+        assert.equal(ownerId, userId);
+        assert.deepEqual(ids, ["single", "multiple", "none", "no-amount"]);
+        return [
+          createRecord({
+            id: "single",
+            parsedAmount: "12.50",
+            notificationTimestamp: new Date("2026-08-10T12:00:00.000Z"),
+          }),
+          createRecord({
+            id: "multiple",
+            parsedAmount: "30.00",
+            notificationTimestamp: new Date("2026-08-20T12:00:00.000Z"),
+          }),
+          createRecord({
+            id: "none",
+            parsedAmount: "99.00",
+            notificationTimestamp: new Date("2026-08-15T12:00:00.000Z"),
+          }),
+          createRecord({ id: "no-amount", parsedAmount: null }),
+        ];
+      },
+      listReconciliationCandidatesForUser: async (_ownerId, input) => {
+        reads.push(input);
+        return [
+          candidate("bakery", "-12.50", "2026-08-10"),
+          candidate("first", "-30.00", "2026-08-19"),
+          candidate("second", "-30.00", "2026-08-21"),
+          // Same amount as "single" but too far from its date.
+          candidate("old", "-12.50", "2026-07-01"),
+        ].filter((record) => input.amounts.includes(Math.abs(Number(record.amount))));
+      },
+    }),
+    { now: () => now },
+  );
+
+  const result = await service.listMatchStatuses(
+    ["single", "multiple", "none", "no-amount"],
+    userId,
+  );
+  assert.deepEqual(reads, [
+    { amounts: [12.5], from: "2026-08-07", to: "2026-08-13", limit: 50 },
+    { amounts: [30], from: "2026-08-17", to: "2026-08-23", limit: 50 },
+    { amounts: [99], from: "2026-08-12", to: "2026-08-18", limit: 50 },
+  ]);
+  assert.deepEqual(result.items, [
+    { id: "single", status: "single", candidateCount: 1 },
+    { id: "multiple", status: "multiple", candidateCount: 2 },
+    { id: "none", status: "none", candidateCount: 0 },
+  ]);
+});
+
+test("processing refuses transactions a capture cannot be, even when they are the user's", async () => {
+  let transitions = 0;
+  const targets = [
+    { origin: "regular" as const, type: "transfer" as const, amount: "300.00" },
+    { origin: "accountBalanceAdjustment" as const, type: "expense" as const, amount: "-12.50" },
+  ];
+  for (const target of targets) {
+    const service = createInboxService(
+      createRepository({
+        findByIdForUser: async () => createRecord(),
+        findReconciliationTargetForUser: async () => target,
+        transitionForUser: async () => {
+          transitions += 1;
+          return null;
+        },
+      }),
+      { now: () => now },
+    );
+    await assert.rejects(service.process(inboxId, "00000000-0000-4000-8000-000000000004", userId), {
+      status: 400,
+      code: "inbox_transaction_not_reconcilable",
+    });
+  }
+  assert.equal(transitions, 0);
 });

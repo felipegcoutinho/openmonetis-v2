@@ -1,6 +1,6 @@
 import type { InboxItemSummaryOutput } from "@openmonetis/validators/inbox";
 
-import { ArchiveX, ClipboardPen, RotateCcw, Trash2 } from "lucide-react";
+import { ArchiveX, ClipboardPen, RotateCcw, Trash2, Unlink2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
@@ -8,14 +8,16 @@ import { cn } from "@/lib/utils";
 
 /**
  * Columns of the phone card's action row: the labelled choices share the full width equally; a
- * discarded capture keeps delete as a red 44px square beside "Restaurar", and a confirmed one, with
- * nothing else to decide, gets it as a full-width red button. Details open from the card itself.
+ * discarded capture keeps delete as a red 44px square beside "Restaurar", a reconciled one keeps it
+ * beside "Desfazer vínculo", and a capture that created its transaction, with nothing else to
+ * decide, gets it as a full-width red button. Details open from the card itself.
  */
 const cardColumns = {
   pending: "grid grid-cols-2 gap-2",
   discarded: "grid grid-cols-[1fr_auto] gap-2",
   processed: "grid grid-cols-1",
 } satisfies Record<InboxItemSummaryOutput["status"], string>;
+const reconciledCardColumns = "grid grid-cols-[1fr_auto] gap-2";
 
 export function InboxItemActions({
   className,
@@ -24,7 +26,9 @@ export function InboxItemActions({
   onDiscard,
   onProcess,
   onRestore,
+  onUnlink,
   processing,
+  resolution,
   status,
 }: {
   className?: string;
@@ -37,15 +41,27 @@ export function InboxItemActions({
   onDiscard: () => void;
   onProcess: () => void;
   onRestore: () => void;
+  onUnlink: () => void;
   processing: boolean;
+  resolution: InboxItemSummaryOutput["resolution"];
   status: InboxItemSummaryOutput["status"];
 }) {
   const card = layout === "card";
+  const reconciled = status === "processed" && resolution === "reconciled";
   const labelledClassName = card ? "h-11" : "max-md:min-h-11";
   const iconClassName = "text-muted-foreground max-md:size-11";
 
   return (
-    <div className={cn(card ? cardColumns[status] : "flex min-w-0 items-center gap-2", className)}>
+    <div
+      className={cn(
+        card
+          ? reconciled
+            ? reconciledCardColumns
+            : cardColumns[status]
+          : "flex min-w-0 items-center gap-2",
+        className,
+      )}
+    >
       {status === "pending" ? (
         <>
           {/* Labelled and kept apart from "Revisar" so a slip never discards a capture. */}
@@ -80,7 +96,18 @@ export function InboxItemActions({
               <RotateCcw aria-hidden="true" /> Restaurar
             </Button>
           ) : null}
-          {card && status === "processed" ? (
+          {reconciled ? (
+            <Button
+              className={labelledClassName}
+              disabled={processing}
+              onClick={onUnlink}
+              size="default"
+              variant="outline"
+            >
+              <Unlink2 aria-hidden="true" /> Desfazer vínculo
+            </Button>
+          ) : null}
+          {card && status === "processed" && !reconciled ? (
             <Button className="h-11" onClick={onDelete} size="default" variant="destructive">
               <Trash2 aria-hidden="true" /> Excluir
             </Button>

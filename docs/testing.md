@@ -56,6 +56,7 @@ pnpm test:financial-integrity:integration
 pnpm test:financial-distribution:integration
 pnpm test:connections:integration
 pnpm test:imports:integration
+pnpm test:inbox:integration
 pnpm test:settings:integration
 pnpm test:ownership:integration
 pnpm test:migrations:integration
@@ -145,7 +146,7 @@ O S3Mock não valida políticas IAM, privacidade do bucket ou expiração/autent
 A suíte verifica a geração das assinaturas, o prazo configurado e o protocolo de objetos; as
 políticas e o CORS do provedor real precisam da suíte optativa abaixo e de revisão operacional.
 
-Com PostgreSQL e S3Mock disponíveis, `pnpm test:integration` executa todas as quatorze suítes em
+Com PostgreSQL e S3Mock disponíveis, `pnpm test:integration` executa todas as quinze suítes em
 processos separados e informa falha se qualquer uma não passar.
 
 ## Storage no provedor real
@@ -192,6 +193,15 @@ apenas a gravação que falha; as operações bem-sucedidas usam a API e o Postg
 O relatório de etiquetas verifica o total das transferências sem duplicar os dois lançamentos,
 preservando receitas, despesas e resultado nas visualizações desktop e celular, inclusive após
 recarregar a página e consultar outro mês.
+
+A importação de extrato verifica, pela revisão de um OFX real, que uma linha já lançada à mão é
+conciliada sem duplicar, que outra linha vira transferência para outra conta com as duas pernas e
+que reenviar o arquivo reconhece todas as linhas. Também verifica que a conta da transferência
+acompanha o destino e que cartões não oferecem transferência. A Caixa de entrada recebe capturas
+pelo token do Companion, mostra **Possível correspondência** só na captura com lançamento
+parecido, concilia sem criar lançamento e desfaz o vínculo. Transferências recorrentes são criadas
+pelo formulário com frequência quinzenal, projetam ocorrências a cada 14 dias e só movem saldo
+quando a ocorrência é realizada.
 
 Distribuição financeira verifica fluxos e totais, previsões, subcategorias, filtros, exportações
 CSV e PNG, privacidade e visualização mobile. Sua integração verifica isolamento entre usuários,

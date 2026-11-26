@@ -17,6 +17,7 @@ import type { Props } from "./transaction-import-screen.types";
 export function TransactionImportSettings({
   selectableCategories,
   form,
+  refreshMatches,
   selectedRows,
   selectedExpenseRows,
   selectedIncomeRows,
@@ -33,6 +34,7 @@ export function TransactionImportSettings({
 }: {
   selectableCategories: ReturnType<typeof useTransactionImportReview>["selectableCategories"];
   form: ReturnType<typeof useTransactionImportReview>["form"];
+  refreshMatches: ReturnType<typeof useTransactionImportReview>["refreshMatches"];
   selectedRows: ReturnType<typeof useTransactionImportReview>["selectedRows"];
   selectedExpenseRows: ReturnType<typeof useTransactionImportReview>["selectedExpenseRows"];
   selectedIncomeRows: ReturnType<typeof useTransactionImportReview>["selectedIncomeRows"];
@@ -76,6 +78,7 @@ export function TransactionImportSettings({
             <CardContent className="grid gap-6">
               <TransactionImportDestination
                 form={form}
+                onDestinationChange={refreshMatches}
                 accounts={accounts}
                 cards={cards}
                 isCard={isCard}

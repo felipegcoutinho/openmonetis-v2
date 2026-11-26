@@ -1,5 +1,5 @@
 import type { InboxClearableStatus, InboxItemStatus } from "@openmonetis/domain/inbox";
-import type { InboxItemSummaryOutput } from "@openmonetis/validators/inbox";
+import type { InboxItemSummaryOutput, InboxMatchesOutput } from "@openmonetis/validators/inbox";
 import type { InboxRuleSuggestionOutput } from "@openmonetis/validators/inbox-rules";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -36,14 +36,22 @@ import {
   useDeleteInboxItemMutation,
   useDiscardInboxItemMutation,
   useDiscardInboxItemsMutation,
+  useReconcileInboxItemMutation,
   useRestoreInboxItemMutation,
+  useUnlinkInboxItemMutation,
 } from "../inbox.mutations";
 import {
+  getInboxMatchStatusLabel,
+  getInboxReconcileErrorMessage,
   getInboxSourceMatch,
   groupInboxItemsByDate,
   inboxStatusLabels,
 } from "../inbox.presentation";
-import { inboxItemsQueryOptions } from "../inbox.queries";
+import {
+  inboxItemMatchesQueryOptions,
+  inboxItemsQueryOptions,
+  inboxMatchStatusesQueryOptions,
+} from "../inbox.queries";
 import { InboxClearDialog } from "./inbox-clear-dialog";
 import { InboxDeleteDialog } from "./inbox-delete-dialog";
 import { InboxDetailsDialog } from "./inbox-details-dialog";
@@ -54,6 +62,7 @@ import { InboxLoading } from "./inbox-loading";
 import { statuses } from "./inbox-page-options";
 import { InboxPendingSummary } from "./inbox-pending-summary";
 import { getProcessDefaults } from "./inbox-process-defaults";
+import { InboxReconcileDialog } from "./inbox-reconcile-dialog";
 
 export function InboxPage({
   notificationDate,
@@ -82,6 +91,11 @@ export function InboxPage({
   const query = useQuery(
     inboxItemsQueryOptions(status, sourceAppName, notificationDate, ruleId, page),
   );
+  const pendingIds = status === "pending" ? (query.data?.items ?? []).map((item) => item.id) : [];
+  const matchStatusesQuery = useQuery(inboxMatchStatusesQueryOptions(pendingIds));
+  const matchStatusById = new Map(
+    (matchStatusesQuery.data?.items ?? []).map((match) => [match.id, match]),
+  );
   const rulesQuery = useQuery(inboxRulesQueryOptions());
   const queryClient = useQueryClient();
   const accountsQuery = useQuery(accountsQueryOptions());
@@ -104,6 +118,8 @@ export function InboxPage({
   const allSelected =
     selectableItems.length > 0 && selectedItemIds.length === selectableItems.length;
   const restoreMutation = useRestoreInboxItemMutation();
+  const reconcileMutation = useReconcileInboxItemMutation();
+  const unlinkMutation = useUnlinkInboxItemMutation();
   const confirmMutation = useConfirmInboxItemMutation();
   const deleteMutation = useDeleteInboxItemMutation();
   const clearMutation = useClearInboxItemsMutation();
@@ -112,6 +128,10 @@ export function InboxPage({
   const [processSuggestion, setProcessSuggestion] = useState<InboxRuleSuggestionOutput | null>(
     null,
   );
+  const [matchItem, setMatchItem] = useState<{
+    item: InboxItemSummaryOutput;
+    matches: InboxMatchesOutput;
+  } | null>(null);
   const [resolvingItemId, setResolvingItemId] = useState<string | null>(null);
   const [rulesOpen, setRulesOpen] = useState(rulesRequested);
   const [deleteItem, setDeleteItem] = useState<InboxItemSummaryOutput | null>(null);
@@ -186,16 +206,50 @@ export function InboxPage({
 
   async function startProcessing(item: InboxItemSummaryOutput) {
     setResolvingItemId(item.id);
-    let suggestion: InboxRuleSuggestionOutput | null = null;
-    try {
-      suggestion = await queryClient.fetchQuery(inboxRuleSuggestionQueryOptions(item.id));
-    } catch {
-      toast.info("As regras não puderam ser verificadas. Revise os campos normalmente.");
-    } finally {
-      setResolvingItemId(null);
-    }
+    const [suggestion, matches] = await Promise.all([
+      queryClient.fetchQuery(inboxRuleSuggestionQueryOptions(item.id)).catch(() => {
+        toast.info("As regras não puderam ser verificadas. Revise os campos normalmente.");
+        return null;
+      }),
+      // Without the search the capture can still be reviewed; it only loses the duplicate check.
+      queryClient.fetchQuery(inboxItemMatchesQueryOptions(item.id)).catch(() => null),
+    ]);
+    setResolvingItemId(null);
     setProcessSuggestion(suggestion);
+    if (matches?.candidates.length) {
+      setMatchItem({ item, matches });
+      return;
+    }
     setProcessItem(item);
+  }
+
+  function createInsteadOfReconciling() {
+    if (!matchItem) return;
+    setProcessItem(matchItem.item);
+    setMatchItem(null);
+  }
+
+  async function reconcile(transactionId: string) {
+    if (!matchItem) return false;
+    try {
+      await reconcileMutation.mutateAsync({ id: matchItem.item.id, transactionId });
+      toast.success("Captura conciliada com o lançamento existente");
+      setMatchItem(null);
+      setProcessSuggestion(null);
+      return true;
+    } catch (error) {
+      toast.error(getInboxReconcileErrorMessage(error));
+      return false;
+    }
+  }
+
+  async function unlink(id: string) {
+    try {
+      await unlinkMutation.mutateAsync(id);
+      toast.success("Vínculo desfeito. A captura voltou para as pendentes.");
+    } catch {
+      toast.error("Não foi possível desfazer o vínculo.");
+    }
   }
 
   const processDefaults = processItem
@@ -352,6 +406,7 @@ export function InboxPage({
                     return (
                       <InboxItemCard
                         item={item}
+                        matchLabel={getInboxMatchStatusLabel(matchStatusById.get(item.id))}
                         peopleByRuleId={peopleByRuleId}
                         key={item.id}
                         onDelete={() => setDeleteItem(item)}
@@ -359,6 +414,7 @@ export function InboxPage({
                         onDiscard={() => void discard(item.id)}
                         onProcess={() => void startProcessing(item)}
                         onRestore={() => void restore(item.id)}
+                        onUnlink={() => void unlink(item.id)}
                         selection={
                           status === "pending"
                             ? {
@@ -371,6 +427,7 @@ export function InboxPage({
                           (discardManyMutation.isPending && selectedItemIds.includes(item.id)) ||
                           (discardMutation.isPending && discardMutation.variables === item.id) ||
                           (restoreMutation.isPending && restoreMutation.variables === item.id) ||
+                          (unlinkMutation.isPending && unlinkMutation.variables === item.id) ||
                           resolvingItemId === item.id
                         }
                         sourceMatch={sourceMatch}
@@ -420,9 +477,24 @@ export function InboxPage({
         onOpenChange={(open) => !open && setDetailsItemId(null)}
       />
 
+      <InboxReconcileDialog
+        item={matchItem?.item ?? null}
+        matches={matchItem?.matches ?? null}
+        onCreateNew={createInsteadOfReconciling}
+        onOpenChange={(open) => {
+          if (!open) {
+            setMatchItem(null);
+            setProcessSuggestion(null);
+          }
+        }}
+        onReconcile={reconcile}
+      />
+
       {dataSourcesReady ? (
         <TransactionDialog
           accounts={accountsQuery.data}
+          // A capture records one purchase; the API refuses to turn it into a recurring rule.
+          allowedConditions={["single", "installment"]}
           cards={cardsQuery.data}
           categories={categoriesQuery.data}
           createDefaults={processDefaults}

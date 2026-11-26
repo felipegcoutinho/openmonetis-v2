@@ -36,6 +36,7 @@
     "./device-tokens": "./src/device-tokens.ts",
     "./tags": "./src/tags.ts",
     "./recurring-transactions": "./src/recurring-transactions.ts",
+    "./reconciliation": "./src/reconciliation.ts",
     "./settlements": "./src/settlements.ts",
     "./business-calendars": "./src/business-calendars.ts",
     "./due-date-rules": "./src/due-date-rules.ts",

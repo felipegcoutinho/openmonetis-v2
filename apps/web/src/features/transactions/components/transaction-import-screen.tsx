@@ -20,6 +20,7 @@ export function TransactionImportScreen({
   isPreviewing,
   isImporting,
   onPreview,
+  onMatch,
   onDownloadTemplate,
   onImport,
 }: Props) {
@@ -36,7 +37,11 @@ export function TransactionImportScreen({
     form,
     selectedRows,
     incompleteRows,
+    reconciledCount,
     duplicateCount,
+    matchesByRow,
+    isMatching,
+    refreshMatches,
     allAvailableSelected,
     selectedExpenseRows,
     selectedIncomeRows,
@@ -60,6 +65,7 @@ export function TransactionImportScreen({
     isPreviewing,
     isImporting,
     onPreview,
+    onMatch,
     onDownloadTemplate,
     onImport,
   });
@@ -112,11 +118,14 @@ export function TransactionImportScreen({
             selectedRows={selectedRows}
             incompleteRows={incompleteRows}
             duplicateCount={duplicateCount}
+            reconciledCount={reconciledCount}
+            isMatching={isMatching}
           />
 
           <TransactionImportSettings
             selectableCategories={selectableCategories}
             form={form}
+            refreshMatches={refreshMatches}
             selectedRows={selectedRows}
             selectedExpenseRows={selectedExpenseRows}
             selectedIncomeRows={selectedIncomeRows}
@@ -132,13 +141,33 @@ export function TransactionImportScreen({
             people={people}
           />
 
-          <TransactionImportReviewTable
-            rows={rows}
-            setRows={setRows}
-            selectableCategories={selectableCategories}
-            allAvailableSelected={allAvailableSelected}
-            people={people}
-          />
+          <form.Subscribe
+            selector={(state) => ({
+              defaultPaymentMethod:
+                state.values.destination.startsWith("card:") ||
+                state.values.paymentMethod === "credit_card"
+                  ? null
+                  : state.values.paymentMethod,
+              destination: state.values.destination,
+            })}
+          >
+            {({ defaultPaymentMethod, destination }) => (
+              <TransactionImportReviewTable
+                rows={rows}
+                setRows={setRows}
+                selectableCategories={selectableCategories}
+                allAvailableSelected={allAvailableSelected}
+                defaultPaymentMethod={defaultPaymentMethod}
+                transferAccounts={
+                  destination.startsWith("account:")
+                    ? accounts.filter((account) => `account:${account.id}` !== destination)
+                    : null
+                }
+                matchesByRow={matchesByRow}
+                people={people}
+              />
+            )}
+          </form.Subscribe>
 
           {error ? (
             <p className="text-destructive text-sm" role="alert">
@@ -154,7 +183,11 @@ export function TransactionImportScreen({
               {(destination) => (
                 <Button
                   disabled={
-                    isImporting || !selectedRows.length || incompleteRows.length > 0 || !destination
+                    isImporting ||
+                    isMatching ||
+                    !selectedRows.length ||
+                    incompleteRows.length > 0 ||
+                    !destination
                   }
                   type="submit"
                 >

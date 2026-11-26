@@ -1,9 +1,9 @@
 # Lançamentos recorrentes
 
-Receitas e despesas recorrentes são regras expandidas pelo domínio no período consultado. Não há
-uma lista finita de lançamentos criada antecipadamente. A frequência pode ser semanal, mensal,
-bimestral, trimestral, semestral ou anual. `recurrenceEndDate` é um prazo opcional e inclusivo:
-`null` mantém a recorrência sem prazo final.
+Receitas e despesas recorrentes são regras expandidas pelo domínio no período consultado. Não há uma
+lista finita de lançamentos criada antecipadamente. A frequência pode ser semanal, quinzenal (a cada
+14 dias, `biweekly`), mensal, bimestral, trimestral, semestral ou anual. `recurrenceEndDate` é um
+prazo opcional e inclusivo: `null` mantém a recorrência sem prazo final.
 
 ## Série, versões e ocorrências
 
@@ -41,6 +41,28 @@ As ações `pause`, `resume`, `skip` e `stop` recebem uma data de ocorrência. P
 preservam o histórico anterior à data informada. Pular remove somente a ocorrência selecionada da
 projeção. Séries encerradas continuam disponíveis para consulta.
 
+## Transferências recorrentes
+
+Uma transferência entre contas pode se repetir com as mesmas frequências e o mesmo prazo final
+opcional das demais recorrências; transferências não podem ser parceladas. Cada ocorrência é
+projetada como as duas pernas de uma transferência avulsa: a saída, negativa, na conta de origem e
+a entrada, positiva, na de destino. Na lista de lançamentos as duas aparecem como uma entrada só;
+filtrada por uma conta, aparece a perna dessa conta com sinal.
+
+- Nenhuma ocorrência é efetivada automaticamente. Ela move dinheiro somente quando confirmada
+  em `PATCH /transactions/recurring-occurrences/settlement`, com trava da conta de origem e a
+  mesma verificação de saldo de uma transferência avulsa (`400 INSUFFICIENT_TRANSFER_BALANCE`).
+- A baixa sempre usa o valor previsto e as contas da série: valor diferente ou outra conta
+  respondem `400 SETTLEMENT_UNSUPPORTED`. Para mudar o valor ou as contas, edite a série.
+- Contas de origem e destino são campos financeiros: alterá-las em um período com ocorrência
+  confirmada exige desfazer a baixa antes (`SETTLEMENT_REQUIRES_UNDO`).
+- Uma ocorrência efetivada produz nos resumos das contas o mesmo resultado de uma transferência
+  avulsa equivalente; transferências continuam fora de receitas, despesas, orçamentos e
+  distribuição financeira.
+- Excluir uma das contas remove a série, como já acontece com as transferências avulsas entre
+  ela e outras contas. A confirmação de exclusão avisa disso; para preservar o histórico, inative
+  a conta.
+
 ## Contratos e responsabilidades
 
 | Método e rota | Responsabilidade |
@@ -74,5 +96,7 @@ caixa também exigem `pnpm test:settlements:integration`; mudanças de etiquetas
 as integrações correspondentes. Consulte os requisitos em
 [CONTRIBUTING.md](../CONTRIBUTING.md#testes-de-integração).
 
-Na interface, crie uma receita e uma despesa recorrentes, confirme o prazo inclusivo e teste
+Execute também `pnpm test:financial-integrity:integration`, que compara uma transferência
+recorrente efetivada com a transferência avulsa equivalente. Na interface, crie uma receita e uma
+despesa recorrentes, confirme o prazo inclusivo e teste
 edição futura, pausa, retomada, salto e encerramento sem alterar o histórico já confirmado.

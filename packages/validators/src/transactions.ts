@@ -1,6 +1,9 @@
 import { z } from "@hono/zod-openapi";
+import { importRowResolutions, reconciliationStatuses } from "@openmonetis/domain/reconciliation";
 import { recurringActions } from "@openmonetis/domain/recurring-transactions";
 import {
+  importRowTypes,
+  importTransferDirections,
   maximumInstallmentCount,
   maximumRecurrenceOccurrenceCount,
   minimumInstallmentCount,
@@ -284,11 +287,11 @@ export const TransactionInputSchema = CreateTransactionFieldsSchema.superRefine(
   }
 
   if (data.type === "transfer") {
-    if (data.condition !== "single") {
+    if (data.condition === "installment") {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["condition"],
-        message: "Transfers must use the single condition",
+        message: "Transfers must use the single or recurring condition",
       });
     }
 
@@ -647,8 +650,28 @@ export const ImportTransactionsInputSchema = z
           name: true,
           type: true,
         }).extend({
-          personId: z.string().uuid(),
-          categoryId: z.string().uuid(),
+          resolution: z.enum(importRowResolutions).default("create").openapi({
+            description:
+              "create imports the row as a new transaction; reconcile links it to reconcileTransactionId",
+          }),
+          reconcileTransactionId: z.string().uuid().optional(),
+          personId: z.string().uuid().optional(),
+          categoryId: z.string().uuid().optional(),
+          paymentMethod: z.enum(paymentMethods).optional().openapi({
+            description:
+              "Payment method of this row; when omitted the row uses the batch paymentMethod",
+          }),
+          type: z.enum(importRowTypes).openapi({
+            description:
+              "income or expense, or transfer to move money between the destination account and transferAccountId",
+          }),
+          transferDirection: z.enum(importTransferDirections).optional().openapi({
+            description:
+              "For transfers: outgoing leaves the destination account, incoming enters it",
+          }),
+          transferAccountId: z.string().uuid().optional().openapi({
+            description: "For transfers: the user's other account, on the opposite side",
+          }),
         }),
       )
       .min(1)
@@ -668,6 +691,112 @@ export const ImportTransactionsInputSchema = z
         path: ["paymentMethod"],
         message: "Accounts cannot use credit_card",
       });
+    }
+    const reconciledIds = new Set<string>();
+    for (const [index, row] of data.rows.entries()) {
+      if (row.type === "transfer") {
+        // A transfer moves money between two of the user's own accounts.
+        if (data.destinationType !== "account") {
+          ctx.addIssue({
+            code: "custom",
+            path: ["rows", index, "type"],
+            message: "Transfers can only be imported into an account",
+          });
+        }
+        if (row.resolution !== "create") {
+          ctx.addIssue({
+            code: "custom",
+            path: ["rows", index, "resolution"],
+            message: "Transfers are imported as new transactions",
+          });
+        }
+        if (!row.transferDirection || !row.transferAccountId) {
+          ctx.addIssue({
+            code: "custom",
+            path: [
+              "rows",
+              index,
+              row.transferDirection ? "transferAccountId" : "transferDirection",
+            ],
+            message: "Transfers require transferDirection and transferAccountId",
+          });
+        }
+        if (row.transferAccountId && row.transferAccountId === data.destinationId) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["rows", index, "transferAccountId"],
+            message: "Transfer accounts must be different",
+          });
+        }
+        if (!row.personId) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["rows", index, "personId"],
+            message: "Transfers require personId",
+          });
+        }
+        if (row.categoryId || (row.paymentMethod && row.paymentMethod !== "bank_transfer")) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["rows", index, row.categoryId ? "categoryId" : "paymentMethod"],
+            message: "Transfers use the internal category and bank_transfer",
+          });
+        }
+        continue;
+      }
+      if (row.transferDirection || row.transferAccountId) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["rows", index, "transferAccountId"],
+          message: "transferDirection and transferAccountId are only allowed for transfers",
+        });
+      }
+      if (row.resolution === "create" && (!row.personId || !row.categoryId)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["rows", index, row.personId ? "categoryId" : "personId"],
+          message: "New transactions require personId and categoryId",
+        });
+      }
+      if (row.resolution === "reconcile" && !row.reconcileTransactionId) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["rows", index, "reconcileTransactionId"],
+          message: "Reconciled rows require reconcileTransactionId",
+        });
+      }
+      if (row.resolution === "create" && row.reconcileTransactionId) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["rows", index, "reconcileTransactionId"],
+          message: "reconcileTransactionId is only allowed for reconciled rows",
+        });
+      }
+      if (row.reconcileTransactionId) {
+        if (reconciledIds.has(row.reconcileTransactionId)) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["rows", index, "reconcileTransactionId"],
+            message: "A transaction can reconcile a single row",
+          });
+        }
+        reconciledIds.add(row.reconcileTransactionId);
+      }
+      if (!row.paymentMethod) continue;
+      if (data.destinationType === "card" && row.paymentMethod !== "credit_card") {
+        ctx.addIssue({
+          code: "custom",
+          path: ["rows", index, "paymentMethod"],
+          message: "Cards require credit_card",
+        });
+      }
+      if (data.destinationType === "account" && row.paymentMethod === "credit_card") {
+        ctx.addIssue({
+          code: "custom",
+          path: ["rows", index, "paymentMethod"],
+          message: "Accounts cannot use credit_card",
+        });
+      }
     }
     if (data.destinationType === "card" && !data.invoicePeriod) {
       ctx.addIssue({
@@ -691,8 +820,69 @@ export const TransactionImportResultSchema = z
     batchId: z.string().uuid(),
     imported: z.number().int().nonnegative(),
     skipped: z.number().int().nonnegative(),
+    reconciled: z.number().int().nonnegative().openapi({
+      description: "Rows linked to existing transactions instead of creating new ones",
+    }),
+    settled: z.number().int().nonnegative().openapi({
+      description: "Reconciled pending transactions settled with the statement amount and date",
+    }),
   })
   .openapi("TransactionImportResult");
+
+export const TransactionImportUndoResultSchema = z
+  .object({
+    batchId: z.string().uuid(),
+    deleted: z.number().int().nonnegative(),
+    unlinked: z.number().int().nonnegative().openapi({
+      description: "Reconciled transactions kept and released from the batch",
+    }),
+  })
+  .openapi("TransactionImportUndoResult");
+
+export const TransactionImportMatchesInputSchema = z
+  .object({
+    destinationType: z.enum(["account", "card"]),
+    destinationId: z.string().uuid(),
+    rows: z
+      .array(
+        ImportedTransactionRowSchema.pick({
+          purchaseDate: true,
+          amount: true,
+          name: true,
+          type: true,
+        }).extend({ rowKey: z.string().min(1).max(64) }),
+      )
+      .min(1)
+      .max(1000),
+  })
+  .openapi("TransactionImportMatchesInput");
+
+export const TransactionImportMatchCandidateSchema = z.object({
+  transactionId: z.string().uuid(),
+  name: z.string(),
+  amount: z.number().nonnegative().openapi({ description: "Expected amount, unsigned" }),
+  purchaseDate: dateSchema,
+  isSettled: z.boolean(),
+  settledAmount: z.number().nonnegative().nullable(),
+  settledDate: dateSchema.nullable(),
+  referenceDate: dateSchema,
+  dayDistance: z.number().int().nonnegative(),
+});
+
+export const TransactionImportMatchesOutputSchema = z
+  .object({
+    rows: z.array(
+      z.object({
+        rowKey: z.string(),
+        status: z.enum(reconciliationStatuses),
+        suggestedTransactionId: z.string().uuid().nullable().openapi({
+          description: "Candidate reserved for this row; never reserved for another row",
+        }),
+        candidates: z.array(TransactionImportMatchCandidateSchema),
+      }),
+    ),
+  })
+  .openapi("TransactionImportMatches");
 
 export const TransactionImportBatchParamsSchema = z.object({
   batchId: z
@@ -820,6 +1010,9 @@ export type PreviewTransactionImportInput = z.infer<typeof PreviewTransactionImp
 export type TransactionImportPreview = z.infer<typeof TransactionImportPreviewOutputSchema>;
 export type ImportTransactionsInput = z.infer<typeof ImportTransactionsInputSchema>;
 export type TransactionImportResult = z.infer<typeof TransactionImportResultSchema>;
+export type TransactionImportUndoResult = z.infer<typeof TransactionImportUndoResultSchema>;
+export type TransactionImportMatchesInput = z.infer<typeof TransactionImportMatchesInputSchema>;
+export type TransactionImportMatchesOutput = z.infer<typeof TransactionImportMatchesOutputSchema>;
 export type CreateTransactionRefundInput = z.infer<typeof CreateTransactionRefundInputSchema>;
 export type TransactionRefundOutput = z.infer<typeof TransactionRefundOutputSchema>;
 export type TransactionActionScope = z.infer<typeof TransactionActionScopeSchema>;

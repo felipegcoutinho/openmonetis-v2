@@ -3,6 +3,7 @@ import {
   inboxBatchMaximumSize,
   inboxClearableStatuses,
   inboxClientIdMaximumLength,
+  inboxItemResolutions,
   inboxItemStatuses,
   inboxOriginalTextMaximumLength,
   inboxOriginalTitleMaximumLength,
@@ -10,6 +11,8 @@ import {
   inboxSourceAppMaximumLength,
   inboxSourceAppNameMaximumLength,
 } from "@openmonetis/domain/inbox";
+import { reconciliationStatuses } from "@openmonetis/domain/reconciliation";
+import { paymentMethods, transactionTypes } from "@openmonetis/domain/transactions";
 
 const optionalTrimmedString = (maximumLength: number) =>
   z.string().trim().min(1).max(maximumLength).nullish();
@@ -127,12 +130,74 @@ export const InboxItemSummaryOutputSchema = z
     parsedAmount: z.number().nullable(),
     status: z.enum(inboxItemStatuses),
     transactionId: z.uuid().nullable(),
+    resolution: z.enum(inboxItemResolutions).nullable().openapi({
+      description:
+        "How a processed capture was resolved: created a transaction or reconciled with an existing one",
+    }),
     processedAt: z.iso.datetime().nullable(),
     discardedAt: z.iso.datetime().nullable(),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
   })
   .openapi("InboxItemSummary");
+
+export const InboxMatchesOutputSchema = z
+  .object({
+    status: z.enum(reconciliationStatuses).openapi({
+      description:
+        "none: no candidate; single: one candidate stands out; multiple: the user must choose",
+    }),
+    candidates: z.array(
+      z.object({
+        transactionId: z.uuid(),
+        name: z.string(),
+        type: z.enum(transactionTypes),
+        paymentMethod: z.enum(paymentMethods).nullable(),
+        amount: z.number().nonnegative().openapi({ description: "Expected amount, unsigned" }),
+        purchaseDate: z.iso.date(),
+        isSettled: z.boolean(),
+        settledAmount: z.number().nonnegative().nullable(),
+        settledDate: z.iso.date().nullable(),
+        accountName: z.string().nullable(),
+        cardName: z.string().nullable(),
+        referenceDate: z.iso.date().openapi({
+          description: "Purchase or settlement date of the transaction closest to the capture",
+        }),
+        dayDistance: z.number().int().nonnegative().openapi({
+          description: "Days between the capture and the transaction date used for the match",
+        }),
+      }),
+    ),
+  })
+  .openapi("InboxMatches");
+
+/** At most one list page of pending captures is checked at a time. */
+export const inboxMatchStatusMaximumItems = 100;
+
+export const InboxMatchStatusQuerySchema = z
+  .object({
+    ids: z
+      .string()
+      .transform((value) => [...new Set(value.split(",").filter(Boolean))])
+      .pipe(z.array(z.uuid()).min(1).max(inboxMatchStatusMaximumItems))
+      .openapi({
+        param: { name: "ids", in: "query" },
+        description: "Comma-separated ids of pending captures, such as one list page",
+      }),
+  })
+  .openapi("InboxMatchStatusQuery");
+
+export const InboxMatchStatusOutputSchema = z
+  .object({
+    items: z.array(
+      z.object({
+        id: z.uuid(),
+        status: z.enum(reconciliationStatuses),
+        candidateCount: z.number().int().nonnegative(),
+      }),
+    ),
+  })
+  .openapi("InboxMatchStatus");
 
 export const InboxItemOutputSchema = InboxItemSummaryOutputSchema.extend({
   sourceApp: z.string(),
@@ -197,6 +262,8 @@ export const InboxSnapshotOutputSchema = z
 
 export type CompanionInboxItemInput = z.infer<typeof CompanionInboxItemInputSchema>;
 export type ClearInboxItemsOutput = z.infer<typeof ClearInboxItemsOutputSchema>;
+export type InboxMatchesOutput = z.infer<typeof InboxMatchesOutputSchema>;
+export type InboxMatchStatusOutput = z.infer<typeof InboxMatchStatusOutputSchema>;
 export type ListInboxItemsQuery = z.infer<typeof ListInboxItemsQuerySchema>;
 export type InboxItemOutput = z.infer<typeof InboxItemOutputSchema>;
 export type InboxItemSummaryOutput = z.infer<typeof InboxItemSummaryOutputSchema>;
