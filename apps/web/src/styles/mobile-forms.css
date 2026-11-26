@@ -317,8 +317,15 @@
     min-height: 3rem;
   }
 
+  /*
+   * On phones the sheet body is the only scroller. The command list keeps its desktop
+   * `overscroll-behavior: contain`, which, on a list that has nothing left to scroll, swallowed
+   * the gesture before it reached the body: the category list could not move at all.
+   */
   .mobile-picker-body [data-slot="command-list"] {
     max-height: none;
+    overflow-y: visible;
+    overscroll-behavior: auto;
   }
 
   .mobile-form-content[data-mobile-details] {

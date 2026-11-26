@@ -67,6 +67,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Corrigido
 
+- No celular, listas com busca abertas em folha de seleção, como a de categorias, voltam a rolar:
+  o gesto ficava preso na lista e a folha não se movia.
 - Importação de lançamentos em cartão: linhas já importadas antes deixam de contar no limite do
   cartão, que antes podia recusar a importação mesmo sem nenhuma compra nova acima do limite.
 - Importação de lançamentos: na revisão, o selo **Já importado** fica ao lado da descrição, que é
