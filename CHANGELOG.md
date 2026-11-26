@@ -9,6 +9,9 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Adicionado
 
+- Menu do usuário: novo item **Apoiar o projeto**, que abre a página do OpenMonetis no GitHub
+  Sponsors em outra aba. O README ganhou a seção **Apoie o projeto** e o repositório passa a
+  exibir o botão **Sponsor**.
 - Importação de lançamentos: cada lançamento importado para uma conta pode ter a própria forma de
   pagamento, escolhida na lista de revisão. A forma escolhida para a importação continua como
   padrão das demais linhas.

@@ -13,6 +13,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-Sustainable%20Use%201.0-f97316" alt="Licença Sustainable Use 1.0" /></a>
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-0.20.1-f97316" alt="Versão 0.20.1" /></a>
   <img src="https://img.shields.io/badge/Docker-self--hosted-2496ED?logo=docker&logoColor=white" alt="Aplicação self-hosted com Docker" />
+  <a href="https://github.com/sponsors/felipegcoutinho"><img src="https://img.shields.io/badge/apoie-GitHub%20Sponsors-ea4aaa?logo=githubsponsors&logoColor=white" alt="Apoie pelo GitHub Sponsors" /></a>
 </p>
 
 <p align="center">
@@ -168,6 +169,12 @@ detalhes e as convenções no [`guia de arquitetura`](docs/architecture.md).
 - [`docs/device-token-secret.md`](docs/device-token-secret.md): geração e rotação do segredo do Companion;
 - [`docs/releases.md`](docs/releases.md): preparação, validação e publicação de versões;
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): fluxo para contribuições.
+
+## Apoie o projeto
+
+O OpenMonetis é desenvolvido de forma independente. Se ele é útil para você, considere apoiar pelo
+[GitHub Sponsors](https://github.com/sponsors/felipegcoutinho). O apoio ajuda a manter o
+desenvolvimento e não muda nada no que o aplicativo oferece.
 
 ## Licença
 
