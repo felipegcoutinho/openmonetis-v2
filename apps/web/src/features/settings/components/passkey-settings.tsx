@@ -38,6 +38,19 @@ export function PasskeySettings() {
   const [editing, setEditing] = useState<PasskeySummary | null>(null);
   const [deleting, setDeleting] = useState<PasskeySummary | null>(null);
   const isMutating = addMutation.isPending || renameMutation.isPending || removeMutation.isPending;
+  const hasPasskeys = Boolean(passkeysQuery.data?.length);
+  // With no keys yet, the action sits inside the empty state that explains it.
+  const addButton = (
+    <Button
+      className="sm:self-start"
+      disabled={!passkeySupported || isMutating}
+      onClick={() => setAddOpen(true)}
+      type="button"
+    >
+      <Plus aria-hidden="true" className="size-4" />
+      Adicionar chave
+    </Button>
+  );
 
   async function add(name: string) {
     try {
@@ -85,15 +98,7 @@ export function PasskeySettings() {
               Entre com sua digital, rosto, PIN ou chave de segurança.
             </p>
           </div>
-          <Button
-            className="sm:self-start"
-            disabled={!passkeySupported || isMutating}
-            onClick={() => setAddOpen(true)}
-            type="button"
-          >
-            <Plus aria-hidden="true" className="size-4" />
-            Adicionar chave
-          </Button>
+          {hasPasskeys ? addButton : null}
         </div>
 
         {!passkeySupported ? (
@@ -112,9 +117,12 @@ export function PasskeySettings() {
           />
         ) : null}
         {passkeysQuery.data?.length === 0 ? (
-          <div className="flex items-center gap-3 rounded-lg border border-dashed border-border p-5 text-muted-foreground">
-            <Fingerprint aria-hidden="true" className="size-5 shrink-0" />
-            <p className="text-sm">Você ainda não cadastrou uma chave de acesso.</p>
+          <div className="flex flex-col gap-4 rounded-lg border border-dashed border-border p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-3 text-muted-foreground">
+              <Fingerprint aria-hidden="true" className="size-5 shrink-0" />
+              <p className="text-sm">Você ainda não cadastrou uma chave de acesso.</p>
+            </div>
+            {addButton}
           </div>
         ) : null}
         {passkeysQuery.data && passkeysQuery.data.length > 0 ? (

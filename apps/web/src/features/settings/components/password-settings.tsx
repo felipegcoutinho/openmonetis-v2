@@ -50,7 +50,7 @@ export function PasswordSettings() {
       ) : null}
 
       {securityQuery.data?.passwordChangeAvailable ? (
-        <div className="grid justify-items-start gap-2">
+        <div className="grid gap-2 sm:justify-items-start">
           <p className="font-medium text-sm">Senha cadastrada</p>
           <p className="text-muted-foreground text-sm">
             Você pode atualizar sua senha a qualquer momento.

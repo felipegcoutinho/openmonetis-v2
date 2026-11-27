@@ -90,7 +90,7 @@ export function PreferencesTransactionSection({
                   value={field.state.value ?? automaticPreferenceValue}
                 >
                   <SelectTrigger
-                    className="w-full"
+                    className="w-full min-w-0 *:data-[slot=select-value]:min-w-0"
                     id={accountId}
                     aria-describedby={`${accountId}-description`}
                   >
@@ -150,7 +150,7 @@ export function PreferencesTransactionSection({
                   value={field.state.value ?? automaticPreferenceValue}
                 >
                   <SelectTrigger
-                    className="w-full"
+                    className="w-full min-w-0 *:data-[slot=select-value]:min-w-0"
                     id={cardId}
                     aria-describedby={`${cardId}-description`}
                   >
@@ -231,7 +231,11 @@ function PreferenceEntityLabel({
   loading?: boolean;
 }) {
   if (loading) return "Carregando…";
-  if (!entity) return unavailable ? "Seleção indisponível" : automaticLabel;
+  if (!entity) {
+    return (
+      <span className="truncate">{unavailable ? "Seleção indisponível" : automaticLabel}</span>
+    );
+  }
 
   return (
     <span className="flex min-w-0 items-center gap-2">

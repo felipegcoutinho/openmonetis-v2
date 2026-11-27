@@ -131,7 +131,7 @@ function DangerousActionSection({
       description={content.description}
       icon={Icon}
       title={content.title}
-      variant="destructive"
+      variant={action === "delete" ? "destructive" : "caution"}
     >
       <div className="grid gap-5 sm:grid-cols-2">
         {[

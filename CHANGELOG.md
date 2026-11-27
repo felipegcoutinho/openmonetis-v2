@@ -77,9 +77,21 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   dias", alinhada à direita do nome.
 - A confirmação de exclusão de conta avisa que transferências avulsas e recorrentes com outras
   contas também são removidas.
+- Ajustes no celular: a página abre numa lista de seções, e cada seção abre em página própria
+  com o botão de voltar para **Ajustes**, no lugar da faixa de abas que escondia metade das opções.
+  No computador, as abas continuam iguais.
+- Ajustes › Perfil: **Ver meus lançamentos** fica ao lado de **Editar perfil**, na seção **Seus
+  dados**, e **Formas de entrar** leva a Segurança por um link alinhado ao método ativo.
+- Ajustes › Segurança: sem chaves cadastradas, **Adicionar chave** aparece dentro do aviso de lista
+  vazia, e **Alterar senha** ocupa a largura toda no celular, como as outras ações.
+- Ajustes › Dados da conta: só **Excluir minha conta de acesso** tem o título em vermelho; **Apagar
+  dados financeiros** mantém o ícone de alerta.
 
 ### Corrigido
 
+- Ajustes › Preferências: as listas **Conta padrão** e **Cartão padrão** no modo automático não
+  ultrapassam mais a margem da coluna no computador.
+- Ajustes: o ícone de cada seção fica centralizado com o título.
 - No celular, listas com busca abertas em folha de seleção, como a de categorias, voltam a rolar:
   o gesto ficava preso na lista e a folha não se movia.
 - Transferências: editar a descrição ou a data de uma transferência efetivada de uma conta que

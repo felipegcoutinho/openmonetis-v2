@@ -3,7 +3,7 @@ import type { ReplacePersonInput } from "@openmonetis/validators/people";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Image } from "@unpic/react";
-import { KeyRound, Pencil, ReceiptText, UserRound } from "lucide-react";
+import { ChevronRight, KeyRound, Pencil, ReceiptText, UserRound } from "lucide-react";
 import { useState } from "react";
 import { SettingsPanel, SettingsSection } from "@/components/settings-panel";
 import { SettingsQueryError } from "@/components/settings-query-error";
@@ -52,9 +52,9 @@ export function ProfileSettings() {
       <SettingsPanel>
         <SettingsSection
           contentClassName="grid gap-5"
-          description="Seus dados como pessoa principal. Eles também identificam seu acesso."
+          description="Você é a pessoa principal da conta e também aparece em Pessoas, com seus lançamentos e o resumo do mês."
           icon={UserRound}
-          title="Perfil"
+          title="Seus dados"
         >
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex min-w-0 items-center gap-4">
@@ -77,15 +77,18 @@ export function ProfileSettings() {
                 <p className="truncate text-muted-foreground text-sm">{person.email}</p>
               </div>
             </div>
-            <Button
-              className="w-full sm:w-auto"
-              onClick={() => setEditing(true)}
-              type="button"
-              variant="outline"
-            >
-              <Pencil aria-hidden="true" />
-              Editar perfil
-            </Button>
+            <div className="grid gap-2 sm:flex sm:shrink-0">
+              <Button onClick={() => setEditing(true)} type="button" variant="outline">
+                <Pencil aria-hidden="true" />
+                Editar perfil
+              </Button>
+              <Button asChild variant="outline">
+                <Link params={{ personId: person.id }} to="/people/$personId">
+                  <ReceiptText aria-hidden="true" />
+                  Ver meus lançamentos
+                </Link>
+              </Button>
+            </div>
           </div>
           <p className="text-muted-foreground text-sm leading-relaxed">
             O e-mail exibido é o mesmo usado para entrar. Ao alterá-lo, use o novo endereço no
@@ -94,19 +97,6 @@ export function ProfileSettings() {
         </SettingsSection>
 
         <ProfileAccessSection />
-
-        <SettingsSection
-          contentClassName="grid justify-items-start gap-3"
-          description="Você também aparece em Pessoas, onde estão seus lançamentos e o resumo do mês."
-          icon={ReceiptText}
-          title="Pessoa principal"
-        >
-          <Button asChild variant="outline">
-            <Link params={{ personId: person.id }} to="/people/$personId">
-              Ver meus lançamentos
-            </Link>
-          </Button>
-        </SettingsSection>
       </SettingsPanel>
 
       <PersonDialog
@@ -142,19 +132,22 @@ function ProfileAccessSection() {
     >
       <div className="divide-y divide-border">
         <SettingsRow
-          description="Gerencie senha e chaves de acesso em Segurança."
+          description="Métodos ativos para entrar nesta conta."
           id="profile-access-methods"
           label="Formas de entrar"
         >
-          <div className="grid justify-items-start gap-2 sm:justify-items-end">
-            <p className="font-medium text-sm" id="profile-access-methods">
+          <div className="grid justify-items-start gap-1 sm:justify-items-end">
+            <p className="font-medium text-sm sm:text-right" id="profile-access-methods">
               {loadingMethods ? "Carregando…" : methods.join(" · ") || "Indisponível"}
             </p>
-            <Button asChild size="sm" variant="ghost">
-              <Link search={{ tab: "security" }} to="/settings">
-                Abrir Segurança
-              </Link>
-            </Button>
+            <Link
+              className="-my-1 inline-flex min-h-11 items-center gap-1 rounded-md text-brand-strong text-sm outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 sm:min-h-8"
+              search={{ tab: "security" }}
+              to="/settings"
+            >
+              Gerenciar em Segurança
+              <ChevronRight aria-hidden="true" className="size-4" />
+            </Link>
           </div>
         </SettingsRow>
         {createdAt ? (

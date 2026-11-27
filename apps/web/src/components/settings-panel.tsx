@@ -22,7 +22,8 @@ export function SettingsSection({
   description: string;
   icon: LucideIcon;
   title: string;
-  variant?: "default" | "destructive";
+  /** `caution` flags a reversible-but-serious action with the icon only; `destructive` also reddens the title. */
+  variant?: "default" | "caution" | "destructive";
 }) {
   return (
     <section
@@ -34,8 +35,9 @@ export function SettingsSection({
       <div className="flex items-start gap-3 px-5 pt-6 sm:px-6 lg:bg-muted/25 lg:py-6">
         <span
           className={cn(
-            "grid size-9 shrink-0 place-items-center rounded-lg bg-brand/10 text-brand-strong",
-            variant === "destructive" && "bg-destructive/10 text-destructive",
+            // Pulled up so the tile centers on the 24px title line instead of hanging below it.
+            "-mt-1.5 grid size-9 shrink-0 place-items-center rounded-lg bg-brand/10 text-brand-strong",
+            variant !== "default" && "bg-destructive/10 text-destructive",
           )}
         >
           <Icon aria-hidden="true" className="size-4" />
