@@ -26,3 +26,17 @@ export function normalizeLogoDomain(domain: string) {
     .replace(/^https?:\/\//, "")
     .replace(/\/.*$/, "");
 }
+
+/** Most logo search results offered to the user; the provider may return fewer. */
+export const maximumLogoSearchResults = 16;
+
+const logoDomainPattern = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/;
+
+/**
+ * Reads a logo search as a website when it is one ("nubank.com.br", "https://www.ifood.com.br/"),
+ * so the user can pick that site's logo even when the brand search does not find it.
+ */
+export function parseLogoDomainQuery(query: string) {
+  const domain = normalizeLogoDomain(query).replace(/^www\./, "");
+  return domain.length <= 253 && logoDomainPattern.test(domain) ? domain : null;
+}

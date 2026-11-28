@@ -80,6 +80,52 @@ test("logo search passes the query to the gateway and returns its results", asyn
   assert.equal(result[0].domain, "shop.example.com");
 });
 
+test("a typed website comes first in the logo search, without a duplicate", async () => {
+  const f = fixture();
+  f.gateway.search = async () => [
+    {
+      name: "Nubank",
+      domain: "nubank.com.br",
+      logoUrl: "https://images.example.test/nubank.com.br",
+    },
+    { name: "Nu", domain: "nu.com.mx", logoUrl: "https://images.example.test/nu.com.mx" },
+  ];
+  const result = await f.service.searchLogos("https://www.nubank.com.br/");
+  assert.deepEqual(
+    result.map((item) => [item.name, item.domain]),
+    [
+      ["nubank.com.br", "nubank.com.br"],
+      ["Nu", "nu.com.mx"],
+    ],
+  );
+});
+
+test("a typed website is still offered when the brand search fails", async () => {
+  const f = fixture();
+  f.gateway.search = async () => {
+    throw new Error("provider down");
+  };
+  const result = await f.service.searchLogos("ifood.com.br");
+  assert.deepEqual(result, [
+    {
+      name: "ifood.com.br",
+      domain: "ifood.com.br",
+      logoUrl: "https://images.example.test/ifood.com.br",
+    },
+  ]);
+});
+
+test("logo search offers at most 16 results", async () => {
+  const f = fixture();
+  f.gateway.search = async () =>
+    Array.from({ length: 20 }, (_item, index) => ({
+      name: `Shop ${index}`,
+      domain: `shop${index}.example.com`,
+      logoUrl: `https://images.example.test/shop${index}.example.com`,
+    }));
+  assert.equal((await f.service.searchLogos("shop")).length, 16);
+});
+
 for (const failure of ["disabled", "network"] as const)
   test(`logo search handles ${failure} without exposing provider errors`, async () => {
     const f = fixture();

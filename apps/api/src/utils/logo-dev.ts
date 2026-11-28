@@ -1,4 +1,4 @@
-import { normalizeLogoDomain } from "@openmonetis/domain/establishments";
+import { maximumLogoSearchResults, normalizeLogoDomain } from "@openmonetis/domain/establishments";
 import type { EstablishmentLogoSearchResult } from "@openmonetis/validators/establishments";
 import type { EstablishmentLogosGateway } from "../services/establishments.service";
 
@@ -45,7 +45,7 @@ function createLogoDevGateway(options: {
           seen.add(domain);
           return [{ name: item.name, domain, logoUrl }];
         })
-        .slice(0, 12);
+        .slice(0, maximumLogoSearchResults);
     },
   };
 }

@@ -1,6 +1,8 @@
 import {
   createEstablishmentNameKey,
+  maximumLogoSearchResults,
   normalizeLogoDomain,
+  parseLogoDomainQuery,
 } from "@openmonetis/domain/establishments";
 import type {
   EstablishmentLogoSearchResult,
@@ -56,11 +58,25 @@ export function createEstablishmentsService(
         throw serviceUnavailable("Logo search is not configured", "logo_dev_unavailable");
       }
 
+      // A typed website comes first and keeps working even when the brand search fails.
+      const typedDomain = parseLogoDomainQuery(query);
+      const typedLogoUrl = logos.buildLogoUrl(typedDomain);
+      const typedResult =
+        typedDomain && typedLogoUrl
+          ? [{ name: typedDomain, domain: typedDomain, logoUrl: typedLogoUrl }]
+          : [];
+
+      let results: EstablishmentLogoSearchResult[];
       try {
-        return await logos.search(query);
+        results = await logos.search(query);
       } catch {
+        if (typedResult.length) return typedResult;
         throw serviceUnavailable("Logo search is unavailable", "logo_dev_unavailable");
       }
+      return [...typedResult, ...results.filter((result) => result.domain !== typedDomain)].slice(
+        0,
+        maximumLogoSearchResults,
+      );
     },
   };
 }

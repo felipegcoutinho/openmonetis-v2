@@ -88,6 +88,12 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Alterado
 
+- Estabelecimentos: a busca de logo aceita o site da marca, como `nubank.com.br`, que aparece
+  primeiro e continua disponível quando a busca por nome falha. A lista mostra até 16 logos,
+  redondos como no restante do app e com o domínio de cada um, mantém o logo atual visível e espera
+  uma pausa na digitação antes de buscar. A opção sem logo passa a se chamar **Sem logo**.
+- API: `GET /establishments/logo/search` devolve até 16 resultados, antes 12, com o site digitado
+  em primeiro lugar quando a busca é um domínio válido.
 - Orçamentos, painel, evolução por categoria, etiquetas e relatórios de pessoas deixam de contar
   pagamentos de dívidas já registradas como despesa, como já acontecia com pagamentos de fatura.
 - Conciliação: contas pagas com juros e multa são encontradas pelo total debitado, e pagamentos de
