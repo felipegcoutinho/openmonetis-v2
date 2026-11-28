@@ -9,156 +9,74 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Adicionado
 
-- Baixas: ao pagar uma conta vencida, o diálogo mostra há quantos dias ela venceu e aceita
-  **Juros e multa** opcional. O valor vira um lançamento separado na data do pagamento, na nova
-  categoria **Juros e multas**, sem alterar o valor da conta; o diálogo mostra o total debitado e
-  a lista indica os encargos na conta. Desfazer a baixa remove os encargos. Veja
-  [juros e multa na baixa](docs/settlements.md#juros-e-multa-na-baixa).
-- API: as baixas de `PATCH /transactions/settlement`,
-  `PATCH /transactions/recurring-occurrences/settlement` e o pagamento de contas aceitam
-  `lateCharge: { amount, categoryId }`, só para um lançamento por vez
-  (`400 LATE_CHARGE_REQUIRES_SINGLE`). Lançamentos informam `lateChargeAmount` e, nos encargos,
-  `lateChargeSource`. Migration `0040_late_charges`, que também cria a categoria **Juros e multas**
-  para usuários existentes.
-- Dívidas: nova tela em **Finanças › Dívidas** para acompanhar contas vencidas não pagas, com
-  valor original, juros e correções, pagamentos parciais que saem da conta, acordo parcelado com
-  prévia das parcelas e histórico com **Desfazer último registro**. O cadastro pergunta se o gasto
-  já está registrado, para que o pagamento não conte duas vezes nos relatórios. Veja
-  [dívidas](docs/debts.md).
-- API: rotas `/debts` para listar, cadastrar, editar e excluir dívidas, atualizar o saldo,
-  registrar pagamentos, renegociar, pagar parcelas e desfazer o último registro. Pagamentos geram
-  lançamentos com as origens `debtPayment` e `recordedDebtPayment`. Migration `0041_debts`.
-- Menu do usuário: novo item **Apoiar o projeto**, que abre a página do OpenMonetis no GitHub
-  Sponsors em outra aba. O README ganhou a seção **Apoie o projeto** e o repositório passa a
-  exibir o botão **Sponsor**.
-- Contas: nova opção **Permitir saldo negativo**, desligada por padrão. Com ela ligada na conta de
-  origem, uma transferência é registrada mesmo sem saldo, como no cheque especial, e a conta mostra
-  o saldo negativo normalmente. Veja [transferências](docs/transfers.md#permitir-saldo-negativo).
-- API: contas aceitam e informam `allowNegativeBalance`; em `PUT /accounts/{id}`, omitir o campo
-  mantém o valor atual. Migration `0039_account_negative_balance`.
-- Transferências: as listas de conta de origem e de destino mostram o saldo atual de cada conta,
-  em vermelho quando negativo e oculto no modo privacidade.
-- Importação de lançamentos: cada lançamento importado para uma conta pode ter a própria forma de
-  pagamento, escolhida na lista de revisão. A forma escolhida para a importação continua como
-  padrão das demais linhas.
-- API: em `POST /transactions/imports`, cada linha aceita `paymentMethod` opcional, que substitui
-  o `paymentMethod` do lote naquela linha e segue as mesmas regras de conta e cartão.
-- Caixa de entrada: ao revisar uma captura, lançamentos já registrados com o mesmo valor perto da
-  data são oferecidos para conciliação. Conciliar vincula a captura ao lançamento escolhido sem
-  criar outro nem alterá-lo, e o vínculo pode ser desfeito em **Confirmados**. Um lançamento fica
-  vinculado a uma captura só. Veja [conciliação](docs/reconciliation.md).
-- API: `GET /inbox/{id}/matches` lista as candidatas de uma captura pendente e
-  `POST /inbox/{id}/unlink` desfaz uma conciliação. As capturas passam a informar `resolution`
-  (`created` ou `reconciled`), e `POST /inbox/{id}/process` responde
-  `409 inbox_transaction_already_linked` quando o lançamento já tem outra captura.
-- Importação de lançamentos: linhas do extrato que correspondem a um lançamento já registrado na
-  conta ou no cartão de destino aparecem como **Já registrado** e são conciliadas em vez de
-  duplicadas. Um lançamento pendente em conta é efetivado com o valor e a data do extrato, e
-  desfazer a importação volta só o que ela efetivou. Linhas com mais de um candidato são marcadas
-  como **Possível duplicata** e ficam para o usuário decidir. Veja
-  [conciliação](docs/reconciliation.md).
-- API: `POST /transactions/imports/matches` lista as candidatas de cada linha; em
-  `POST /transactions/imports`, cada linha aceita `resolution` (`create` ou `reconcile`) e
-  `reconcileTransactionId`. O resultado informa `reconciled` e `settled`, a importação responde
-  `409 IMPORT_MATCH_STALE` quando o lançamento escolhido já foi conciliado e desfazer um lote
-  informa `deleted` e `unlinked`.
-- Caixa de entrada: a lista de pendentes mostra **Possível correspondência** nas capturas que já
-  têm um lançamento parecido, antes de abri-las.
-- API: `GET /inbox/matches?ids=` informa a situação de até 100 capturas pendentes em uma chamada.
-  `POST /inbox/{id}/process` passa a recusar com `400 inbox_transaction_not_reconcilable`
-  lançamentos que a busca nunca ofereceria, como ajustes de saldo e o lado de entrada de uma
-  transferência.
-- Importação de lançamentos: em conta, o tipo de cada linha pode ser trocado na revisão, inclusive
-  para **Transferência** com a outra conta (**Para** num débito, **De** num crédito). As duas
-  pernas são criadas juntas e desfazer a importação remove ambas. Veja
-  [conciliação](docs/reconciliation.md#linhas-de-transferência).
-- API: em `POST /transactions/imports`, linhas aceitam `type: "transfer"` com
-  `transferDirection` e `transferAccountId`. Como registram o que o banco já fez, transferências
-  importadas não verificam o saldo da conta de origem.
-- Lançamentos recorrentes: nova frequência **Quinzenal**, a cada 14 dias (`biweekly`), para
-  receitas, despesas e transferências. Migration `0038_recurrence_biweekly`.
-- Transferências entre contas podem se repetir semanal, quinzenal, mensal, bimestral,
-  trimestral, semestral ou anualmente, com prazo final opcional. Cada ocorrência é confirmada
-  manualmente, com a mesma verificação de saldo de uma transferência avulsa, e só então move o
-  dinheiro entre as contas. Veja
-  [transferências recorrentes](docs/recurring-transactions.md#transferências-recorrentes).
-- API: `POST /transactions` aceita `type: "transfer"` com `condition: "recurring"`. Ocorrências
-  de transferência listadas por conta trazem a perna daquela conta com sinal, e a baixa de uma
-  ocorrência responde `400 INSUFFICIENT_TRANSFER_BALANCE` quando a origem não cobre o valor.
-- Testes de domínio isolados para parcelas e faturas: agrupamento e status das séries,
-  vencimento pelo dia do cartão, relatório e previsão de 12 meses, simulação de compra e de
-  quitação com descontos, antecipação e sua reversão, rateio por pessoa e validação de pagamentos
-  da fatura. Também ganham testes de domínio próprios pessoas (resumo financeiro e regras do
-  admin), notas, preferências, tokens de dispositivo, despesas externas, confirmações de ajustes
-  e regras da inbox, cujo teste saiu de `apps/api` para `packages/domain`.
+- Dívidas: nova tela em Finanças › Dívidas para acompanhar contas vencidas, com juros, pagamentos
+  parciais e acordo parcelado (#7, @asventura96).
+- Baixas: ao pagar uma conta vencida, juros e multa opcionais viram um lançamento separado na
+  categoria Juros e multas (#7, @asventura96).
+- Transferências: podem se repetir de semanal a anual, com prazo final opcional e confirmação de
+  cada ocorrência (#5, @Welington98).
+- Lançamentos recorrentes: nova frequência Quinzenal, a cada 14 dias (#5, @Welington98).
+- Contas: nova opção Permitir saldo negativo, que aceita transferências mesmo sem saldo na origem
+  (#9, @agdc04).
+- Transferências: as listas de origem e destino mostram o saldo atual de cada conta (#9, @agdc04).
+- Caixa de entrada: capturas podem ser conciliadas com lançamentos já registrados, sem duplicar, e
+  a lista sinaliza as que têm correspondência (#6, @Welington98).
+- Importação de lançamentos: linhas que já existem na conta ou no cartão são conciliadas em vez de
+  duplicadas (#4, @Welington98).
+- Importação de lançamentos: cada linha pode ter a própria forma de pagamento e virar
+  transferência com outra conta (#4, @Welington98).
+- Menu do usuário: novo item Apoiar o projeto, que abre o GitHub Sponsors do OpenMonetis.
+- API: rotas `/debts` e campo `lateCharge` nas baixas e no pagamento de contas. Migrations
+  `0040_late_charges` e `0041_debts`.
+- API: transferências recorrentes em `POST /transactions` e frequência `biweekly`. Migration
+  `0038_recurrence_biweekly`.
+- API: campo `allowNegativeBalance` nas contas. Migration `0039_account_negative_balance`.
+- API: `GET /inbox/{id}/matches`, `GET /inbox/matches`, `POST /inbox/{id}/unlink` e campo
+  `resolution` nas capturas. Migration `0036_inbox_reconciliation`.
+- API: `POST /transactions/imports/matches` e, por linha da importação, `paymentMethod`,
+  `resolution` e `type: "transfer"`. Migration `0037_import_reconciliations`.
 
 ### Alterado
 
-- Estabelecimentos: a busca de logo aceita o site da marca, como `nubank.com.br`, que aparece
-  primeiro e continua disponível quando a busca por nome falha. A lista mostra até 16 logos,
-  redondos como no restante do app e com o domínio de cada um, mantém o logo atual visível e espera
-  uma pausa na digitação antes de buscar. A opção sem logo passa a se chamar **Sem logo**.
-- API: `GET /establishments/logo/search` devolve até 16 resultados, antes 12, com o site digitado
-  em primeiro lugar quando a busca é um domínio válido.
-- Orçamentos, painel, evolução por categoria, etiquetas e relatórios de pessoas deixam de contar
-  pagamentos de dívidas já registradas como despesa, como já acontecia com pagamentos de fatura.
-- Conciliação: contas pagas com juros e multa são encontradas pelo total debitado, e pagamentos de
-  dívidas podem ser conciliados com extratos e capturas da Caixa de entrada.
-- Transferências: quando a conta de origem não tem saldo, a mensagem indica a opção **Permitir saldo
-  negativo** da conta.
-- Transferências: no formulário, origem e destino aparecem em dois cartões ligados por uma seta,
-  cada um tingido com a cor do logo da conta escolhida.
-- Lançamentos recorrentes: a lista de frequências mostra a cadência de cada opção, como "a cada 14
-  dias", alinhada à direita do nome.
-- A confirmação de exclusão de conta avisa que transferências avulsas e recorrentes com outras
-  contas também são removidas.
-- Ajustes no celular: a página abre numa lista de seções, e cada seção abre em página própria
-  com o botão de voltar para **Ajustes**, no lugar da faixa de abas que escondia metade das opções.
-  No computador, as abas continuam iguais.
-- Ajustes › Perfil: **Ver meus lançamentos** fica ao lado de **Editar perfil**, na seção **Seus
-  dados**, e **Formas de entrar** leva a Segurança por um link alinhado ao método ativo.
-- Ajustes › Segurança: sem chaves cadastradas, **Adicionar chave** aparece dentro do aviso de lista
-  vazia, e **Alterar senha** ocupa a largura toda no celular, como as outras ações.
-- Ajustes › Dados da conta: só **Excluir minha conta de acesso** tem o título em vermelho; **Apagar
-  dados financeiros** mantém o ícone de alerta.
+- Orçamentos, painel e relatórios deixam de contar como despesa os pagamentos de dívidas já
+  registradas (#7, @asventura96).
+- Conciliação: encontra contas pagas com juros e multa pelo total debitado e também concilia
+  pagamentos de dívidas (#7, @asventura96).
+- Transferências: o formulário mostra origem e destino em dois cartões com a cor de cada conta, e
+  o aviso de saldo insuficiente indica a opção Permitir saldo negativo (#9, @agdc04).
+- Contas: a confirmação de exclusão avisa que as transferências avulsas e recorrentes com outras
+  contas também são removidas (#5, @Welington98).
+- Estabelecimentos: a busca de logo aceita o site da marca e mostra até 16 logos.
+- Lançamentos recorrentes: a lista de frequências mostra a cadência de cada opção.
+- Ajustes: no celular, a página abre numa lista de seções, cada uma em página própria.
+- Ajustes: ações de Perfil, Segurança e Dados da conta reorganizadas e alinhadas no celular.
+- API: `GET /establishments/logo/search` devolve até 16 resultados, antes 12.
 
 ### Corrigido
 
-- Ajustes › Preferências: as listas **Conta padrão** e **Cartão padrão** no modo automático não
-  ultrapassam mais a margem da coluna no computador.
-- Ajustes: o ícone de cada seção fica centralizado com o título.
-- No celular, listas com busca abertas em folha de seleção, como a de categorias, voltam a rolar:
-  o gesto ficava preso na lista e a folha não se movia.
-- Transferências: editar a descrição ou a data de uma transferência efetivada de uma conta que
-  ficou negativa por outros lançamentos deixa de ser recusado por saldo insuficiente. Só edições
-  que levam mais ou trocam a conta de origem verificam o saldo de novo.
-- Importação de lançamentos em cartão: linhas já importadas antes deixam de contar no limite do
-  cartão, que antes podia recusar a importação mesmo sem nenhuma compra nova acima do limite.
-- Importação de lançamentos: na revisão, o selo **Já importado** fica ao lado da descrição, que é
-  truncada quando longa, em vez de invadir a coluna Pessoa.
-- Importação de lançamentos: na revisão, linhas sem categoria mostram "Categoria" em vez de
-  "Categorias diferentes", texto que agora aparece só na classificação em lote quando as linhas
-  selecionadas realmente divergem.
-- Caixa de entrada: ao revisar uma captura, a opção **Recorrente** não aparece mais. Capturas
-  registram uma compra só e a API já recusava a recorrência, mas o formulário a oferecia e
-  terminava num erro genérico. Se a API recusar, a mensagem agora explica o motivo.
-- API: corpo JSON malformado ou vazio passa a responder `400 invalid_request` em vez de
-  `500 internal_server_error`, sem registrar o erro como falha interna do servidor.
-- Importação de lançamentos: reenviar a mesma planilha XLSX passa a marcar como **Já importado**
-  as linhas que entraram antes, em vez de importá-las de novo. Arquivos OFX e QFX já eram
-  reconhecidos pelo identificador do banco.
+- Transferências: editar só a descrição ou a data de uma transferência de conta negativa deixa de
+  ser recusado por saldo insuficiente (#9, @agdc04).
+- Importação de lançamentos: reenviar a mesma planilha XLSX marca como Já importado as linhas que
+  entraram antes.
+- Importação de lançamentos em cartão: linhas já importadas deixam de contar no limite do cartão.
+- Importação de lançamentos: o selo Já importado e o texto de categoria vazia na revisão voltam a
+  aparecer no lugar certo.
+- Caixa de entrada: a revisão de uma captura deixa de oferecer a opção Recorrente, que terminava
+  em erro.
+- Ajustes: as listas de conta e cartão padrão e os ícones das seções ficam alinhados.
+- Celular: listas com busca em folha de seleção, como a de categorias, voltam a rolar.
+- API: corpo JSON malformado ou vazio responde `400 invalid_request` em vez de `500`.
 
 ### Notas de atualização
 
-- Banco: a migration `0040_late_charges` adiciona aos lançamentos o vínculo dos encargos com a
-  conta ou a ocorrência original e cria a categoria de despesa **Juros e multas** para cada usuário
-  que ainda não tem uma com esse nome. A `0041_debts` cria as tabelas `debts`, `debt_entries` e
-  `debt_agreements`. Ambas só acrescentam estruturas e não alteram valores existentes. Faça backup
-  do banco antes de atualizar e acompanhe `docker compose logs migrator` após iniciar a nova versão.
-- API: `origin` dos lançamentos aceita os novos valores `lateCharge`, `debtPayment` e
-  `recordedDebtPayment`, e as respostas de lançamentos trazem `lateChargeAmount` e
-  `lateChargeSource`. Clientes com validação estrita devem aceitar os novos valores e campos.
-  As rotas `/debts` são novas. Não há mudanças de ambiente nem de Compose.
+- Banco: seis migrations, de `0036` a `0041`. A `0036_inbox_reconciliation` desvincula capturas
+  duplicadas ligadas ao mesmo lançamento, mantendo-as como processadas; as demais só acrescentam
+  tabelas, colunas, valores de enum e a categoria Juros e multas para cada usuário. Faça backup
+  antes de atualizar e acompanhe `docker compose logs migrator`.
+- API: lançamentos aceitam as origens `lateCharge`, `debtPayment` e `recordedDebtPayment` e trazem
+  `lateChargeAmount` e `lateChargeSource`; capturas trazem `resolution` e contas
+  `allowNegativeBalance`. Clientes com validação estrita devem aceitar os novos valores e campos.
+- Ambiente e Compose: sem mudanças.
 
 ## [0.20.1] - 2026-11-23
 
