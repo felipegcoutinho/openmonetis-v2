@@ -14,6 +14,33 @@ na entrada correspondente do `CHANGELOG.md`.
 4. Crie commits coesos com a implementação, testes e documentação da mudança. Essa etapa pode ser
    repetida para cada feature, sem push e sem preparar uma versão a cada commit.
 
+## Escrever no changelog
+
+As entradas aparecem para quem usa o app na página **Novidades**, que exibe o texto como está, e
+nas notas da GitHub Release. Por isso:
+
+- **Curta:** uma frase, no máximo duas linhas (cerca de 200 caracteres), dizendo o que muda para
+  quem usa. Fluxos, regras e casos de borda ficam em `docs/`, não no changelog.
+- **Área primeiro:** comece pela área afetada, como `Dívidas:`, `Transferências:` ou
+  `Caixa de entrada:`.
+- **Texto puro:** sem negrito nem links em Markdown. Use crases só para nomes técnicos (rotas,
+  campos, códigos de erro, migrations).
+- **API em uma linha:** uma mudança de contrato ganha uma entrada `API:` própria e curta, só com
+  rotas, campos e erros novos. As ações do operador ficam em `### Notas de atualização`.
+- **Issue e autor:** uma mudança pedida ou relatada numa issue termina com `(#N, @autor)`, em que
+  `@autor` é quem abriu a issue (`gh issue view N --json author`). Várias issues:
+  `(#4, #5, @autor)`; autores diferentes: `(#4, @autor1; #9, @autor2)`. Não cite issue sem relação
+  direta com a entrada. Na GitHub Release, `#N` e `@autor` viram links e a pessoa é notificada.
+- **Só o notável:** mudanças exclusivamente internas, como testes e refactors, não entram.
+
+```markdown
+### Adicionado
+
+- Dívidas: nova tela para acompanhar contas vencidas, com juros, pagamentos parciais e acordo
+  parcelado (#7, @asventura96).
+- API: rotas `/debts` e origens `debtPayment` e `recordedDebtPayment`. Migration `0041_debts`.
+```
+
 ## Preparar uma versão com as mudanças commitadas
 
 Comece com as mudanças de produto e seus registros em `Unreleased` já commitados. Resolva
@@ -23,7 +50,7 @@ alterações pendentes antes de preparar a release; não as misture ao commit de
    conforme o Versionamento Semântico.
 2. Atualize todos os `package.json` do workspace.
 3. Mova as mudanças de `Unreleased` para `## [X.Y.Z] - YYYY-MM-DD` no changelog e escreva um resumo
-   curto antes das seções.
+   curto antes das seções, de duas a três frases, preservando as referências `(#N, @autor)`.
 4. Atualize o badge de versão do README e `OPENMONETIS_VERSION` no `.env.example`.
 5. Valide o conjunto final com `pnpm release:check`, `pnpm check`, `pnpm test:coverage`,
    `pnpm build`, `pnpm test:integration` e `pnpm test:e2e`. `test:coverage` executa a suíte de

@@ -106,8 +106,12 @@ O fechamento de uma versão parte dessas mudanças já commitadas e segue o flux
 e atualização sincronizada dos metadados em um commit de preparação da release. Preparar os
 metadados não autoriza criar ou enviar tags.
 
+Entradas do `CHANGELOG.md` são curtas, em texto puro, e citam a issue de origem com quem a abriu,
+como `(#7, @autor)`. Veja [as regras de escrita](docs/releases.md#escrever-no-changelog).
+
 Um pull request deve informar:
 
+- a issue relacionada, quando houver;
 - problema resolvido;
 - decisão de domínio adotada;
 - alterações de contrato ou migration;
