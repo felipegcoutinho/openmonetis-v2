@@ -455,6 +455,7 @@ function reconciliationTarget(overrides: Record<string, unknown> = {}) {
     settledDate: null,
     accountId: null as string | null,
     cardId: null as string | null,
+    lateChargeAmount: "0",
     reconciliationId: null as string | null,
     ...overrides,
   };
@@ -1715,6 +1716,10 @@ function transactionFixture(
     destinationAccountLogo: null,
     refundSourceId: null,
     refundedAmount: "0",
+    lateChargeAmount: "0",
+    lateChargeSourceTransactionId: null,
+    lateChargeSourceRecurringRuleId: null,
+    lateChargeSourceOccurrenceDate: null,
     anticipationId: null,
     installmentOriginalPeriod: null,
     ...overrides,

@@ -53,6 +53,34 @@ que já admite pagamentos parciais. Os snapshots de vencimento de contas a pagar
 as [regras de vencimento](due-date-rules.md). O ciclo de uma série está descrito em
 [lançamentos recorrentes](recurring-transactions.md).
 
+## Juros e multa na baixa
+
+Ao dar baixa em uma despesa paga com atraso, o diálogo mostra há quantos dias ela venceu
+(“Pago com 17 dias de atraso”) e aceita, opcionalmente, o valor de **Juros e multa**. O mesmo campo
+aparece no pagamento pelo widget **Contas a pagar**. O valor fica num lançamento separado, sem
+alterar o valor nem a categoria da conta original:
+
+- a despesa se chama “Juros e multa · nome da conta”, na categoria escolhida (por padrão
+  **Juros e multas**, criada para todos os usuários), em nome da pessoa administradora, com as
+  etiquetas da conta original;
+- ela é efetivada na mesma conta e na data do pagamento, e por isso conta no mês do pagamento,
+  que pode ser diferente do mês da conta;
+- o diálogo mostra o **Total debitado** (conta mais encargos) e a lista indica
+  “+ R$ X de juros e multa” na conta original;
+- desfazer a baixa remove o lançamento de encargos; ele não pode ser editado nem excluído sozinho
+  (`GENERATED_TRANSACTION_IMMUTABLE`). Para corrigir o valor, desfaça e refaça a baixa;
+- a conciliação de extratos e da Caixa de entrada compara o total debitado.
+
+Encargos valem para uma despesa regular por vez, fora de cartão de crédito, inclusive ocorrências
+recorrentes. Uma baixa em lote com encargos responde `400 LATE_CHARGE_REQUIRES_SINGLE`. O campo é
+`lateCharge: { amount, categoryId }` em `PATCH /transactions/settlement`,
+`PATCH /transactions/recurring-occurrences/settlement` e no pagamento de contas; a categoria
+precisa ser uma despesa do usuário que não seja de sistema. Os lançamentos informam
+`lateChargeAmount` e, no lançamento de encargos, `lateChargeSource`. A migration
+`0040_late_charges` adiciona o vínculo com a conta ou ocorrência original e a categoria.
+
+Juros de uma conta que continua sem pagamento são acompanhados em [dívidas](debts.md).
+
 ## Verificação
 
 1. Registre uma baixa com outro valor, conta e data efetiva; confira os detalhes e o extrato no mês da baixa.
@@ -60,7 +88,9 @@ as [regras de vencimento](due-date-rules.md). O ciclo de uma série está descri
 3. Desfaça a baixa e confira a restauração dos dados anteriores e do vencimento aplicável.
 4. Cadastre uma despesa por Pix ou débito com vencimento e confira widget, filtro e avisos.
 5. Confira que registros legados sem data efetiva continuam identificados e contabilizados.
+6. Dê baixa em uma conta vencida com juros e multa; confira o total debitado, o lançamento de
+   encargos no mês do pagamento e sua remoção ao desfazer.
 
-Execute `pnpm test`, `pnpm test:settlements:integration` e, para recorrências,
+Execute `pnpm test`, `pnpm test:settlements:integration`, `pnpm test:late-charges:integration` e, para recorrências,
 `pnpm test:recurring:integration`, além de `pnpm check`, `pnpm build` e `pnpm release:check`.
 Os requisitos de banco estão em [CONTRIBUTING.md](../CONTRIBUTING.md#testes-de-integração).

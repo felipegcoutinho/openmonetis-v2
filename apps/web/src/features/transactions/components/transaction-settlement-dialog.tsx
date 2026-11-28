@@ -1,6 +1,10 @@
 import { getCurrentDateInBrazil } from "@openmonetis/shared/date-time";
 import type { AccountOutput } from "@openmonetis/validators/accounts";
-import { SettleTransactionsInputSchema } from "@openmonetis/validators/transactions";
+import type { CategoryOutput } from "@openmonetis/validators/categories";
+import {
+  type LateChargeInput,
+  SettleTransactionsInputSchema,
+} from "@openmonetis/validators/transactions";
 import { useForm } from "@tanstack/react-form";
 import { useId } from "react";
 import { toast } from "sonner";
@@ -15,6 +19,11 @@ import { CurrencyInput } from "@/components/ui/currency-input";
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  getDefaultLateChargeCategoryId,
+  getTransactionMutationErrorMessage,
+} from "../transactions.presentation";
+import { LateChargeFields } from "./late-charge-fields";
 import { EntityOption } from "./transaction-entity-option";
 export type SettlementTarget = {
   ids?: string[];
@@ -25,16 +34,26 @@ export type SettlementTarget = {
   plannedAmount: number;
   accountId: string | null;
   divided: boolean;
+  dueDate: string | null;
+  /** A single bill paid from an account may carry interest and fines. */
+  allowsLateCharge: boolean;
 };
-export type SettlementValues = { settledDate: string; settledAmount?: number; accountId: string };
+export type SettlementValues = {
+  settledDate: string;
+  settledAmount?: number;
+  accountId: string;
+  lateCharge?: LateChargeInput;
+};
 export function TransactionSettlementDialog({
   target,
   accounts,
+  categories,
   onClose,
   onConfirm,
 }: {
   target: SettlementTarget;
   accounts: AccountOutput[];
+  categories: CategoryOutput[];
   onClose: () => void;
   onConfirm: (values: SettlementValues) => Promise<void>;
 }) {
@@ -49,14 +68,24 @@ export function TransactionSettlementDialog({
         accounts.find((account) => account.id === target.accountId && !account.isArchived)?.id ??
         accounts.find((account) => !account.isArchived)?.id ??
         "",
+      lateChargeAmount: "",
+      lateChargeCategoryId: "",
     },
     onSubmit: async ({ value }) => {
+      const lateCharge =
+        target.allowsLateCharge && !multiple && Number(value.lateChargeAmount) > 0
+          ? {
+              amount: Number(value.lateChargeAmount),
+              categoryId: value.lateChargeCategoryId || getDefaultLateChargeCategoryId(categories),
+            }
+          : undefined;
       const parsed = SettleTransactionsInputSchema.safeParse({
         ids: target.ids ?? [target.recurringRuleId],
         isSettled: true,
         settledDate: value.settledDate,
         settledAmount: multiple ? undefined : Number(value.amount),
         accountId: value.accountId,
+        lateCharge,
       });
       if (!parsed.success || value.settledDate > getCurrentDateInBrazil()) {
         toast.error("Confira o valor, a conta e a data da baixa.");
@@ -67,12 +96,13 @@ export function TransactionSettlementDialog({
           settledDate: value.settledDate,
           settledAmount: multiple ? undefined : Number(value.amount),
           accountId: value.accountId,
+          lateCharge,
         });
         onClose();
-      } catch {
-        toast.error(
-          "Não foi possível registrar a baixa. Confira se o lançamento continua pendente.",
-        );
+      } catch (error) {
+        toast.error("Não foi possível registrar a baixa.", {
+          description: getTransactionMutationErrorMessage(error),
+        });
       }
     },
   });
@@ -115,7 +145,13 @@ export function TransactionSettlementDialog({
             <form.Field name="amount">
               {(field) => (
                 <div className="grid gap-2">
-                  <Label htmlFor={`${id}-amount`}>{income ? "Valor recebido" : "Valor pago"}</Label>
+                  <Label htmlFor={`${id}-amount`}>
+                    {income
+                      ? "Valor recebido"
+                      : target.allowsLateCharge
+                        ? "Valor da conta"
+                        : "Valor pago"}
+                  </Label>
                   <CurrencyInput
                     id={`${id}-amount`}
                     value={field.state.value}
@@ -170,10 +206,42 @@ export function TransactionSettlementDialog({
               </div>
             )}
           </form.Field>
+          {target.allowsLateCharge && !multiple ? (
+            <form.Subscribe
+              selector={(state) => ({
+                amount: state.values.amount,
+                settledDate: state.values.settledDate,
+                isSubmitting: state.isSubmitting,
+              })}
+            >
+              {(state) => (
+                <form.Field name="lateChargeAmount">
+                  {(amountField) => (
+                    <form.Field name="lateChargeCategoryId">
+                      {(categoryField) => (
+                        <LateChargeFields
+                          amount={amountField.state.value}
+                          billAmount={state.amount}
+                          categories={categories}
+                          categoryId={categoryField.state.value}
+                          disabled={state.isSubmitting}
+                          dueDate={target.dueDate}
+                          onAmountChange={amountField.handleChange}
+                          onCategoryChange={categoryField.handleChange}
+                          paidAt={state.settledDate}
+                        />
+                      )}
+                    </form.Field>
+                  )}
+                </form.Field>
+              )}
+            </form.Subscribe>
+          ) : null}
           {target.divided ? (
             <p className="text-muted-foreground text-xs">
               O valor efetivo será dividido proporcionalmente entre as pessoas. Confira o valor
               antes de confirmar.
+              {target.allowsLateCharge ? " Juros e multa ficam com a pessoa principal." : ""}
             </p>
           ) : null}
           <form.Subscribe selector={(state) => state.isSubmitting}>

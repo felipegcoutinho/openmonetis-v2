@@ -30,6 +30,7 @@ import {
 import { categoryTrendsRepository } from "./repositories/category-trends.repository";
 import { commitmentsRepository } from "./repositories/commitments.repository";
 import { dashboardRepository } from "./repositories/dashboard.repository";
+import { debtsRepository } from "./repositories/debts.repository";
 import { deviceTokensRepository } from "./repositories/device-tokens.repository";
 import { dueDateRulesRepository } from "./repositories/due-date-rules.repository";
 import { establishmentsRepository } from "./repositories/establishments.repository";
@@ -81,6 +82,7 @@ import { createCategoriesRoute } from "./routes/categories";
 import { createCategoryTrendsRoute } from "./routes/category-trends";
 import { createCommitmentsRoute } from "./routes/commitments";
 import { createDashboardRoute } from "./routes/dashboard";
+import { createDebtsRoute } from "./routes/debts";
 import { createCompanionDeviceRoute, createDeviceTokensRoute } from "./routes/device-tokens";
 import { createDueDateRulesRoute } from "./routes/due-date-rules";
 import { createEstablishmentsRoute } from "./routes/establishments";
@@ -121,6 +123,7 @@ import { createCategoriesService } from "./services/categories.service";
 import { createCategoryTrendsService } from "./services/category-trends.service";
 import { createCommitmentsService } from "./services/commitments.service";
 import { createDashboardService } from "./services/dashboard.service";
+import { createDebtsService } from "./services/debts.service";
 import { createDeviceTokensService } from "./services/device-tokens.service";
 import {
   createDueDateRulesService,
@@ -186,6 +189,7 @@ const budgetsService = createBudgetsService(budgetsRepository, categoriesReposit
 const budgetsRoute = createBudgetsRoute(budgetsService);
 const goalsService = createGoalsService(goalsRepository, accountsService);
 const goalsRoute = createGoalsRoute(goalsService);
+const debtsRoute = createDebtsRoute(createDebtsService(debtsRepository));
 const billsService = createBillsService(billsRepository, undefined, dueDateRulesRepository);
 const billsRoute = createBillsRoute(billsService);
 const categoriesRoute = createCategoriesRoute(createCategoriesService(categoriesRepository));
@@ -479,6 +483,18 @@ app.use(
     windowMs: 60_000,
     max: 60,
     key: (context) => `goals:${context.get("userId")}`,
+  }),
+);
+app.use("/debts", privateCache);
+app.use("/debts/*", privateCache);
+app.use("/debts", requireAuth);
+app.use("/debts/*", requireAuth);
+app.use(
+  "/debts/*",
+  createMutationRateLimit({
+    windowMs: 60_000,
+    max: 60,
+    key: (context) => `debts:${context.get("userId")}`,
   }),
 );
 app.use("/calendar", privateCache);
@@ -811,6 +827,7 @@ app.route("/accounts", accountsRoute);
 app.route("/cards", cardsRoute);
 app.route("/budgets", budgetsRoute);
 app.route("/goals", goalsRoute);
+app.route("/debts", debtsRoute);
 app.route("/bills", billsRoute);
 app.route("/calendar", calendarRoute);
 app.route("/categories", categoriesRoute);

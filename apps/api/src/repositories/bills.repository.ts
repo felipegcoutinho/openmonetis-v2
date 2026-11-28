@@ -127,7 +127,7 @@ export const billsRepository: BillsRepository = {
       .where(and(eq(financialAccounts.userId, userId), eq(financialAccounts.isArchived, false)))
       .orderBy(asc(financialAccounts.name));
   },
-  async payPersisted(userId, billId, accountId, paidAt, amount) {
+  async payPersisted(userId, billId, accountId, paidAt, amount, lateCharge) {
     return Boolean(
       (
         await settlePersistedTransactions({
@@ -137,11 +137,12 @@ export const billsRepository: BillsRepository = {
           date: new Date(`${paidAt}T00:00:00.000Z`),
           amount,
           accountId,
+          lateCharge,
         })
       ).length,
     );
   },
-  async payRecurring(userId, recurringRuleId, purchaseDate, accountId, paidAt, amount) {
+  async payRecurring(userId, recurringRuleId, purchaseDate, accountId, paidAt, amount, lateCharge) {
     return Boolean(
       await settleRecurringOccurrenceForUser(
         recurringRuleId,
@@ -151,6 +152,8 @@ export const billsRepository: BillsRepository = {
         new Date(`${paidAt}T00:00:00.000Z`),
         accountId,
         amount,
+        undefined,
+        lateCharge,
       ),
     );
   },

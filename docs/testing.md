@@ -51,6 +51,8 @@ pnpm test:categories:integration
 pnpm test:tags:integration
 pnpm test:recurring:integration
 pnpm test:settlements:integration
+pnpm test:late-charges:integration
+pnpm test:debts:integration
 pnpm test:transactions:integration
 pnpm test:financial-integrity:integration
 pnpm test:financial-distribution:integration
@@ -146,7 +148,7 @@ O S3Mock não valida políticas IAM, privacidade do bucket ou expiração/autent
 A suíte verifica a geração das assinaturas, o prazo configurado e o protocolo de objetos; as
 políticas e o CORS do provedor real precisam da suíte optativa abaixo e de revisão operacional.
 
-Com PostgreSQL e S3Mock disponíveis, `pnpm test:integration` executa todas as quinze suítes em
+Com PostgreSQL e S3Mock disponíveis, `pnpm test:integration` executa todas as dezessete suítes em
 processos separados e informa falha se qualquer uma não passar.
 
 ## Storage no provedor real
@@ -205,6 +207,12 @@ quando a ocorrência é realizada. Uma transferência maior que o saldo da conta
 ao ser realizada, com a mensagem que aponta **Permitir saldo negativo**; depois de ligar a opção no
 formulário da conta, o formulário de transferência mostra o aviso, a transferência é realizada e
 a lista de contas mostra o saldo negativo.
+
+Uma conta vencida recebe juros e multa na baixa: o diálogo mostra os dias de atraso e o total
+debitado, a lista indica os encargos na conta e o lançamento separado, e o saldo da conta cai pelo
+total. Uma dívida é cadastrada pela tela de Dívidas, exige categoria quando ainda não está
+registrada, recebe um pagamento parcial, é renegociada em três parcelas com prévia do acordo, tem a
+primeira parcela paga e esse pagamento desfeito, conferindo o saldo da conta a cada passo.
 
 Distribuição financeira verifica fluxos e totais, previsões, subcategorias, filtros, exportações
 CSV e PNG, privacidade e visualização mobile. Sua integração verifica isolamento entre usuários,

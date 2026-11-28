@@ -9,6 +9,9 @@ export const transactionOrigins = [
   "accountBalanceAdjustment",
   "invoiceAdjustment",
   "personSettlement",
+  "lateCharge",
+  "debtPayment",
+  "recordedDebtPayment",
 ] as const;
 export const transactionConditions = ["single", "installment", "recurring"] as const;
 export const minimumInstallmentCount = 2;
@@ -88,13 +91,21 @@ export type TransactionSelectionSummary = {
   neutralCount: number;
 };
 
+/**
+ * Payments of spending already counted elsewhere: an invoice payment pays card purchases and a
+ * payment of a debt recorded as an expense pays that expense. Counting them again would double it.
+ */
+export function settlesCountedSpending(origin: TransactionOrigin) {
+  return origin === "invoicePayment" || origin === "recordedDebtPayment";
+}
+
 export function isNeutralTransactionSelectionItem(
   item: Pick<TransactionSelectionItem, "origin" | "type">,
 ) {
   return (
     item.type === "transfer" ||
     item.origin === "accountBalanceAdjustment" ||
-    item.origin === "invoicePayment"
+    settlesCountedSpending(item.origin)
   );
 }
 

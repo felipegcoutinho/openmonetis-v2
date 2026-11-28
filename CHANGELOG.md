@@ -9,6 +9,25 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Adicionado
 
+- Baixas: ao pagar uma conta vencida, o diálogo mostra há quantos dias ela venceu e aceita
+  **Juros e multa** opcional. O valor vira um lançamento separado na data do pagamento, na nova
+  categoria **Juros e multas**, sem alterar o valor da conta; o diálogo mostra o total debitado e
+  a lista indica os encargos na conta. Desfazer a baixa remove os encargos. Veja
+  [juros e multa na baixa](docs/settlements.md#juros-e-multa-na-baixa).
+- API: as baixas de `PATCH /transactions/settlement`,
+  `PATCH /transactions/recurring-occurrences/settlement` e o pagamento de contas aceitam
+  `lateCharge: { amount, categoryId }`, só para um lançamento por vez
+  (`400 LATE_CHARGE_REQUIRES_SINGLE`). Lançamentos informam `lateChargeAmount` e, nos encargos,
+  `lateChargeSource`. Migration `0040_late_charges`, que também cria a categoria **Juros e multas**
+  para usuários existentes.
+- Dívidas: nova tela em **Finanças › Dívidas** para acompanhar contas vencidas não pagas, com
+  valor original, juros e correções, pagamentos parciais que saem da conta, acordo parcelado com
+  prévia das parcelas e histórico com **Desfazer último registro**. O cadastro pergunta se o gasto
+  já está registrado, para que o pagamento não conte duas vezes nos relatórios. Veja
+  [dívidas](docs/debts.md).
+- API: rotas `/debts` para listar, cadastrar, editar e excluir dívidas, atualizar o saldo,
+  registrar pagamentos, renegociar, pagar parcelas e desfazer o último registro. Pagamentos geram
+  lançamentos com as origens `debtPayment` e `recordedDebtPayment`. Migration `0041_debts`.
 - Menu do usuário: novo item **Apoiar o projeto**, que abre a página do OpenMonetis no GitHub
   Sponsors em outra aba. O README ganhou a seção **Apoie o projeto** e o repositório passa a
   exibir o botão **Sponsor**.
@@ -69,6 +88,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Alterado
 
+- Orçamentos, painel, evolução por categoria, etiquetas e relatórios de pessoas deixam de contar
+  pagamentos de dívidas já registradas como despesa, como já acontecia com pagamentos de fatura.
+- Conciliação: contas pagas com juros e multa são encontradas pelo total debitado, e pagamentos de
+  dívidas podem ser conciliados com extratos e capturas da Caixa de entrada.
 - Transferências: quando a conta de origem não tem saldo, a mensagem indica a opção **Permitir saldo
   negativo** da conta.
 - Transferências: no formulário, origem e destino aparecem em dois cartões ligados por uma seta,
@@ -112,6 +135,18 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Importação de lançamentos: reenviar a mesma planilha XLSX passa a marcar como **Já importado**
   as linhas que entraram antes, em vez de importá-las de novo. Arquivos OFX e QFX já eram
   reconhecidos pelo identificador do banco.
+
+### Notas de atualização
+
+- Banco: a migration `0040_late_charges` adiciona aos lançamentos o vínculo dos encargos com a
+  conta ou a ocorrência original e cria a categoria de despesa **Juros e multas** para cada usuário
+  que ainda não tem uma com esse nome. A `0041_debts` cria as tabelas `debts`, `debt_entries` e
+  `debt_agreements`. Ambas só acrescentam estruturas e não alteram valores existentes. Faça backup
+  do banco antes de atualizar e acompanhe `docker compose logs migrator` após iniciar a nova versão.
+- API: `origin` dos lançamentos aceita os novos valores `lateCharge`, `debtPayment` e
+  `recordedDebtPayment`, e as respostas de lançamentos trazem `lateChargeAmount` e
+  `lateChargeSource`. Clientes com validação estrita devem aceitar os novos valores e campos.
+  As rotas `/debts` são novas. Não há mudanças de ambiente nem de Compose.
 
 ## [0.20.1] - 2026-11-23
 

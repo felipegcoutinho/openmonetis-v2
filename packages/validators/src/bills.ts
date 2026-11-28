@@ -6,6 +6,7 @@ import {
   transactionConditions,
 } from "@openmonetis/domain/transactions";
 import { DueDateAdjustmentDetailsSchema } from "./due-date-rules";
+import { LateChargeInputSchema } from "./transactions";
 
 const periodSchema = z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/);
 
@@ -23,6 +24,7 @@ export const CreateBillPaymentInputSchema = z
     accountId: z.uuid(),
     paidAt: z.iso.date(),
     amount: z.number().positive().max(999_999_999.99).multipleOf(0.01).optional(),
+    lateCharge: LateChargeInputSchema.optional(),
   })
   .openapi("CreateBillPaymentInput");
 

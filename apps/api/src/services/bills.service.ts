@@ -25,6 +25,7 @@ import type {
   DashboardBill,
   DashboardBillsOutput,
 } from "@openmonetis/validators/bills";
+import type { LateChargeInput } from "@openmonetis/validators/transactions";
 import { badRequest, notFound } from "../utils/errors";
 
 type BillRelationRecord = {
@@ -108,6 +109,7 @@ export type BillsRepository = {
     accountId: string,
     paidAt: string,
     amount?: number,
+    lateCharge?: LateChargeInput,
   ): Promise<boolean>;
   payRecurring(
     userId: string,
@@ -116,6 +118,7 @@ export type BillsRepository = {
     accountId: string,
     paidAt: string,
     amount?: number,
+    lateCharge?: LateChargeInput,
   ): Promise<boolean>;
 };
 
@@ -267,6 +270,7 @@ export function createBillsService(
               input.accountId,
               input.paidAt,
               input.amount,
+              input.lateCharge,
             )
           : await repository.payRecurring(
               userId,
@@ -275,6 +279,7 @@ export function createBillsService(
               input.accountId,
               input.paidAt,
               input.amount,
+              input.lateCharge,
             );
       } catch (error) {
         if (error instanceof SettlementError)

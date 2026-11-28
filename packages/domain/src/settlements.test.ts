@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getOccurrenceAmount, planSettlement, SettlementError } from "./settlements";
+import {
+  canReceiveLateCharge,
+  getAmountPaidWithLateCharge,
+  getDaysPaidLate,
+  getOccurrenceAmount,
+  planLateCharge,
+  planSettlement,
+  SettlementError,
+} from "./settlements";
 import { deriveTransactionPostingDate, deriveTransactionPostingPeriod } from "./transactions";
 
 test("effective settlement preserves sign and allocates rounding cents exactly", () => {
@@ -132,4 +140,102 @@ test("settlement allocation failures use a typed domain error", () => {
       }),
     { code: "INVALID_SETTLEMENT_ALLOCATION" },
   );
+});
+
+const lateBill = {
+  type: "expense" as const,
+  origin: "regular" as const,
+  paymentMethod: "boleto" as const,
+  cardId: null,
+  name: "Conta de luz",
+};
+const lateChargeCategory = { type: "expense" as const, isSystem: false };
+
+test("late charges become an expense on the payment date and in its month", () => {
+  assert.deepEqual(
+    planLateCharge({
+      source: lateBill,
+      amount: 15.5,
+      settledDate: "2026-12-02",
+      category: lateChargeCategory,
+    }),
+    {
+      amount: "-15.50",
+      name: "Juros e multa · Conta de luz",
+      purchaseDate: "2026-12-02",
+      period: "2026-12",
+    },
+  );
+  const longName = planLateCharge({
+    source: { ...lateBill, name: "x".repeat(160) },
+    amount: 1,
+    settledDate: "2026-12-02",
+    category: lateChargeCategory,
+  }).name;
+  assert.equal(longName.length, 160);
+});
+
+test("late charges are refused outside a bill paid from an account", () => {
+  assert.equal(canReceiveLateCharge(lateBill), true);
+  for (const source of [
+    { ...lateBill, type: "income" as const },
+    { ...lateBill, type: "transfer" as const },
+    { ...lateBill, origin: "invoicePayment" as const },
+    { ...lateBill, paymentMethod: "credit_card" as const },
+    { ...lateBill, cardId: "card" },
+    { ...lateBill, paymentMethod: null },
+  ]) {
+    assert.equal(canReceiveLateCharge(source), false);
+    assert.throws(
+      () =>
+        planLateCharge({
+          source: { ...source, name: "Conta" },
+          amount: 10,
+          settledDate: "2026-12-02",
+          category: lateChargeCategory,
+        }),
+      (error: unknown) =>
+        error instanceof SettlementError && error.code === "LATE_CHARGE_UNSUPPORTED",
+    );
+  }
+});
+
+test("late charges need a valid amount and an expense category the user picked", () => {
+  for (const amount of [0, -1, 0.001, Number.NaN, 1_000_000_000])
+    assert.throws(
+      () =>
+        planLateCharge({
+          source: lateBill,
+          amount,
+          settledDate: "2026-12-02",
+          category: lateChargeCategory,
+        }),
+      (error: unknown) =>
+        error instanceof SettlementError && error.code === "INVALID_LATE_CHARGE_AMOUNT",
+    );
+  for (const category of [
+    null,
+    { type: "income" as const, isSystem: false },
+    { type: "expense" as const, isSystem: true },
+  ])
+    assert.throws(
+      () => planLateCharge({ source: lateBill, amount: 10, settledDate: "2026-12-02", category }),
+      (error: unknown) =>
+        error instanceof SettlementError && error.code === "LATE_CHARGE_CATEGORY_INVALID",
+    );
+});
+
+test("days paid late count from the due date", () => {
+  assert.equal(getDaysPaidLate("2026-11-10", "2026-11-22"), 12);
+  assert.equal(getDaysPaidLate("2026-11-10", "2026-11-10"), 0);
+  assert.equal(getDaysPaidLate("2026-11-10", "2026-11-01"), 0);
+  assert.equal(getDaysPaidLate(null, "2026-11-22"), 0);
+  assert.equal(getDaysPaidLate("2026-02-25", "2026-03-02"), 5);
+});
+
+test("the amount paid adds the charges in cents", () => {
+  assert.equal(getAmountPaidWithLateCharge(200, 15), 215);
+  assert.equal(getAmountPaidWithLateCharge(0.1, 0.2), 0.3);
+  assert.equal(getAmountPaidWithLateCharge(200, 0), 200);
+  assert.equal(getAmountPaidWithLateCharge(200, Number.NaN), 200);
 });

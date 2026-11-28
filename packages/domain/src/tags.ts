@@ -1,5 +1,6 @@
 import {
   calculateExpenseImpact,
+  settlesCountedSpending,
   type TransactionOrigin,
   type TransactionType,
 } from "./transactions";
@@ -48,7 +49,7 @@ export function summarizeTags(tagIds: readonly string[], entries: readonly Tagge
     if (seen.has(entry.id)) continue;
     seen.add(entry.id);
     if (
-      entry.origin === "invoicePayment" ||
+      settlesCountedSpending(entry.origin) ||
       entry.origin === "accountBalanceAdjustment" ||
       entry.origin === "personSettlement"
     )

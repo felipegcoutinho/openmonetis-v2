@@ -16,6 +16,7 @@ import {
   sql,
 } from "drizzle-orm";
 import type { InboxRepository } from "../services/inbox.service";
+import { lateChargeAmountSql } from "./settlements.repository";
 
 export const inboxRepository: InboxRepository = {
   async insertOrFind(draft) {
@@ -258,6 +259,7 @@ export const inboxRepository: InboxRepository = {
         isSettled: transactions.isSettled,
         settledAmount: transactions.settledAmount,
         settledDate: transactions.settledDate,
+        lateChargeAmount: lateChargeAmountSql.as("late_charge_amount"),
         accountName: financialAccounts.name,
         cardName: cards.name,
       })
@@ -277,6 +279,14 @@ export const inboxRepository: InboxRepository = {
           or(
             inArray(sql`abs(${transactions.amount})`, amounts),
             inArray(sql`abs(${transactions.settledAmount})`, amounts),
+            // A bill paid with interest recorded apart is debited by the bank as one total.
+            and(
+              eq(transactions.isSettled, true),
+              inArray(
+                sql`abs(coalesce(${transactions.settledAmount}, ${transactions.amount})) + ${lateChargeAmountSql}`,
+                amounts,
+              ),
+            ),
           ),
           or(
             between(transactions.purchaseDate, from, to),

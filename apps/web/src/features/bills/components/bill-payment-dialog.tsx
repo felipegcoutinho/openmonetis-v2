@@ -5,6 +5,7 @@ import {
   type DashboardBillsOutput,
 } from "@openmonetis/validators/bills";
 import { useForm } from "@tanstack/react-form";
+import { useQuery } from "@tanstack/react-query";
 import { Image } from "@unpic/react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
@@ -20,7 +21,13 @@ import { CurrencyInput } from "@/components/ui/currency-input";
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { categoriesQueryOptions } from "@/features/categories/categories.queries";
 import { EstablishmentLogo } from "@/features/establishments/components/establishment-logo";
+import { LateChargeFields } from "@/features/transactions/components/late-charge-fields";
+import {
+  getDefaultLateChargeCategoryId,
+  getTransactionMutationErrorMessage,
+} from "@/features/transactions/transactions.presentation";
 import { formatCurrency } from "@/lib/money-presentation";
 import { usePayBillMutation } from "../bills.mutations";
 import { billDueLabel } from "../bills.presentation";
@@ -40,6 +47,7 @@ export function BillPaymentDialog({
 }) {
   const id = useId();
   const payment = usePayBillMutation();
+  const categories = useQuery({ ...categoriesQueryOptions(), enabled: open }).data ?? [];
   const [paymentCompleted, setPaymentCompleted] = useState(false);
   const preferredAccount =
     accounts.find((account) => account.id === bill?.accountId) ?? accounts[0];
@@ -48,13 +56,23 @@ export function BillPaymentDialog({
       accountId: preferredAccount?.id ?? "",
       paidAt: currentLocalDate(),
       amount: String(bill?.amount ?? ""),
+      lateChargeAmount: "",
+      lateChargeCategoryId: "",
     },
     onSubmit: async ({ value }) => {
       if (!bill) return;
+      const { lateChargeAmount, lateChargeCategoryId, ...paymentValues } = value;
       const parsed = CreateBillPaymentInputSchema.safeParse({
-        ...value,
+        ...paymentValues,
         amount: Number(value.amount),
         billId: bill.id,
+        lateCharge:
+          Number(lateChargeAmount) > 0
+            ? {
+                amount: Number(lateChargeAmount),
+                categoryId: lateChargeCategoryId || getDefaultLateChargeCategoryId(categories),
+              }
+            : undefined,
       });
       if (!parsed.success) {
         toast.error("Revise os dados do pagamento", {
@@ -65,9 +83,9 @@ export function BillPaymentDialog({
       try {
         await payment.mutateAsync({ period: bill.period, input: parsed.data });
         setPaymentCompleted(true);
-      } catch {
+      } catch (error) {
         toast.error("Não foi possível registrar o pagamento", {
-          description: "O lançamento permanece em aberto. Tente novamente.",
+          description: getTransactionMutationErrorMessage(error),
         });
       }
     },
@@ -179,7 +197,7 @@ export function BillPaymentDialog({
               <form.Field name="amount">
                 {(field) => (
                   <div className="grid gap-2">
-                    <Label htmlFor={`${id}-amount`}>Valor pago</Label>
+                    <Label htmlFor={`${id}-amount`}>Valor da conta</Label>
                     <CurrencyInput
                       id={`${id}-amount`}
                       value={field.state.value}
@@ -213,6 +231,37 @@ export function BillPaymentDialog({
                   </div>
                 )}
               </form.Field>
+
+              {bill ? (
+                <form.Subscribe
+                  selector={(state) => ({
+                    amount: state.values.amount,
+                    paidAt: state.values.paidAt,
+                  })}
+                >
+                  {(state) => (
+                    <form.Field name="lateChargeAmount">
+                      {(amountField) => (
+                        <form.Field name="lateChargeCategoryId">
+                          {(categoryField) => (
+                            <LateChargeFields
+                              amount={amountField.state.value}
+                              billAmount={state.amount}
+                              categories={categories}
+                              categoryId={categoryField.state.value}
+                              disabled={payment.isPending}
+                              dueDate={bill.dueDate}
+                              onAmountChange={amountField.handleChange}
+                              onCategoryChange={categoryField.handleChange}
+                              paidAt={state.paidAt}
+                            />
+                          )}
+                        </form.Field>
+                      )}
+                    </form.Field>
+                  )}
+                </form.Subscribe>
+              ) : null}
 
               <DialogFooter>
                 <Button

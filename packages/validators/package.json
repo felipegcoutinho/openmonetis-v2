@@ -25,6 +25,7 @@
     "./attachments": "./src/attachments.ts",
     "./bills": "./src/bills.ts",
     "./budgets": "./src/budgets.ts",
+    "./debts": "./src/debts.ts",
     "./goals": "./src/goals.ts",
     "./notes": "./src/notes.ts",
     "./notifications": "./src/notifications.ts",

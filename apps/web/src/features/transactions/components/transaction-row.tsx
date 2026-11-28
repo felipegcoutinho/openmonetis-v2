@@ -116,11 +116,13 @@ export function TransactionRow({
     ? "Ajustes de saldo são sempre confirmados."
     : isInvoicePayment
       ? "Este pagamento já foi conciliado com a fatura."
-      : isGenerated
-        ? "Este lançamento é controlado automaticamente pelo sistema."
-        : transaction.isSettled
-          ? "Desfazer o pagamento e marcar como em aberto."
-          : "Marcar este lançamento como pago.";
+      : transaction.origin === "lateCharge"
+        ? "Juros e multa seguem o pagamento da conta. Para mudar, desfaça esse pagamento."
+        : isGenerated
+          ? "Este lançamento é controlado automaticamente pelo sistema."
+          : transaction.isSettled
+            ? "Desfazer o pagamento e marcar como em aberto."
+            : "Marcar este lançamento como pago.";
 
   return (
     <TableRow
@@ -201,6 +203,11 @@ export function TransactionRow({
             title={`Previsto total: ${transaction.plannedAmount.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`}
           >
             Valor ajustado
+          </span>
+        ) : null}
+        {transaction.lateChargeAmount > 0 ? (
+          <span className="block text-muted-foreground text-xs">
+            + <MoneyValue amount={transaction.lateChargeAmount} /> de juros e multa
           </span>
         ) : null}
       </TableCell>

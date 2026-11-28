@@ -11,6 +11,7 @@ const financialQueryRoots = new Set([
   "tags",
   "category-trends",
   "commitments",
+  "debts",
   "financial-distribution",
   "dashboard",
   "due-date-rules",

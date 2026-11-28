@@ -205,3 +205,21 @@ test("a capture may be a payment or the outgoing leg of a transfer, never an adj
     false,
   );
 });
+
+test("a bill settled with separate interest and fines is known by the total the bank debited", () => {
+  const paidLate = candidate({
+    amount: -200,
+    isSettled: true,
+    settledAmount: 200,
+    settledDate: "2026-11-22",
+    lateChargeAmount: 15,
+  });
+  assert.deepEqual(getReconciliationReferences(paidLate).amountsCents, [20000, 21500]);
+  const pending = candidate({ amount: -200, lateChargeAmount: 15 });
+  assert.deepEqual(getReconciliationReferences(pending).amountsCents, [20000]);
+  const ranked = rankReconciliationCandidates(
+    { amount: 215, date: "2026-11-22", description: "PAG BOLETO SUPERMERCADO CENTRAL" },
+    [paidLate],
+  );
+  assert.equal(ranked.status, "single");
+});

@@ -1,6 +1,7 @@
 import {
   calculateExpenseImpact,
   type PaymentMethod,
+  settlesCountedSpending,
   type TransactionOrigin,
   type TransactionType,
 } from "./transactions";
@@ -107,7 +108,7 @@ const personPaymentMethods = [
 
 // Invoice payments settle purchases already counted on the card; balance adjustments are not spending.
 function isExcludedFromPersonExpenses(entry: Pick<PersonFinancialEntry, "origin">) {
-  return entry.origin === "invoicePayment" || entry.origin === "accountBalanceAdjustment";
+  return settlesCountedSpending(entry.origin) || entry.origin === "accountBalanceAdjustment";
 }
 
 export function calculatePersonFinancialSummary(

@@ -1,3 +1,4 @@
+import { getAmountPaidWithLateCharge } from "@openmonetis/domain/settlements";
 import type { TransactionOutput } from "@openmonetis/validators/transactions";
 import {
   CalendarDays,
@@ -15,6 +16,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { TransactionAttachments } from "@/features/attachments/components/transaction-attachments";
 import { CategoryIcon } from "@/features/categories/category-icons";
 import { TransactionTags } from "@/features/tags/components/transaction-tags";
+import { formatCurrency } from "@/lib/money-presentation";
 import { formatPeriod } from "@/lib/period-presentation";
 import {
   formatDate,
@@ -95,6 +97,20 @@ export function TransactionDetailsContent({
                 currency: "BRL",
               })}
             />
+            {detail.lateChargeAmount > 0 ? (
+              <>
+                <DetailRow label="Juros e multa" value={formatCurrency(detail.lateChargeAmount)} />
+                <DetailRow
+                  label="Total debitado"
+                  value={formatCurrency(
+                    getAmountPaidWithLateCharge(
+                      detail.settledAmount ?? detail.displayAmount,
+                      detail.lateChargeAmount,
+                    ),
+                  )}
+                />
+              </>
+            ) : null}
             <DetailRow
               label="Data efetiva da baixa"
               value={detail.settledDate ? formatDate(detail.settledDate) : "Não informada"}

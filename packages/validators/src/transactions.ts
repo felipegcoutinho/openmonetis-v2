@@ -568,11 +568,23 @@ export const BulkTransactionsOutputSchema = z
   .object({ ids: z.array(z.uuid()) })
   .openapi("BulkTransactionsOutput");
 export type BulkTransactionsOutput = z.infer<typeof BulkTransactionsOutputSchema>;
+export const LateChargeInputSchema = z
+  .object({
+    amount: z.number().positive().max(999_999_999.99).multipleOf(0.01),
+    categoryId: z.uuid(),
+  })
+  .strict()
+  .openapi("LateChargeInput", {
+    description:
+      "Interest and fines paid together with a bill, recorded as their own expense in the chosen category",
+  });
+export type LateChargeInput = z.infer<typeof LateChargeInputSchema>;
 export const SettleTransactionsInputSchema = BulkTransactionsInputSchema.extend({
   isSettled: z.boolean(),
   settledDate: dateSchema.optional(),
   settledAmount: z.number().positive().max(999_999_999.99).multipleOf(0.01).optional(),
   accountId: z.uuid().optional(),
+  lateCharge: LateChargeInputSchema.optional(),
 });
 export const RecurringRuleActionInputSchema = z.object({
   status: z.enum(["active", "paused", "cancelled"]),
@@ -593,6 +605,7 @@ export const SettleRecurringOccurrenceInputSchema = z.object({
   settledDate: dateSchema.optional(),
   settledAmount: z.number().positive().max(999_999_999.99).multipleOf(0.01).optional(),
   accountId: z.uuid().optional(),
+  lateCharge: LateChargeInputSchema.optional(),
 });
 
 export const PreviewTransactionImportInputSchema = z
@@ -979,6 +992,21 @@ export const TransactionOutputSchema = z
     refundSourceId: z.string().uuid().nullable(),
     refundedAmount: z.number().nonnegative(),
     refundableAmount: z.number().nonnegative(),
+    lateChargeAmount: z.number().nonnegative().openapi({
+      description: "Interest and fines paid with this bill, recorded as their own expense",
+      example: 0,
+    }),
+    lateChargeSource: z
+      .object({
+        transactionId: z.string().uuid().nullable(),
+        recurringRuleId: z.string().uuid().nullable(),
+        purchaseDate: dateSchema.nullable(),
+      })
+      .nullable()
+      .openapi({
+        description:
+          "Set on a late charge: the bill it was paid with, a transaction or a recurring occurrence",
+      }),
     hasAttachments: z.boolean(),
     createdAt: z.string().nullable().openapi({ example: "2026-07-07T12:00:00.000Z" }),
     updatedAt: z.string().nullable().openapi({ example: "2026-07-07T12:00:00.000Z" }),

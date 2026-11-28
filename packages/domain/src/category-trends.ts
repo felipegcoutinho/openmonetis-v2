@@ -10,6 +10,7 @@ import {
   listRecurrenceDatesInPeriod,
   type PaymentMethod,
   type RecurrenceFrequency,
+  settlesCountedSpending,
   type TransactionOrigin,
   type TransactionType,
 } from "./transactions";
@@ -161,7 +162,7 @@ export function calculateCategoryTrends(input: {
     if (entry.period < lookbackPeriod || entry.period > input.endPeriod) continue;
     if (
       entry.transactionType === "transfer" ||
-      entry.origin === "invoicePayment" ||
+      settlesCountedSpending(entry.origin ?? "regular") ||
       entry.origin === "accountBalanceAdjustment"
     ) {
       continue;

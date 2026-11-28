@@ -83,6 +83,8 @@ jobs:
           pnpm test:tags:integration
           pnpm test:recurring:integration
           pnpm test:settlements:integration
+          pnpm test:late-charges:integration
+          pnpm test:debts:integration
           pnpm test:transactions:integration
           pnpm test:financial-integrity:integration
           pnpm test:connections:integration

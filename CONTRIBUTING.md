@@ -71,7 +71,7 @@ limites atuais e as próximas prioridades.
 ### Testes de integração
 
 `pnpm test` executa a suíte sem banco; as integrações PostgreSQL são comandos separados. Execute as
-suítes relacionadas à mudança, além dos comandos acima. A CI executa todas as quinze integrações.
+suítes relacionadas à mudança, além dos comandos acima. A CI executa as integrações com PostgreSQL e S3Mock.
 
 | Mudança | Comando | Cobertura principal |
 | --- | --- | --- |
@@ -80,6 +80,8 @@ suítes relacionadas à mudança, além dos comandos acima. A CI executa todas a
 | Etiquetas | `pnpm test:tags:integration` | Persistência, ownership e vínculos de lançamentos e escopos de recorrência. |
 | Recorrências | `pnpm test:recurring:integration` | Ações datadas, histórico, prazo final, projeções e relatórios. |
 | Baixas e vencimentos | `pnpm test:settlements:integration` | Valores efetivos, rateios, extratos, desfazimentos, regras de vencimento e snapshots. |
+| Juros e multa | `pnpm test:late-charges:integration` | Encargos separados na baixa, mês do pagamento, desfazimento, ocorrências recorrentes e conciliação pelo total. |
+| Dívidas | `pnpm test:debts:integration` | Saldo e histórico, pagamentos com movimento de conta, acordos e parcelas, desfazer em ordem e isolamento entre usuários. |
 | Transações e segurança HTTP | `pnpm test:transactions:integration` | API montada com sessões reais, bloqueio de acesso anônimo, isolamento entre usuários, transferências, estornos e concorrência. |
 | Integridade financeira | `pnpm test:financial-integrity:integration` | Baixas e rateios, lotes atômicos, parcelas, recorrências, exportações e permissões de faturas e orçamentos. |
 | Distribuição financeira | `pnpm test:financial-distribution:integration` | Recortes por pessoa, rateios, baixas, previsões, contas fora do saldo e isolamento entre usuários. |

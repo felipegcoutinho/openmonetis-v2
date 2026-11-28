@@ -281,6 +281,20 @@
       "when": 1795709106317,
       "tag": "0039_account_negative_balance",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1795795713200,
+      "tag": "0040_late_charges",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1795797045821,
+      "tag": "0041_debts",
+      "breakpoints": true
     }
   ]
 }

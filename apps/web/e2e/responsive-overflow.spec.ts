@@ -14,6 +14,7 @@ const staticRoutes = [
   "/budgets",
   "/calendar",
   "/goals",
+  "/debts",
   "/people",
   "/tags",
   "/notes",

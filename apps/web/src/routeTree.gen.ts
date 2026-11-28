@@ -18,6 +18,7 @@ import { Route as CardsRouteImport } from './routes/cards'
 import { Route as CategoriesRouteImport } from './routes/categories'
 import { Route as ChangelogRouteImport } from './routes/changelog'
 import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as DebtsRouteImport } from './routes/debts'
 import { Route as GoalsRouteImport } from './routes/goals'
 import { Route as InboxRouteImport } from './routes/inbox'
 import { Route as NotesRouteImport } from './routes/notes'
@@ -86,6 +87,11 @@ const ChangelogRoute = ChangelogRouteImport.update({
 const DashboardRoute = DashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DebtsRoute = DebtsRouteImport.update({
+  id: '/debts',
+  path: '/debts',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GoalsRoute = GoalsRouteImport.update({
@@ -222,6 +228,7 @@ export interface FileRoutesByFullPath {
   '/categories': typeof CategoriesRoute
   '/changelog': typeof ChangelogRoute
   '/dashboard': typeof DashboardRoute
+  '/debts': typeof DebtsRoute
   '/goals': typeof GoalsRoute
   '/inbox': typeof InboxRoute
   '/notes': typeof NotesRoute
@@ -257,6 +264,7 @@ export interface FileRoutesByTo {
   '/categories': typeof CategoriesRoute
   '/changelog': typeof ChangelogRoute
   '/dashboard': typeof DashboardRoute
+  '/debts': typeof DebtsRoute
   '/goals': typeof GoalsRoute
   '/inbox': typeof InboxRoute
   '/notes': typeof NotesRoute
@@ -293,6 +301,7 @@ export interface FileRoutesById {
   '/categories': typeof CategoriesRoute
   '/changelog': typeof ChangelogRoute
   '/dashboard': typeof DashboardRoute
+  '/debts': typeof DebtsRoute
   '/goals': typeof GoalsRoute
   '/inbox': typeof InboxRoute
   '/notes': typeof NotesRoute
@@ -330,6 +339,7 @@ export interface FileRouteTypes {
     | '/categories'
     | '/changelog'
     | '/dashboard'
+    | '/debts'
     | '/goals'
     | '/inbox'
     | '/notes'
@@ -365,6 +375,7 @@ export interface FileRouteTypes {
     | '/categories'
     | '/changelog'
     | '/dashboard'
+    | '/debts'
     | '/goals'
     | '/inbox'
     | '/notes'
@@ -400,6 +411,7 @@ export interface FileRouteTypes {
     | '/categories'
     | '/changelog'
     | '/dashboard'
+    | '/debts'
     | '/goals'
     | '/inbox'
     | '/notes'
@@ -436,6 +448,7 @@ export interface RootRouteChildren {
   CategoriesRoute: typeof CategoriesRoute
   ChangelogRoute: typeof ChangelogRoute
   DashboardRoute: typeof DashboardRoute
+  DebtsRoute: typeof DebtsRoute
   GoalsRoute: typeof GoalsRoute
   InboxRoute: typeof InboxRoute
   NotesRoute: typeof NotesRoute
@@ -525,6 +538,13 @@ declare module '@tanstack/react-router' {
       path: '/dashboard'
       fullPath: '/dashboard'
       preLoaderRoute: typeof DashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/debts': {
+      id: '/debts'
+      path: '/debts'
+      fullPath: '/debts'
+      preLoaderRoute: typeof DebtsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/goals': {
@@ -708,6 +728,7 @@ const rootRouteChildren: RootRouteChildren = {
   CategoriesRoute: CategoriesRoute,
   ChangelogRoute: ChangelogRoute,
   DashboardRoute: DashboardRoute,
+  DebtsRoute: DebtsRoute,
   GoalsRoute: GoalsRoute,
   InboxRoute: InboxRoute,
   NotesRoute: NotesRoute,

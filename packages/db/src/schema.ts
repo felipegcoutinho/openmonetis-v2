@@ -19,6 +19,7 @@ import {
   aiToolEventStatuses,
   aiToolFailureCodes,
 } from "@openmonetis/domain/ai-tools";
+import { debtEntryKinds } from "@openmonetis/domain/debts";
 import type {
   DueDateAdjustmentDetails,
   DueDateRuleVersion,
@@ -173,6 +174,9 @@ export const transactionOrigin = pgEnum("transaction_origin", [
   "accountBalanceAdjustment",
   "invoiceAdjustment",
   "personSettlement",
+  "lateCharge",
+  "debtPayment",
+  "recordedDebtPayment",
 ]);
 
 export const user = pgTable(
@@ -881,6 +885,12 @@ export const transactions = pgTable(
     recurringRuleId: uuid("recurring_rule_id").references(() => recurringTransactionRules.id, {
       onDelete: "set null",
     }),
+    // Interest and fines paid with a bill are an expense of their own, removed with the bill.
+    lateChargeSourceTransactionId: uuid("late_charge_source_transaction_id"),
+    lateChargeSourceOccurrenceId: uuid("late_charge_source_occurrence_id").references(
+      () => recurringTransactionOccurrences.id,
+      { onDelete: "cascade" },
+    ),
     dueDateRuleExcluded: boolean("due_date_rule_excluded").notNull().default(false),
     frozenDueDate: date("frozen_due_date", { mode: "date" }),
     dueDateAdjustment: jsonb("due_date_adjustment").$type<DueDateAdjustmentDetails>(),
@@ -975,6 +985,21 @@ export const transactions = pgTable(
     index("transactions_recurring_rule_id_idx")
       .on(table.recurringRuleId)
       .where(sql`${table.recurringRuleId} IS NOT NULL`),
+    foreignKey({
+      name: "transactions_late_charge_source_transaction_user_fk",
+      columns: [table.lateChargeSourceTransactionId, table.userId],
+      foreignColumns: [table.id, table.userId],
+    }).onDelete("cascade"),
+    uniqueIndex("transactions_late_charge_source_transaction_unique")
+      .on(table.lateChargeSourceTransactionId)
+      .where(sql`${table.lateChargeSourceTransactionId} IS NOT NULL`),
+    uniqueIndex("transactions_late_charge_source_occurrence_unique")
+      .on(table.lateChargeSourceOccurrenceId)
+      .where(sql`${table.lateChargeSourceOccurrenceId} IS NOT NULL`),
+    check(
+      "transactions_late_charge_single_source_check",
+      sql`num_nonnulls(${table.lateChargeSourceTransactionId}, ${table.lateChargeSourceOccurrenceId}) <= 1`,
+    ),
     check("transactions_name_not_blank_check", sql`btrim(${table.name}) <> ''`),
     check("transactions_amount_nonzero_check", sql`${table.amount} <> 0`),
     check(
@@ -2332,6 +2357,112 @@ export const goalContributions = pgTable(
     check(
       "goal_contributions_note_not_blank_check",
       sql`${table.note} IS NULL OR btrim(${table.note}) <> ''`,
+    ),
+  ],
+);
+
+export const debtEntryKind = pgEnum("debt_entry_kind", debtEntryKinds);
+
+// Money owed outside the accounts. The balance is the original amount plus the entries.
+export const debts = pgTable(
+  "debts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 120 }).notNull(),
+    originalAmount: numeric("original_amount", { precision: 12, scale: 2 }).notNull(),
+    originalDueDate: date("original_due_date", { mode: "string" }).notNull(),
+    // The spending is already counted (an unpaid card invoice): payments only move the account.
+    recordedAsExpense: boolean("recorded_as_expense").notNull(),
+    paymentCategoryId: uuid("payment_category_id").references(() => categories.id, {
+      onDelete: "set null",
+    }),
+    note: varchar("note", { length: 240 }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    index("debts_user_id_idx").on(table.userId),
+    uniqueIndex("debts_id_user_id_unique").on(table.id, table.userId),
+    check("debts_name_not_blank_check", sql`btrim(${table.name}) <> ''`),
+    check("debts_original_amount_positive_check", sql`${table.originalAmount} > 0`),
+    check("debts_note_not_blank_check", sql`${table.note} IS NULL OR btrim(${table.note}) <> ''`),
+  ],
+);
+
+export const debtAgreements = pgTable(
+  "debt_agreements",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    debtId: uuid("debt_id").notNull(),
+    totalAmount: numeric("total_amount", { precision: 12, scale: 2 }).notNull(),
+    installmentCount: integer("installment_count").notNull(),
+    firstDueDate: date("first_due_date", { mode: "string" }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("debt_agreements_debt_unique").on(table.debtId),
+    foreignKey({
+      name: "debt_agreements_debt_user_fk",
+      columns: [table.debtId, table.userId],
+      foreignColumns: [debts.id, debts.userId],
+    }).onDelete("cascade"),
+    check("debt_agreements_total_positive_check", sql`${table.totalAmount} > 0`),
+    check(
+      "debt_agreements_installment_count_check",
+      sql`${table.installmentCount} BETWEEN 1 AND 120`,
+    ),
+  ],
+);
+
+export const debtEntries = pgTable(
+  "debt_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    debtId: uuid("debt_id").notNull(),
+    // Order of the ledger; entries are undone newest first.
+    position: integer("position").notNull(),
+    kind: debtEntryKind("kind").notNull(),
+    amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+    entryDate: date("entry_date", { mode: "string" }).notNull(),
+    installmentNumber: integer("installment_number"),
+    // The account movement of a payment; deleting it removes the entry too.
+    transactionId: uuid("transaction_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("debt_entries_debt_position_unique").on(table.debtId, table.position),
+    uniqueIndex("debt_entries_debt_installment_unique")
+      .on(table.debtId, table.installmentNumber)
+      .where(sql`${table.installmentNumber} IS NOT NULL`),
+    uniqueIndex("debt_entries_transaction_unique")
+      .on(table.transactionId)
+      .where(sql`${table.transactionId} IS NOT NULL`),
+    foreignKey({
+      name: "debt_entries_debt_user_fk",
+      columns: [table.debtId, table.userId],
+      foreignColumns: [debts.id, debts.userId],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "debt_entries_transaction_user_fk",
+      columns: [table.transactionId, table.userId],
+      foreignColumns: [transactions.id, transactions.userId],
+    }).onDelete("cascade"),
+    check("debt_entries_amount_nonzero_check", sql`${table.amount} <> 0`),
+    check(
+      "debt_entries_payment_check",
+      sql`(${table.kind} = 'payment' AND ${table.amount} < 0 AND ${table.transactionId} IS NOT NULL) OR (${table.kind} <> 'payment' AND ${table.transactionId} IS NULL AND ${table.installmentNumber} IS NULL)`,
     ),
   ],
 );

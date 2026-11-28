@@ -69,6 +69,8 @@ import { effectiveRecurringEndDateSql } from "./recurring-transactions.repositor
 import {
   effectiveSplitAmountSql,
   effectiveTransactionAmountSql,
+  type LateChargeInput,
+  lateChargeAmountSql,
   recurringOccurrenceOverridesSql,
   settlePersistedTransactions,
   settleRecurringTransaction,
@@ -135,6 +137,8 @@ export type TransactionCreateRecord = Omit<
   | "dueDateAdjustment"
   | "frozenDueDate"
   | "dueDateRuleExcluded"
+  | "lateChargeSourceTransactionId"
+  | "lateChargeSourceOccurrenceId"
 > & {
   dueDateAdjustment?: import("@openmonetis/domain/due-date-rules").DueDateAdjustmentDetails | null;
   frozenDueDate?: Date | null;
@@ -420,8 +424,20 @@ async function assertSufficientTransferBalance(
 
 export type TransactionWithRelations = Omit<
   Transaction,
-  "settledAmount" | "settledDate" | "dueDateRuleExcluded" | "frozenDueDate" | "dueDateAdjustment"
+  | "settledAmount"
+  | "settledDate"
+  | "dueDateRuleExcluded"
+  | "frozenDueDate"
+  | "dueDateAdjustment"
+  | "lateChargeSourceTransactionId"
+  | "lateChargeSourceOccurrenceId"
 > & {
+  /** Interest and fines paid with this bill, recorded as their own expense. */
+  lateChargeAmount: string;
+  /** Set on a late charge: the bill it was paid with, persisted or a recurring occurrence. */
+  lateChargeSourceTransactionId: string | null;
+  lateChargeSourceRecurringRuleId: string | null;
+  lateChargeSourceOccurrenceDate: string | null;
   dueDateRuleExcluded?: boolean;
   dueDateAdjustment?: import("@openmonetis/domain/due-date-rules").DueDateAdjustmentDetails | null;
   frozenDueDate?: Date | null;
@@ -560,6 +576,20 @@ const transactionColumns = {
       and ${transactionRefunds.userId} = ${transactions.userId}
     limit 1
   )`.as("refund_source_id"),
+  lateChargeAmount: lateChargeAmountSql.as("late_charge_amount"),
+  lateChargeSourceTransactionId: transactions.lateChargeSourceTransactionId,
+  lateChargeSourceRecurringRuleId: sql<string | null>`(
+    select ${recurringTransactionOccurrences.recurringRuleId}
+    from ${recurringTransactionOccurrences}
+    where ${recurringTransactionOccurrences.id} = "transactions"."late_charge_source_occurrence_id"
+      and ${recurringTransactionOccurrences.userId} = "transactions"."user_id"
+  )`.as("late_charge_source_recurring_rule_id"),
+  lateChargeSourceOccurrenceDate: sql<string | null>`(
+    select to_char(${recurringTransactionOccurrences.purchaseDate}, 'YYYY-MM-DD')
+    from ${recurringTransactionOccurrences}
+    where ${recurringTransactionOccurrences.id} = "transactions"."late_charge_source_occurrence_id"
+      and ${recurringTransactionOccurrences.userId} = "transactions"."user_id"
+  )`.as("late_charge_source_occurrence_date"),
   refundedAmount: sql<string>`coalesce((
     select sum(${transactionRefunds.amount})
     from ${transactionRefunds}
@@ -752,6 +782,7 @@ export type ImportReconciliationCandidateRecord = {
   isSettled: boolean | null;
   settledAmount: string | null;
   settledDate: Date | null;
+  lateChargeAmount?: string;
   accountId: string | null;
   cardId: string | null;
 };
@@ -766,6 +797,7 @@ const importReconciliationCandidateColumns = {
   isSettled: transactions.isSettled,
   settledAmount: transactions.settledAmount,
   settledDate: transactions.settledDate,
+  lateChargeAmount: lateChargeAmountSql.as("late_charge_amount"),
   accountId: transactions.accountId,
   cardId: transactions.cardId,
 };
@@ -1348,6 +1380,7 @@ export async function settleRecurringOccurrenceForUser(
   accountId?: string,
   amount?: number,
   transferBalance?: RecurringTransferBalanceCheck,
+  lateCharge?: LateChargeInput,
 ) {
   return settleRecurringTransaction({
     id: recurringRuleId,
@@ -1357,6 +1390,7 @@ export async function settleRecurringOccurrenceForUser(
     date: settledDate ?? new Date(),
     accountId,
     amount,
+    lateCharge,
     assertTransferBalance: transferBalance
       ? async (transaction, sourceAccountId, transferAmount) => {
           await lockTransferSourceAccounts(transaction, userId, [sourceAccountId]);
@@ -2346,6 +2380,7 @@ export async function settleTransactionsForUser(
   boletoPaymentDate: Date,
   settledAmount?: number,
   accountId?: string,
+  lateCharge?: LateChargeInput,
 ) {
   if (!ids.length) return [];
   const targetRows = await db
@@ -2360,8 +2395,13 @@ export async function settleTransactionsForUser(
       date: boletoPaymentDate,
       amount: settledAmount,
       accountId,
+      lateCharge,
     });
-  if (settledAmount !== undefined || targetRows.some((row) => row.type !== "transfer"))
+  if (
+    settledAmount !== undefined ||
+    lateCharge ||
+    targetRows.some((row) => row.type !== "transfer")
+  )
     throw new SettlementError("SETTLEMENT_UNSUPPORTED");
   return db.transaction(async (transaction) => {
     const requested = await transaction

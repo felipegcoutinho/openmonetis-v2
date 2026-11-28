@@ -41,6 +41,8 @@ export type ReconciliationCandidate = {
   isSettled: boolean;
   settledAmount: number | null;
   settledDate: string | null;
+  /** Interest and fines recorded apart when it was settled; the bank shows them in one payment. */
+  lateChargeAmount?: number;
 };
 
 export type ReconciliationMatch<T extends ReconciliationCandidate> = {
@@ -71,12 +73,16 @@ export const importReconcilableOrigins = [
   "regular",
   "invoicePayment",
   "refund",
+  "debtPayment",
+  "recordedDebtPayment",
 ] as const satisfies readonly TransactionOrigin[];
 
 /** Movements a captured payment notification can be. */
 export const inboxReconcilableOrigins = [
   "regular",
   "invoicePayment",
+  "debtPayment",
+  "recordedDebtPayment",
 ] as const satisfies readonly TransactionOrigin[];
 
 /** Calendar dates (inclusive) a batch of targets can find candidates in. */
@@ -131,9 +137,14 @@ export function isInboxReconcilable(transaction: {
  */
 export function getReconciliationReferences(candidate: ReconciliationCandidate) {
   const settled = candidate.isSettled;
-  const amounts = [candidate.amount, settled ? candidate.settledAmount : null].flatMap((value) =>
-    value === null ? [] : [Math.abs(toCents(value))],
-  );
+  const lateChargeCents = settled ? Math.abs(toCents(candidate.lateChargeAmount ?? 0)) : 0;
+  const paidCents =
+    lateChargeCents > 0
+      ? Math.abs(toCents(candidate.settledAmount ?? candidate.amount)) + lateChargeCents
+      : null;
+  const amounts = [candidate.amount, settled ? candidate.settledAmount : null]
+    .flatMap((value) => (value === null ? [] : [Math.abs(toCents(value))]))
+    .concat(paidCents === null ? [] : [paidCents]);
   const dates = [candidate.purchaseDate, settled ? candidate.settledDate : null].flatMap((value) =>
     value === null ? [] : [value],
   );

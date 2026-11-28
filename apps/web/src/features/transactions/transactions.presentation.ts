@@ -1,5 +1,7 @@
+import { lateChargeCategoryName } from "@openmonetis/domain/categories";
 import type { BulkTransactionTarget } from "@openmonetis/domain/transactions";
 import { dateOnlyToSafeInstant, formatDateInBrazil } from "@openmonetis/shared/date-time";
+import type { CategoryOutput } from "@openmonetis/validators/categories";
 import type {
   InstallmentOptionOutput,
   TransactionImportResult,
@@ -211,6 +213,9 @@ export const transactionOriginLabels: Record<TransactionOrigin, string> = {
   accountBalanceAdjustment: "Ajuste de saldo",
   invoiceAdjustment: "Ajuste de fatura",
   personSettlement: "Repasse de pessoa",
+  lateCharge: "Juros e multa",
+  debtPayment: "Pagamento de dívida",
+  recordedDebtPayment: "Pagamento de dívida já registrada",
 };
 
 export const paymentMethodLabels: Record<PaymentMethod, string> = {
@@ -376,6 +381,11 @@ const transactionMutationErrorMessages: Record<string, string> = {
   INVALID_SETTLEMENT_AMOUNT: "Informe um valor maior que zero, com até duas casas decimais.",
   RECURRING_NO_FUTURE_OCCURRENCE: "Não há próximas ocorrências dentro da data final configurada.",
   SETTLEMENT_DATE_FUTURE: "A data do pagamento não pode estar no futuro.",
+  LATE_CHARGE_REQUIRES_SINGLE: "Registre juros e multa em um lançamento por vez.",
+  LATE_CHARGE_UNSUPPORTED: "Juros e multa valem só para despesas pagas por conta.",
+  LATE_CHARGE_CATEGORY_INVALID: "Escolha uma categoria de despesa para os juros e a multa.",
+  INVALID_LATE_CHARGE_AMOUNT:
+    "Informe juros e multa maiores que zero, com até duas casas decimais.",
   validation_error: "Revise os campos destacados e tente novamente.",
   CARD_LIMIT_EXCEEDED: "O valor ultrapassa o limite disponível do cartão.",
   INSUFFICIENT_TRANSFER_BALANCE:
@@ -658,4 +668,22 @@ export function describeImportResult(
         : `${result.skipped} já importados ignorados`,
     );
   return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} e ${parts.at(-1)}`;
+}
+
+/** The suggested category for interest and fines, when the user still has it. */
+export function getDefaultLateChargeCategoryId(categories: CategoryOutput[]) {
+  return (
+    categories.find(
+      (category) =>
+        category.type === "expense" &&
+        !category.isSystem &&
+        !category.parentId &&
+        category.name.trim().toLocaleLowerCase("pt-BR") ===
+          lateChargeCategoryName.toLocaleLowerCase("pt-BR"),
+    )?.id ?? ""
+  );
+}
+
+export function formatDaysPaidLate(days: number) {
+  return days === 1 ? "Pago com 1 dia de atraso." : `Pago com ${days} dias de atraso.`;
 }

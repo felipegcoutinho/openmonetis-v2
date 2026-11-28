@@ -1,0 +1,166 @@
+import { z } from "@hono/zod-openapi";
+import {
+  debtEntryKinds,
+  debtPaymentMethods,
+  debtStatuses,
+  maximumDebtAgreementInstallments,
+  minimumDebtAgreementInstallments,
+} from "@openmonetis/domain/debts";
+
+const moneySchema = z.number().finite().positive().multipleOf(0.01).max(999_999_999.99);
+const dateSchema = z.iso.date();
+const noteSchema = z.string().trim().min(1).max(240).nullable();
+
+export const DebtParamsSchema = z.object({
+  id: z.uuid().openapi({ param: { name: "id", in: "path" } }),
+});
+
+export const DebtInstallmentParamsSchema = DebtParamsSchema.extend({
+  number: z.coerce
+    .number()
+    .int()
+    .min(minimumDebtAgreementInstallments)
+    .max(maximumDebtAgreementInstallments)
+    .openapi({ param: { name: "number", in: "path" } }),
+});
+
+export const CreateDebtInputSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120).openapi({ example: "Loja Centro" }),
+    originalAmount: moneySchema.openapi({ example: 800 }),
+    originalDueDate: dateSchema.openapi({ example: "2024-03-10" }),
+    currentBalance: moneySchema.optional().openapi({
+      description: "What the creditor charges today; defaults to the original amount",
+      example: 1350,
+    }),
+    recordedAsExpense: z.boolean().openapi({
+      description:
+        "Whether the spending is already recorded as an expense; when it is, payments only move the account",
+    }),
+    paymentCategoryId: z.uuid().nullable().optional(),
+    note: noteSchema.optional(),
+  })
+  .strict()
+  .openapi("CreateDebtInput");
+
+export const UpdateDebtInputSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120).optional(),
+    paymentCategoryId: z.uuid().nullable().optional(),
+    note: noteSchema.optional(),
+  })
+  .strict()
+  .refine((input) => Object.keys(input).length > 0, "At least one field is required")
+  .openapi("UpdateDebtInput");
+
+export const DebtBalanceUpdateInputSchema = z
+  .object({ balance: moneySchema, date: dateSchema })
+  .strict()
+  .openapi("DebtBalanceUpdateInput");
+
+const paymentFields = {
+  date: dateSchema,
+  accountId: z.uuid(),
+  paymentMethod: z.enum(debtPaymentMethods),
+  categoryId: z.uuid().nullable().optional().openapi({
+    description: "Expense category of the payment; defaults to the debt's payment category",
+  }),
+};
+
+export const DebtPaymentInputSchema = z
+  .object({ amount: moneySchema, ...paymentFields })
+  .strict()
+  .openapi("DebtPaymentInput");
+
+export const DebtInstallmentPaymentInputSchema = z
+  .object(paymentFields)
+  .strict()
+  .openapi("DebtInstallmentPaymentInput");
+
+export const DebtAgreementInputSchema = z
+  .object({
+    totalAmount: moneySchema,
+    installmentCount: z
+      .number()
+      .int()
+      .min(minimumDebtAgreementInstallments)
+      .max(maximumDebtAgreementInstallments),
+    firstDueDate: dateSchema,
+  })
+  .strict()
+  .openapi("DebtAgreementInput");
+
+const DebtInstallmentOutputSchema = z.object({
+  number: z.number().int().positive(),
+  amount: z.number().positive(),
+  dueDate: dateSchema,
+  isPaid: z.boolean(),
+  isOverdue: z.boolean(),
+});
+
+export const DebtEntryOutputSchema = z
+  .object({
+    id: z.uuid(),
+    kind: z.enum(debtEntryKinds),
+    amount: z.number().openapi({ description: "Signed effect on the balance" }),
+    date: dateSchema,
+    installmentNumber: z.number().int().positive().nullable(),
+    transactionId: z.uuid().nullable(),
+    accountName: z.string().nullable(),
+  })
+  .openapi("DebtEntry");
+
+export const DebtOutputSchema = z
+  .object({
+    id: z.uuid(),
+    name: z.string(),
+    note: z.string().nullable(),
+    originalAmount: z.number().positive(),
+    originalDueDate: dateSchema,
+    recordedAsExpense: z.boolean(),
+    paymentCategoryId: z.uuid().nullable(),
+    paymentCategoryName: z.string().nullable(),
+    status: z.enum(debtStatuses),
+    balance: z.number().nonnegative(),
+    accruedAmount: z.number(),
+    agreementAdjustment: z.number(),
+    paidAmount: z.number().nonnegative(),
+    daysOverdue: z.number().int().nonnegative(),
+    agreement: z
+      .object({
+        totalAmount: z.number().positive(),
+        installmentCount: z.number().int().positive(),
+        firstDueDate: dateSchema,
+        installments: z.array(DebtInstallmentOutputSchema),
+      })
+      .nullable(),
+    nextInstallment: DebtInstallmentOutputSchema.nullable(),
+    overdueInstallmentCount: z.number().int().nonnegative(),
+    entries: z.array(DebtEntryOutputSchema),
+    createdAt: z.iso.datetime(),
+    updatedAt: z.iso.datetime(),
+  })
+  .openapi("Debt");
+
+export const DebtsOutputSchema = z
+  .object({
+    items: z.array(DebtOutputSchema),
+    totals: z.object({
+      balance: z.number().nonnegative(),
+      originalAmount: z.number().nonnegative(),
+      accruedAmount: z.number(),
+      paidAmount: z.number().nonnegative(),
+      activeCount: z.number().int().nonnegative(),
+    }),
+  })
+  .openapi("Debts");
+
+export type CreateDebtInput = z.infer<typeof CreateDebtInputSchema>;
+export type UpdateDebtInput = z.infer<typeof UpdateDebtInputSchema>;
+export type DebtBalanceUpdateInput = z.infer<typeof DebtBalanceUpdateInputSchema>;
+export type DebtPaymentInput = z.infer<typeof DebtPaymentInputSchema>;
+export type DebtInstallmentPaymentInput = z.infer<typeof DebtInstallmentPaymentInputSchema>;
+export type DebtAgreementInput = z.infer<typeof DebtAgreementInputSchema>;
+export type DebtEntryOutput = z.infer<typeof DebtEntryOutputSchema>;
+export type DebtOutput = z.infer<typeof DebtOutputSchema>;
+export type DebtsOutput = z.infer<typeof DebtsOutputSchema>;

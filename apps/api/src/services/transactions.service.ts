@@ -82,6 +82,7 @@ import type {
   ExportTransactionsQuery,
   ImportTransactionsInput,
   InstallmentOptionsQuery,
+  LateChargeInput,
   ListTransactionsQuery,
   PreviewTransactionImportInput,
   RecurrenceEndDateQuery,
@@ -221,6 +222,7 @@ function toImportReconciliationCandidate(
     isSettled: record.isSettled === true,
     settledAmount: record.settledAmount === null ? null : Number(record.settledAmount),
     settledDate: record.settledDate ? toDateString(record.settledDate) : null,
+    lateChargeAmount: Number(record.lateChargeAmount ?? 0),
   };
 }
 
@@ -504,6 +506,15 @@ export function createTransactionsService(
         transaction.type === "expense" && transaction.origin === "regular"
           ? Math.max(0, Math.abs(amount) - Math.abs(Number(transaction.refundedAmount)))
           : 0,
+      lateChargeAmount: Math.abs(Number(transaction.lateChargeAmount)),
+      lateChargeSource:
+        transaction.origin === "lateCharge"
+          ? {
+              transactionId: transaction.lateChargeSourceTransactionId,
+              recurringRuleId: transaction.lateChargeSourceRecurringRuleId,
+              purchaseDate: transaction.lateChargeSourceOccurrenceDate,
+            }
+          : null,
       hasAttachments: false,
       createdAt: toIsoString(transaction.createdAt),
       updatedAt: toIsoString(transaction.updatedAt),
@@ -588,6 +599,8 @@ export function createTransactionsService(
       refundSourceId: null,
       refundedAmount: 0,
       refundableAmount: 0,
+      lateChargeAmount: actual?.isSettled ? Math.abs(Number(actual.lateChargeAmount ?? 0)) : 0,
+      lateChargeSource: null,
       hasAttachments: false,
       createdAt: toIsoString(rule.createdAt),
       updatedAt: toIsoString(rule.updatedAt),
@@ -2813,6 +2826,7 @@ export function createTransactionsService(
     settledDate?: string,
     settledAmount?: number,
     settlementAccountId?: string,
+    lateCharge?: LateChargeInput,
   ) {
     if (settlementAccountId) {
       const account = await findAccountByIdForUser(settlementAccountId, userId);
@@ -2851,6 +2865,7 @@ export function createTransactionsService(
         toDate(settledDate ?? getCurrentDateInBrazil()),
         settledAmount,
         settlementAccountId,
+        lateCharge,
       ),
     );
     if (settled.length !== new Set(ids).size)
@@ -2866,6 +2881,7 @@ export function createTransactionsService(
     settledDate?: string,
     settledAmount?: number,
     settlementAccountId?: string,
+    lateCharge?: LateChargeInput,
   ) {
     if (settlementAccountId) {
       const account = await findAccountByIdForUser(settlementAccountId, userId);
@@ -2914,6 +2930,7 @@ export function createTransactionsService(
         settlementAccountId,
         settledAmount,
         transferBalance,
+        lateCharge,
       ),
     );
     if (!occurrence) throw notFound("Recurring rule not found", "RECURRING_RULE_NOT_FOUND");

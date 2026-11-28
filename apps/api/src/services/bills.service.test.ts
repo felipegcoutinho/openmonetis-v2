@@ -173,7 +173,9 @@ test("a recurring settlement changes only its occurrence, amount, allocations an
     { billId: february.items[0].id, accountId: account.id, paidAt: "2020-01-20", amount: 95 },
     owner,
   );
-  assert.deepEqual(f.payments, [[owner, "rule", "2020-02-10", account.id, "2020-01-20", 95]]);
+  assert.deepEqual(f.payments, [
+    [owner, "rule", "2020-02-10", account.id, "2020-01-20", 95, undefined],
+  ]);
 });
 
 for (const scenario of ["future", "foreign account", "missing bill", "already paid"] as const) {
@@ -207,7 +209,7 @@ test("bill payment forwards actual amount and translates concurrent rejection an
   const f = fixture();
   const input = { billId: "bill", accountId: account.id, paidAt: "2020-01-20", amount: 9.99 };
   await f.service.pay("2020-01", input, owner);
-  assert.deepEqual(f.payments, [[owner, "bill", account.id, "2020-01-20", 9.99]]);
+  assert.deepEqual(f.payments, [[owner, "bill", account.id, "2020-01-20", 9.99, undefined]]);
   f.repository.payPersisted = async () => false;
   await assert.rejects(f.service.pay("2020-01", input, owner), { code: "bill_not_found" });
   f.repository.payPersisted = async () => {

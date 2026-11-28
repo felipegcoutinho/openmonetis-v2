@@ -381,6 +381,11 @@ function MobileTransactionRow({
                 Valor ajustado
               </span>
             ) : null}
+            {transaction.lateChargeAmount > 0 ? (
+              <span className="block text-muted-foreground text-xs">
+                + <MoneyValue amount={transaction.lateChargeAmount} /> de juros e multa
+              </span>
+            ) : null}
           </span>
         </button>
         {transaction.dueDate ? (

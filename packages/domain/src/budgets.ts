@@ -9,6 +9,7 @@ import {
   listRecurrenceDatesInPeriod,
   type PaymentMethod,
   type RecurrenceFrequency,
+  settlesCountedSpending,
   type TransactionOrigin,
   type TransactionType,
 } from "./transactions";
@@ -131,7 +132,7 @@ export function calculateBudgetSpending(
   for (const entry of entries) {
     const expenseImpact = calculateExpenseImpact(entry);
     if (
-      entry.origin === "invoicePayment" ||
+      settlesCountedSpending(entry.origin) ||
       entry.origin === "accountBalanceAdjustment" ||
       expenseImpact === 0
     ) {

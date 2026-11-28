@@ -157,7 +157,8 @@ detalhes e as convenções no [`guia de arquitetura`](docs/architecture.md).
 - [`docs/architecture.md`](docs/architecture.md): camadas, decisões e estrutura do monorepo;
 - [`docs/environment-variables.md`](docs/environment-variables.md): configuração dos serviços e integrações;
 - [`docs/recurring-transactions.md`](docs/recurring-transactions.md): séries, versões, ocorrências e ações de recorrência;
-- [`docs/settlements.md`](docs/settlements.md): baixas efetivas, extratos e contas a pagar;
+- [`docs/settlements.md`](docs/settlements.md): baixas efetivas, juros e multa, extratos e contas a pagar;
+- [`docs/debts.md`](docs/debts.md): dívidas vencidas, pagamentos e acordos parcelados;
 - [`docs/transfers.md`](docs/transfers.md): transferências entre contas, verificação de saldo e
   saldo negativo permitido;
 - [`docs/calendar.md`](docs/calendar.md): calendário de vencimentos, faturas e tarefas do mês;

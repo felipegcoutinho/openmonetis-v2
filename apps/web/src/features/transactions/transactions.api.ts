@@ -8,6 +8,7 @@ import type {
   ExportTransactionsQuery,
   ImportTransactionsInput,
   InstallmentOptionsOutput,
+  LateChargeInput,
   PaginatedTransactionsOutput,
   RecentEstablishmentsOutput,
   RecurrenceEndDateOutput,
@@ -231,6 +232,7 @@ export const settleTransactions = (input: {
   settledDate?: string;
   settledAmount?: number;
   accountId?: string;
+  lateCharge?: LateChargeInput;
 }) =>
   request<{ ids: string[]; isSettled: boolean }>("/transactions/settlement", {
     method: "PATCH",
@@ -263,6 +265,7 @@ export const settleRecurringOccurrence = (input: {
   settledDate?: string;
   settledAmount?: number;
   accountId?: string;
+  lateCharge?: LateChargeInput;
 }) =>
   request<typeof input>("/transactions/recurring-occurrences/settlement", {
     method: "PATCH",

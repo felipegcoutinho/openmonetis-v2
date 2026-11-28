@@ -77,6 +77,8 @@ export type InboxReconciliationCandidateRecord = {
   isSettled: boolean | null;
   settledAmount: string | null;
   settledDate: Date | null;
+  /** Interest and fines recorded apart when it was paid. */
+  lateChargeAmount?: string;
   accountName: string | null;
   cardName: string | null;
 };
@@ -584,5 +586,6 @@ function toReconciliationCandidate(record: InboxReconciliationCandidateRecord) {
     isSettled: record.isSettled === true,
     settledAmount: record.settledAmount === null ? null : Number(record.settledAmount),
     settledDate: record.settledDate ? toDateString(record.settledDate) : null,
+    lateChargeAmount: Number(record.lateChargeAmount ?? 0),
   };
 }
