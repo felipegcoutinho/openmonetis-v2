@@ -85,6 +85,12 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - API: `POST /transactions` aceita `type: "transfer"` com `condition: "recurring"`. Ocorrências
   de transferência listadas por conta trazem a perna daquela conta com sinal, e a baixa de uma
   ocorrência responde `400 INSUFFICIENT_TRANSFER_BALANCE` quando a origem não cobre o valor.
+- Testes de domínio isolados para parcelas e faturas: agrupamento e status das séries,
+  vencimento pelo dia do cartão, relatório e previsão de 12 meses, simulação de compra e de
+  quitação com descontos, antecipação e sua reversão, rateio por pessoa e validação de pagamentos
+  da fatura. Também ganham testes de domínio próprios pessoas (resumo financeiro e regras do
+  admin), notas, preferências, tokens de dispositivo, despesas externas, confirmações de ajustes
+  e regras da inbox, cujo teste saiu de `apps/api` para `packages/domain`.
 
 ### Alterado
 
