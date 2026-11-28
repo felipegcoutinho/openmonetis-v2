@@ -215,6 +215,8 @@ escopo.
   `$openmonetis-cleanup` em modo de diagnóstico, sem alterar ou excluir arquivos.
 - A mensagem exata e autônoma **"Execute o cleanup apply"** ativa `$openmonetis-cleanup` em modo de
   aplicação conservadora. Esse gatilho não autoriza commit, push, tag, release ou deploy.
+- Os dois gatilhos de cleanup aceitam caminhos do repositório logo depois da frase (ex.:
+  `Execute o cleanup apps/web`) para limitar o escopo da auditoria.
 - Menções explicativas, condicionais ou entre aspas não acionam nenhum desses fluxos.
 - Se a skill ou seu playbook estiver ausente, vazio ou ilegível, interromper e informar o usuário;
   nunca reconstruir suas instruções por suposição.

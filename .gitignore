@@ -22,6 +22,9 @@ todos.json
 /.agents/skills/openmonetis-commits/
 /.agents/skills/openmonetis-deploy/
 /.agents/skills/openmonetis-cleanup/
+/.claude/skills/openmonetis-commits
+/.claude/skills/openmonetis-deploy
+/.claude/skills/openmonetis-cleanup
 
 # turbo
 .turbo
