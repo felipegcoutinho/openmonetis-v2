@@ -7,6 +7,13 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-11-28
+
+Chega a tela de Dívidas, com juros e multa na baixa de contas vencidas, pagamentos parciais e
+acordo parcelado. Transferências passam a se repetir e podem deixar a conta negativa quando
+permitido, e a Caixa de entrada e a importação de extratos conciliam lançamentos já registrados
+em vez de duplicá-los.
+
 ### Adicionado
 
 - Dívidas: nova tela em Finanças › Dívidas para acompanhar contas vencidas, com juros, pagamentos
@@ -1805,7 +1812,8 @@ API-first, com cliente web em PT-BR, domínio financeiro isolado e implantação
 - Backup e restauração definidos como operações de infraestrutura, cobrindo PostgreSQL, objetos do
   storage e segredos da implantação.
 
-[Unreleased]: https://github.com/felipegcoutinho/openmonetis-v2/compare/v0.20.1...HEAD
+[Unreleased]: https://github.com/felipegcoutinho/openmonetis-v2/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/felipegcoutinho/openmonetis-v2/compare/v0.20.1...v0.21.0
 [0.20.1]: https://github.com/felipegcoutinho/openmonetis-v2/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/felipegcoutinho/openmonetis-v2/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/felipegcoutinho/openmonetis-v2/compare/v0.18.0...v0.19.0
