@@ -7,11 +7,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
-## [0.22.0-beta.1] - 2026-11-29
+## [0.22.0] - 2026-11-29
 
-Primeira pré-release beta do ciclo 0.22.0. Estreia o canal beta isolado no Docker, GitHub
-Pre-release e instaladores, com aviso de atualizações na tela Novidades, além do refinamento visual
-do card Precisa de atenção na Visão geral.
+Chega o suporte a pré-releases beta com canal isolado no Docker, GitHub Pre-release e instaladores,
+além do aviso de atualizações na tela Novidades. O card Precisa de atenção na Visão geral também
+recebe um refinamento visual para destacar itens urgentes de forma mais sutil.
 
 ### Adicionado
 
@@ -1835,7 +1835,8 @@ API-first, com cliente web em PT-BR, domínio financeiro isolado e implantação
 - Backup e restauração definidos como operações de infraestrutura, cobrindo PostgreSQL, objetos do
   storage e segredos da implantação.
 
-[Unreleased]: https://github.com/felipegcoutinho/openmonetis-v2/compare/v0.21.0...HEAD
+[Unreleased]: https://github.com/felipegcoutinho/openmonetis-v2/compare/v0.22.0...HEAD
+[0.22.0]: https://github.com/felipegcoutinho/openmonetis-v2/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/felipegcoutinho/openmonetis-v2/compare/v0.20.1...v0.21.0
 [0.20.1]: https://github.com/felipegcoutinho/openmonetis-v2/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/felipegcoutinho/openmonetis-v2/compare/v0.19.0...v0.20.0
