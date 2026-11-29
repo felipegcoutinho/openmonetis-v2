@@ -13,6 +13,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   instaladores (`OPENMONETIS_CHANNEL=beta`) e aviso de atualizações na tela Novidades.
 - API: campo `isPrerelease` em `GET /releases` e suporte a versões `-beta.N` no contrato `SemanticVersion`.
 
+### Alterado
+
+- Visão geral: o card Precisa de atenção ganhou borda e destaque mais sutis nos itens urgentes,
+  sem repetir o rótulo Urgente em cada cartão.
+
 ### Notas de atualização
 
 - API: `GET /releases` passa a incluir `isPrerelease` em cada item e `SemanticVersion` passa a

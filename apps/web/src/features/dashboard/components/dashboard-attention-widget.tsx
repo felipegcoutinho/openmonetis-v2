@@ -46,22 +46,36 @@ const severityDetailClassNames: Record<DashboardAttentionSeverity, string> = {
   info: "text-muted-foreground",
 };
 
-/** Header badge and corner glow follow the most severe item, so red only appears when it is due. */
-const severityToneClassNames: Record<DashboardAttentionSeverity, { badge: string; glow: string }> =
-  {
-    critical: {
-      badge: "bg-destructive/10 text-destructive",
-      glow: "bg-[radial-gradient(ellipse_at_top_left,color-mix(in_oklab,var(--destructive)_9%,transparent),transparent_60%)]",
-    },
-    warning: {
-      badge: "bg-warning/12 text-warning",
-      glow: "bg-[radial-gradient(ellipse_at_top_left,color-mix(in_oklab,var(--warning)_9%,transparent),transparent_60%)]",
-    },
-    info: {
-      badge: "bg-muted text-foreground",
-      glow: "",
-    },
-  };
+/** Header chip, icon, and card tint follow the most severe item while keeping the surface restrained. */
+const severityToneClassNames: Record<
+  DashboardAttentionSeverity,
+  { badge: string; card: string; icon: string }
+> = {
+  critical: {
+    badge: "border border-destructive/16 bg-destructive/5 text-destructive",
+    card: "border-[color-mix(in_oklab,var(--destructive)_18%,var(--border))] bg-[radial-gradient(ellipse_at_top_left,color-mix(in_oklab,var(--destructive)_3.5%,transparent),transparent_45%)]",
+    icon: "",
+  },
+  warning: {
+    badge: "border border-warning/18 bg-warning/6 text-warning",
+    card: "border-[color-mix(in_oklab,var(--warning)_22%,var(--border))] bg-[radial-gradient(ellipse_at_top_left,color-mix(in_oklab,var(--warning)_4%,transparent),transparent_45%)]",
+    icon: "",
+  },
+  info: {
+    badge: "border border-transparent bg-muted text-foreground",
+    card: "",
+    icon: "text-muted-foreground",
+  },
+};
+
+/** Only critical items carry a subtle tile tint and border; others stay neutral to avoid visual noise. */
+const severityTileClassNames: Record<DashboardAttentionSeverity, string> = {
+  critical:
+    "border border-destructive/20 bg-[color-mix(in_oklab,var(--destructive)_3.5%,color-mix(in_oklab,var(--muted)_70%,var(--card)))] hover:bg-[color-mix(in_oklab,var(--destructive)_6%,var(--muted))]",
+  warning:
+    "border border-transparent bg-[color-mix(in_oklab,var(--muted)_70%,var(--card))] hover:bg-muted",
+  info: "border border-transparent bg-[color-mix(in_oklab,var(--muted)_70%,var(--card))] hover:bg-muted",
+};
 
 const severityLabels: Record<DashboardAttentionSeverity, string> = {
   critical: "Urgente",
@@ -116,9 +130,9 @@ export function DashboardAttentionWidget({
   return (
     <Card
       aria-labelledby={`attention-${variant}-title`}
-      // A faint glow from the top-left corner signals urgency without a loud border. It starts at
-      // the border box and does not repeat, or a tiled copy shows as a seam under the translucent border.
-      className={cn("gap-4 bg-origin-border bg-no-repeat p-5", tone.glow)}
+      // A faint glow from the top-left corner signals urgency without overwhelming the card. It
+      // starts at the border box and does not repeat, avoiding a seam under the translucent border.
+      className={cn("gap-4 bg-origin-border bg-no-repeat p-5", tone.card)}
       role="region"
     >
       <div className="flex items-center gap-2">
@@ -129,11 +143,7 @@ export function DashboardAttentionWidget({
           )}
           id={`attention-${variant}-title`}
         >
-          {/* Filled circle: the "!" strokes take the background color to stay readable. */}
-          <CircleAlert
-            aria-hidden="true"
-            className="size-3.5 shrink-0 fill-current [&_line]:text-background"
-          />
+          <CircleAlert aria-hidden="true" className={cn("size-3.5 shrink-0", tone.icon)} />
           Precisa de atenção
           {items.length > 0 ? (
             <>
@@ -219,15 +229,7 @@ function AttentionItem({
           aria-hidden="true"
           className={cn("size-2 shrink-0 rounded-full", severityDotClassNames[item.severity])}
         />
-        {item.severity === "critical" ? (
-          <span className="shrink-0 font-medium text-destructive">
-            {severityLabels.critical}
-            <span aria-hidden="true"> ·</span>
-            <span className="sr-only">:</span>
-          </span>
-        ) : (
-          <span className="sr-only">{severityLabels[item.severity]}:</span>
-        )}
+        <span className="sr-only">{severityLabels[item.severity]}:</span>
         <span className="truncate">{getAttentionKindLabel(item)}</span>
       </span>
       {/* Centered, not baseline: the title group starts with a logo, which has no text baseline. */}
@@ -258,7 +260,8 @@ function AttentionItem({
   return (
     <AttentionLink
       className={cn(
-        "group grid min-h-11 gap-1 rounded-md bg-[color-mix(in_oklab,var(--muted)_70%,var(--card))] p-3.5 transition-[background-color,scale] duration-150 ease-out hover:bg-muted focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100",
+        "group grid min-h-11 gap-1 rounded-md p-3.5 transition-[background-color,scale] duration-150 ease-out focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100",
+        severityTileClassNames[item.severity],
         variant === "band" && "h-full",
       )}
       item={item}
