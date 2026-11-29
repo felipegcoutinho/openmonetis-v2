@@ -87,6 +87,7 @@ jobs:
           pnpm test:debts:integration
           pnpm test:transactions:integration
           pnpm test:financial-integrity:integration
+          pnpm test:financial-distribution:integration
           pnpm test:connections:integration
           pnpm test:imports:integration
           pnpm test:inbox:integration
