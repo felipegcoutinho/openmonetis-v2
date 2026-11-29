@@ -74,7 +74,7 @@ alterar o valor nem a categoria da conta original:
 Encargos valem para uma despesa regular por vez, fora de cartão de crédito, inclusive ocorrências
 recorrentes. Uma baixa em lote com encargos responde `400 LATE_CHARGE_REQUIRES_SINGLE`. O campo é
 `lateCharge: { amount, categoryId }` em `PATCH /transactions/settlement`,
-`PATCH /transactions/recurring-occurrences/settlement` e no pagamento de contas; a categoria
+`PATCH /transactions/recurring-occurrences/settlement` e `POST /bills/{period}/payments`; a categoria
 precisa ser uma despesa do usuário que não seja de sistema. Os lançamentos informam
 `lateChargeAmount` e, no lançamento de encargos, `lateChargeSource`. A migration
 `0040_late_charges` adiciona o vínculo com a conta ou ocorrência original e a categoria.

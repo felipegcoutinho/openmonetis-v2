@@ -101,9 +101,10 @@ ou valor de estorno. Eles são regressões de concorrência, não testes de carg
 | Storage S3 | Upload e download HTTP por URLs assinadas, inspeção de conteúdo e tamanho, cópia para a chave definitiva, vínculos compartilhados, remoção e isolamento. |
 | Conexões | Token entregue apenas na criação e armazenado como digest, claim único, confirmação, expiração, limite de tentativas, concorrência e revogação bilateral. |
 | Importação | Arquivos OFX e Excel, formatos brasileiros, datas, duplicidades concorrentes por usuário, ownership e desfazimento isolado de lotes. |
+| Caixa de entrada (`inbox`) | Correspondência por dia no Brasil (`GET /inbox/{id}/matches` e `GET /inbox/matches`), conciliação 1:1 com bloqueio de duplicidade (`409`), rejeição de alvos não conciliáveis, desfazimento (`POST /inbox/{id}/unlink`) e constraint de `resolution` no banco. |
 | Ajustes | Confirmação explícita, falha de storage antes de alterar o banco, limpeza de agregados no reset, preservação de outro usuário e revogação da sessão na exclusão. |
 | Ownership | Leitura e alterações de contas, cartões, pessoas, categorias, etiquetas, orçamentos, metas e notas, além dos vínculos usados na criação; diagnósticos, conversas, permissões e histórico da IA de outra pessoa (404) e ferramentas da IA restritas à primeira conta (403). |
-| Migrations | Base até a migration 0010 com dados financeiros; upgrade incremental até a atual, preservação de valores, rateios, âncoras e baixas antigas; conversão de regras de vencimento e reaplicação idempotente. |
+| Migrations | Base até a migration 0010 com dados financeiros; upgrade incremental até a atual, preservação de valores, rateios, âncoras e baixas antigas; conversão de regras de vencimento, migração de conciliação da Caixa de entrada (`0036_inbox_reconciliation`, preservando apenas o vínculo mais antigo) e reaplicação idempotente. |
 | Services adicionais | Notificações, releases, estabelecimentos e conexões: ownership, estados inválidos, expiração, respostas públicas sem segredos, indisponibilidade e falhas de persistência. Notas e inbox incluem versões concorrentes, itens arquivados e transições rejeitadas sem gravação. |
 
 Os testes de contratos também rejeitam ownership fornecido pelo cliente nos schemas estritos de
@@ -231,6 +232,13 @@ O seletor de período de Evolução por categoria e Compromissos futuros verific
 em qualquer ordem, o descarte ao fechar, o limite de 24 meses, a persistência na URL e o popup no
 celular sem rolagem horizontal.
 
+Outros três fluxos cobrem utilitários e responsividade: o histórico da calculadora
+(`calculator-history.spec.ts`) confirma persistência após recarregamento, reutilização e limpeza;
+a navegação de Ajustes (`settings-navigation.spec.ts`) valida a lista de seções com subpáginas no
+celular e as abas sincronizadas por `?tab=` no desktop; e a verificação de largura no celular
+(`responsive-overflow.spec.ts`) percorre as 23 telas principais e o detalhe de conta em 390×844
+garantindo zero rolagem horizontal.
+
 Os três cenários de passkeys usam WebAuthn do Chromium com um autenticador virtual CTAP2 e
 verificação criptográfica real do Better Auth. Cobrem cadastro, login sem senha, rejeição da
 repetição da mesma resposta, renomeação, remoção, login com credencial revogada, isolamento
@@ -266,14 +274,14 @@ de funções. Esses limites preservam a base medida nesta etapa; alterações fu
 a cobertura onde mudam comportamento. O relatório mede somente a suíte sem banco, sem somar
 artificialmente as execuções de integração.
 
-Na última execução, os 650 testes sem banco passaram. A cobertura conjunta de domínio/services
-foi de **91,88% das linhas/statements, 83,46% das ramificações e 89,89% das funções**.
+Na última execução, os 1.082 testes sem banco passaram. A cobertura conjunta de domínio/services
+foi de **92,07% das linhas/statements, 87,35% das ramificações e 91,53% das funções**.
 
 | Service | Linhas | Ramificações | Funções |
 | --- | ---: | ---: | ---: |
-| Transações | 94,32% | 82,13% | 100% |
-| Parcelas | 100% | 100% | 100% |
-| Faturas | 100% | 86,89% | 100% |
+| Transações | 92,60% | 81,79% | 100% |
+| Parcelas | 99,74% | 98,64% | 100% |
+| Faturas | 100% | 86,80% | 100% |
 
 100% de linhas ou ramificações significa que o código foi executado nessa métrica; não significa
 que todas as combinações de dados, estados e concorrência foram verificadas.

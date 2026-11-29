@@ -69,7 +69,7 @@ filtrada por uma conta, aparece a perna dessa conta com sinal.
 
 | Método e rota | Responsabilidade |
 | --- | --- |
-| `GET /recurring-transactions/report?period=2026-10&type=expense` | Relatório por série de despesas ou receitas (`type=income`), situação atual, próxima ocorrência e projeções mensais. |
+| `GET /recurring-transactions/report?type=expense` | Relatório por série de despesas ou receitas (`type=income`, padrão `expense`), situação atual, próxima ocorrência e projeções mensais calculadas a partir do mês atual no Brasil. |
 | `GET /transactions/recurrence-end-date?startDate=2026-11-15&frequency=monthly&occurrenceCount=12` | Data final que mantém de 2 a 360 ocorrências; aceita `anchorDate` e `dueDate`. |
 | `GET /transactions/recurring-rules/{id}/occurrence?occurrenceDate=2026-10-12` | Dados completos da ocorrência para edição. |
 | `PUT /transactions/recurring-rules/{id}` | Edição com `scope` e `occurrenceDate` na query; campos completos conforme OpenAPI. |
@@ -85,7 +85,7 @@ disponíveis; a nova página usa os comandos de `/transactions/recurring-rules`.
 Na web, `/reports/recurring-transactions` reúne as abas de despesas e receitas. O endereço antigo
 `/reports/recurring-expenses` redireciona preservando os filtros reconhecidos. Situação, meio de
 pagamento e busca são filtros locais da página, preservados na URL; o endpoint do novo relatório
-recebe apenas período e tipo.
+recebe apenas `type` (`expense` ou `income`) e usa o mês atual como período de referência.
 
 `recurring-transactions` concentra o relatório unificado e as transições de séries. A feature
 `recurring-expenses` mantém o widget e os contratos anteriores, além de funções de expansão

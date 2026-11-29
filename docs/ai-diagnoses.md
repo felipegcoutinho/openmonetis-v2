@@ -150,9 +150,9 @@ rodada é um `DELETE` idempotente, seguro com várias instâncias.
 - `DELETE /ai-data-sharing/history` apaga na hora todas as conversas e diagnósticos da pessoa.
   Permissões e assistentes conectados continuam; o que já foi enviado segue a política de cada
   provedor.
-- Se a conta for removida do banco, as tabelas de IA são apagadas em cascata. A pasta de login no
-  serviço de IA só é apagada ao desconectar o assistente; ainda não existe exclusão de conta no
-  app.
+- Se a conta for excluída em Ajustes (`DELETE /settings/account`) ou removida do banco, as tabelas
+  de IA são apagadas em cascata. A pasta de login no serviço de IA não é apagada pela exclusão de
+  conta — ela só é removida ao desconectar o assistente antes de excluir a conta.
 
 ### Telemetria das CLIs
 
@@ -253,8 +253,9 @@ conta do banco local.
 
 A imagem traz uma versão revisada de cada CLI. A pessoa que administra a instalação pode instalar
 versões mais novas em **Ajustes › Integrações › Ferramentas do assistente**, sem esperar uma nova
-imagem. Quem administra é a **primeira conta criada** na instalação; as demais contas não veem a
-seção e recebem `403` nas rotas `/ai-tools`.
+imagem. Quem administra é a **primeira conta criada** na instalação; para as demais contas,
+`GET /ai-tools` responde `200` com `{ allowed: false, items: [] }` (a seção não é exibida) e as
+demais rotas `/ai-tools/*` respondem `403`.
 
 Uma versão só é ativada se passar por todas as etapas:
 
@@ -307,7 +308,7 @@ API interna, autenticada por `Authorization: Bearer <AI_SERVICE_SECRET>`:
 | `DELETE` | `/homes/{homeId}/providers/{provider}` | Logout e remoção da pasta. |
 | `POST` | `/homes/{homeId}/providers/{provider}/logins` | Inicia o login da CLI. |
 | `GET` | `/homes/{homeId}/providers/{provider}/logins/{loginId}` | Acompanha o login. |
-| `POST` | `/homes/{homeId}/providers/{provider}/logins/{loginId}/code` | Entrega o código colado (Claude). |
+| `POST` | `/homes/{homeId}/providers/{provider}/logins/{loginId}/code` | Entrega o código colado (Claude e Antigravity). |
 | `POST` | `/homes/{homeId}/providers/{provider}/runs` | Executa uma geração com saída estruturada. |
 | `DELETE` | `/homes/{homeId}/providers/{provider}/runs/current` | Encerra a geração ou resposta em andamento. |
 | `POST` | `/homes/{homeId}/providers/{provider}/chats` | Responde no chat em NDJSON, enquanto o texto é escrito. |

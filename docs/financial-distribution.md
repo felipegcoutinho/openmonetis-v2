@@ -7,7 +7,8 @@ com valores efetivos quando houver baixa, e respeita a pessoa selecionada e seus
 - **Lançados:** lançamentos avulsos, parcelas e ocorrências recorrentes confirmadas.
 - **Com previsões:** inclui também as demais ocorrências de recorrências do mês. Confirmar uma
   ocorrência substitui seu valor previsto pelo efetivo; não adiciona uma segunda despesa.
-- Transferências, pagamentos de fatura e ajustes de saldo não compõem receitas ou despesas.
+- Transferências, pagamentos de fatura, ajustes de saldo e pagamentos de dívidas já registradas
+  como despesa (`recordedDebtPayment`) não compõem receitas ou despesas.
 - Contas marcadas como **Fora do saldo total** são excluídas automaticamente das receitas,
   despesas e previsões. Compras no cartão respeitam a conta associada; ocorrências recorrentes
   confirmadas respeitam a conta efetiva da baixa, mesmo quando diferente da conta da série.

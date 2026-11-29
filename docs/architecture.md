@@ -112,8 +112,9 @@ Cada funcionalidade portada deve ser reavaliada antes de entrar na V2.
 - O Companion Android é externo ao monorepo e usa endpoints de compatibilidade.
 - Não existe package SDK; o OpenAPI é a base para um cliente futuro.
 - A suíte automatizada cobre regras de domínio, services, contratos HTTP, middlewares de segurança
-  e apresentação do cliente. A CI executa `pnpm check`, `pnpm test`, `pnpm build` e as cinco suítes
-  de integração com PostgreSQL descritas em [CONTRIBUTING.md](../CONTRIBUTING.md#testes-de-integração).
+  e apresentação do cliente. A CI executa `pnpm check`, `pnpm test:coverage`, `pnpm build`, as 17
+  suítes de integração com PostgreSQL e S3Mock e `pnpm test:e2e` em Chromium, descritas em
+  [CONTRIBUTING.md](../CONTRIBUTING.md#testes-de-integração) e [Testes](testing.md).
 - Recorrências distinguem série, versões e estados por ocorrência; o prazo final é opcional e
   inclusivo. Veja [recorrências](recurring-transactions.md), [baixas efetivas](settlements.md) e
   [regras de vencimento](due-date-rules.md).

@@ -19,6 +19,7 @@ do PostgreSQL com `openssl rand -hex 32` e os demais segredos com `openssl rand 
 | `OPENMONETIS_PROJECT_NAME` | Nome do projeto Compose e prefixo dos recursos criados. |
 | `OPENMONETIS_VERSION` | Versão das imagens oficiais, alinhada à tag do checkout (`0.12.0` com `v0.12.0`). Os instaladores gravam a versão instalada; para escolher uma versão publicada, defina a variável antes de executá-los. Evite `latest` em produção. |
 | `APP_PORT` | Porta do host que publica o cliente web. Ao alterá-la, ajuste também as URLs públicas. |
+| `COMPOSE_PROFILES` | Profiles opcionais do Compose ativados por padrão (por exemplo `ai`, para subir o serviço `openmonetis-ai` sem passar `--profile ai`). |
 
 ## PostgreSQL
 
@@ -76,8 +77,8 @@ Em produção, use a origem HTTPS final, sem caminho, por exemplo
 | `BETTER_AUTH_SECRET` | Assina e protege dados da autenticação. Deve ser exclusivo da instalação. |
 | `DEVICE_TOKEN_SECRET` | Protege os tokens usados pelo Companion Android. Alterá-lo invalida as credenciais existentes. |
 | `PERSON_CONNECTION_SECRET` | Protege os tokens das conexões entre pessoas. Deve ser diferente dos demais segredos. |
-| `AUTH_SESSION_EXPIRES_IN_DAYS` | Quantidade de dias até a expiração da sessão. Deve ser um inteiro positivo. |
-| `AUTH_SESSION_UPDATE_AGE_HOURS` | Intervalo, em horas, para renovação da sessão. Deve ser um inteiro positivo. |
+| `AUTH_SESSION_EXPIRES_IN_DAYS` | Quantidade de dias até a expiração da sessão (padrão `30`). Deve ser um inteiro positivo; valor inválido usa o padrão. |
+| `AUTH_SESSION_UPDATE_AGE_HOURS` | Intervalo, em horas, para renovação da sessão (padrão `24`). Deve ser um inteiro positivo; valor inválido usa o padrão. |
 | `DISABLE_SIGNUP` | `true` bloqueia a criação de usuários por senha e Google. O padrão é `false`. Login de contas existentes continua disponível. Aceita apenas `true` ou `false`; valores inválidos impedem a inicialização. |
 
 Nunca reutilize a senha do PostgreSQL ou o mesmo segredo nessas três variáveis.
@@ -98,7 +99,8 @@ Consulte o procedimento de primeiro acesso no [guia de produção](production-de
 | `S3_REGION` | Região do bucket, como `us-east-1` ou `sa-east-1`. |
 
 `S3_BUCKET`, `S3_ACCESS_KEY_ID` e `S3_SECRET_ACCESS_KEY` devem ser configuradas juntas. Se todas
-ficarem vazias, o recurso de anexos permanece desabilitado.
+ficarem vazias, o recurso de anexos permanece desabilitado. O servidor web também lê `S3_BUCKET`,
+`S3_ENDPOINT` e `S3_REGION` para liberar a origem do storage na política CSP de upload/download.
 
 O upload ocorre diretamente do navegador para o storage por URL assinada. Configure também o CORS
 do bucket para a origem web e o método `PUT`; `CORS_ORIGIN` não configura o storage. Consulte o
@@ -132,10 +134,10 @@ a integração, deixe ambas vazias.
 | `EMAIL_FROM` | Remetente, como `OpenMonetis <extratos@seudominio.com>`, em um domínio verificado no Resend. |
 | `EMAIL_ASSETS_DIR` | Pasta com `logos/` e `icon-192.png` embutidos no e-mail. A imagem Docker já define; em desenvolvimento usa `apps/web/public`. |
 
-As duas variáveis são opcionais e andam juntas: com `RESEND_API_KEY` preenchida, a API não inicia
-sem um `EMAIL_FROM` válido. Sem elas, o botão **Enviar por e-mail** do extrato fica desativado com
-uma explicação. As respostas da pessoa vão para o e-mail do dono da conta (`Reply-To`). Veja
-[extrato da pessoa](person-reports.md).
+`RESEND_API_KEY` e `EMAIL_FROM` são opcionais e andam juntas: com `RESEND_API_KEY` preenchida, a API
+não inicia sem um `EMAIL_FROM` válido. Sem elas, o botão **Enviar por e-mail** do extrato fica
+desativado com uma explicação. As respostas da pessoa vão para o e-mail do dono da conta
+(`Reply-To`). Veja [extrato da pessoa](person-reports.md).
 
 ## Assistente de IA
 
@@ -145,7 +147,7 @@ uma explicação. As respostas da pessoa vão para o e-mail do dono da conta (`R
 | `AI_SERVICE_URL` | API | Endereço interno do serviço `openmonetis-ai`. No Compose, `http://ai:7003`; localmente, `http://localhost:7003`. |
 | `AI_SERVICE_SECRET` | API e `ai` | Segredo compartilhado que autentica a API no serviço de IA. Obrigatório quando `AI_ENABLED=true`. |
 | `AI_HOME_SECRET` | API | Deriva o identificador opaco da pasta de login de cada pessoa. Alterá-lo desvincula todos os logins existentes. |
-| `AI_HOMES_DIR` | `ai` | Pasta dos logins das assinaturas. No container, `/data/homes` (volume `OMv2_ai_homes`). |
+| `AI_HOMES_DIR` | `ai` | Pasta dos logins das assinaturas. No container, `/data/homes` (volume `OMv2_ai_homes`); em desenvolvimento, `apps/ai/.ai-homes/`. |
 | `AI_TOOLS_DIR` | `ai` | Pasta das versões das CLIs instaladas por quem administra. No container, `/data/tools` (volume `OMv2_ai_tools`); em desenvolvimento, `apps/ai/.ai-tools/`. |
 | `AI_PORT` | `ai` | Porta interna do serviço. O padrão é `7003`. |
 | `CLAUDE_BIN`, `CODEX_BIN`, `ANTIGRAVITY_BIN` | `ai` | Caminho opcional das CLIs da imagem quando não estão no `PATH` (padrões `claude`, `codex` e `agy`). Versões instaladas em Ajustes têm prioridade. |
@@ -157,6 +159,7 @@ dos demais. Consulte o [assistente de IA](ai-diagnoses.md) para o fluxo completo
 
 | Variável | Serviço | Padrão | Descrição |
 | --- | --- | --- | --- |
+| `API_PORT` | API | `7001` | Porta HTTP interna escutada pela API. |
 | `API_INTERNAL_URL` | Web | `http://localhost:7001`; no Compose, `http://api:7001` | Destino HTTP(S) do proxy same-origin, acessível pelo servidor web. |
 | `API_PROXY_MAX_BODY_BYTES` | Web | `8388608` (8 MiB) | Limite dos corpos de requisição no proxy. Deve ser um inteiro positivo seguro; valores inválidos usam o padrão. As rotas Companion mantêm limites fixos de 16 KiB por item e 256 KiB por lote. |
 | `RELEASE_REPOSITORY` | API | `felipegcoutinho/openmonetis-v2` | Repositório GitHub consultado para avisos de atualização, no formato `owner/repository`. Valor vazio ou inválido usa o padrão. |
@@ -164,8 +167,10 @@ dos demais. Consulte o [assistente de IA](ai-diagnoses.md) para o fluxo completo
 ### Aplicação das variáveis opcionais
 
 O `.env` do Compose serve para interpolar o YAML: uma variável só chega ao container quando está
-declarada no `environment` do serviço. O Compose atual já define `API_INTERNAL_URL` para a web, mas
-não repassa `API_PROXY_MAX_BODY_BYTES`, `RELEASE_REPOSITORY` nem as quatro variáveis do pool.
+declarada no `environment` do serviço. O Compose atual já define `API_INTERNAL_URL` para a web e
+fixa `AI_SERVICE_URL: http://ai:7003` na API, mas não repassa do `.env` variáveis como
+`API_PROXY_MAX_BODY_BYTES`, `RELEASE_REPOSITORY`, `EMAIL_ASSETS_DIR`, `API_PORT`, as quatro
+variáveis do pool ou overrides de porta/pastas/binários do serviço `ai`.
 
 Para personalizá-las em Docker, adicione as entradas aos serviços correspondentes em um arquivo
 local `compose.override.yml`. Por exemplo, para alterar o pool da API e do worker:
@@ -184,9 +189,9 @@ Defina `DB_POOL_MAX` no `.env` e recrie os serviços afetados após validar o Co
 padrão às demais variáveis, respeitando o serviço consumidor indicado nas tabelas. Preserve também
 o arquivo de override no backup da configuração.
 
-Na execução local, a API e o worker carregam o `.env` pelos seus scripts de desenvolvimento. Para
-as configurações de execução da web, exporte as variáveis no ambiente do processo antes de iniciá-lo.
-Reinicie o processo consumidor após alterar seus valores.
+Na execução local, a API, o worker e o serviço `ai` carregam o `.env` pelos seus scripts de
+desenvolvimento. Para as configurações de execução da web, exporte as variáveis no ambiente do
+processo antes de iniciá-lo. Reinicie o processo consumidor após alterar seus valores.
 
 ## Validando alterações
 

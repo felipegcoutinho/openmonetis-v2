@@ -13,9 +13,10 @@ A regra é pura e fica em `packages/domain/src/reconciliation.ts`.
   correspondência; um centavo de diferença impede.
 - **Data:** dentro de uma tolerância de 3 dias, sem passar de 15.
 - **Efetivo × previsto:** um lançamento pendente é reconhecido pelo valor e pela data previstos.
-  Um baixado também é reconhecido pelos efetivos: o valor pode ser o previsto ou o pago, e conta a
-  data, entre compra e baixa, mais próxima. Assim um boleto pago com juros e uma compra antiga
-  registrada como paga hoje continuam reconhecidos. Veja [baixas efetivas](settlements.md).
+  Um baixado também é reconhecido pelos efetivos: o valor pode ser o previsto, o pago ou o total
+  debitado com juros e multa separados (`valor efetivo + lateChargeAmount`), e conta a data, entre
+  compra e baixa, mais próxima. Assim um boleto pago com juros e uma compra antiga registrada como
+  paga hoje continuam reconhecidos. Veja [baixas efetivas](settlements.md).
 - **Ordenação:** proximidade da data e semelhança da descrição, sem diferenciar acentos,
   maiúsculas ou pontuação.
 - **Situação:** `none` (sem candidatos), `single` (um candidato se destaca com folga) ou
@@ -43,8 +44,9 @@ limite da revisão individual: uma leitura única para a página precisaria de u
 esconderia as candidatas de algumas capturas. IDs de outro usuário ou já resolvidos são
 ignorados, e capturas sem valor não aparecem na resposta.
 
-- A busca usa o dia da notificação no fuso do Brasil e considera lançamentos comuns e pagamentos
-  de fatura; de uma transferência entre contas, só o lado de saída.
+- A busca usa o dia da notificação no fuso do Brasil e considera lançamentos comuns, pagamentos
+  de fatura e pagamentos de dívida (`debtPayment` e `recordedDebtPayment`); de uma transferência
+  entre contas, só o lado de saída.
 - Conciliar aceita só o que a busca poderia oferecer, mesmo quando o cliente envia outro ID do
   usuário: ajustes de saldo, acertos entre pessoas, estornos e o lado de entrada de uma
   transferência respondem `400 inbox_transaction_not_reconcilable`.
@@ -72,7 +74,8 @@ Ao escolher o destino, a revisão consulta as candidatas de todas as linhas de u
 | `DELETE /transactions/imports/{batchId}` | Remove o que o lote criou e desfaz as conciliações dele. |
 
 - Só entram lançamentos do mesmo destino e do mesmo sentido (despesa ou receita): comuns,
-  pagamentos de fatura e estornos. Lançamentos já conciliados por outra importação não aparecem.
+  pagamentos de fatura, estornos e pagamentos de dívida (`debtPayment` e `recordedDebtPayment`).
+  Lançamentos já conciliados por outra importação não aparecem.
 - Com um candidato que se destaca, a linha vem marcada **Já registrado** e selecionada para
   conciliar. Com vários, vem **Possível duplicata**, desmarcada, e o usuário escolhe.
 - Conciliar um lançamento **pendente em conta** o efetiva com o valor e a data do extrato, pelo

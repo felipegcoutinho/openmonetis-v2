@@ -80,8 +80,9 @@ todo tema, exceto nos monocromáticos e nos feitos para daltonismo; muda só o t
 Todo tema precisa manter, medido como no WCAG 2.2:
 
 - **4,5:1** para texto: `foreground`, `muted-foreground`, `brand-strong` e as cores de estado
-  (`success`, `destructive`, `warning`, `info`, `teal`) sobre o fundo e sobre os cards; o texto
-  de `primary` e `brand` sobre eles; e o texto dos menus sobre `popover`;
+  (`success`, `destructive`, `warning`, `info`, `teal`) sobre o fundo e sobre os cards;
+  `muted-foreground` sobre `muted`; o texto de `primary` e `brand` sobre eles; e o texto dos menus
+  sobre `popover`;
 - **3:1** para as séries de gráfico (`chart-1` a `chart-5`) sobre os cards.
 
 Cores que o tema original reserva para destaques de terminal costumam precisar de ajuste para virar

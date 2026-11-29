@@ -6,7 +6,7 @@ repositório.
 
 ## Geração
 
-Gere um valor aleatório exclusivo para produção:
+Gere um valor aleatório exclusivo para produção (a API exige pelo menos 32 caracteres):
 
 ```bash
 openssl rand -base64 48
@@ -18,8 +18,8 @@ Configure-o no ambiente da API:
 DEVICE_TOKEN_SECRET=<valor-gerado>
 ```
 
-Não reutilize `BETTER_AUTH_SECRET`, `PERSON_CONNECTION_SECRET`, senha do PostgreSQL ou credenciais do
-storage.
+Não reutilize `BETTER_AUTH_SECRET`, `PERSON_CONNECTION_SECRET`, `AI_SERVICE_SECRET`,
+`AI_HOME_SECRET`, senha do PostgreSQL ou credenciais do storage.
 
 ## Efeito da rotação
 

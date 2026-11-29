@@ -86,10 +86,11 @@ suítes relacionadas à mudança, além dos comandos acima. A CI executa as inte
 | Integridade financeira | `pnpm test:financial-integrity:integration` | Baixas e rateios, lotes atômicos, parcelas, recorrências, exportações e permissões de faturas e orçamentos. |
 | Distribuição financeira | `pnpm test:financial-distribution:integration` | Recortes por pessoa, rateios, baixas, previsões, contas fora do saldo e isolamento entre usuários. |
 
-As suítes adicionais de conexões, importação, ajustes, ownership, migrations e storage estão
-listadas em [docs/testing.md](docs/testing.md). Para executar todas, use `pnpm test:integration`
-com PostgreSQL e S3Mock disponíveis. `pnpm test:coverage` gera o relatório e verifica os limites
-mínimos de domínio/services; `pnpm test:e2e` inicia a aplicação isolada para os testes Chromium.
+As suítes adicionais de conexões, importação, caixa de entrada (`inbox`), ajustes, ownership,
+migrations e storage estão listadas em [docs/testing.md](docs/testing.md). Para executar todas, use
+`pnpm test:integration` com PostgreSQL e S3Mock disponíveis. `pnpm test:coverage` gera o relatório e
+verifica os limites mínimos de domínio/services; `pnpm test:e2e` inicia a aplicação isolada para os
+testes Chromium.
 Essa suíte inclui passkeys com autenticador virtual e verificação WebAuthn real. Os comandos
 optativos de storage real usam `pnpm test:storage:live`; consulte o guia para credenciais e limpeza.
 

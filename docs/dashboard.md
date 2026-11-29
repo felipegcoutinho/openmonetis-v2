@@ -1,0 +1,106 @@
+# Painel mensal e Precisa de atenção
+
+O painel principal (`/dashboard`) reúne os indicadores financeiros do mês selecionado, a situação de
+contas e pagamentos, widgets configuráveis e o painel **Precisa de atenção**, que destaca pendências
+urgentes ordenadas por gravidade.
+
+## Snapshot e widgets configuráveis
+
+- **`GET /dashboard/snapshot?period=YYYY-MM`** agrega os 6 blocos financeiros principais em uma única
+  requisição (`metrics`, `accounts`, `paymentStatus`, `expenseDistribution`, `categoryBreakdown` e
+  `peopleExpenses`), reaproveitando consultas compartilhadas no mesmo request.
+- Os endpoints individuais continuam disponíveis para recargas parciais; **Precisa de atenção**
+  (`/dashboard/attention`) e **preferências de widgets** (`/dashboard/preferences`) são carregados à
+  parte.
+- **Personalização (`dashboard_preferences`):** são **21** widgets conhecidos (`attention`,
+  `accounts`, `invoices`, `bills`, `payment-status`, `recurring-expenses`, `installments`, `inbox`,
+  `person-settlements`, `budgets`, `goals`, `commitments`, `income-expense-balance`,
+  `expense-categories`, `category-trends`, `income-categories`, `category-transactions`, `people`,
+  `payment-conditions`, `payment-methods`, `notes`).
+  - `attention` fica sempre fixo no topo (`order[0]`), mas pode ser ocultado em `hidden`.
+  - O identificador legado `external-expenses` é normalizado automaticamente para
+    `person-settlements`, e widgets novos adicionados pelo sistema são inseridos automaticamente em
+    ordens já salvas.
+  - `DELETE /dashboard/preferences` remove a personalização e restaura o layout padrão.
+
+## Regras contábeis do painel
+
+As regras puras ficam em `packages/domain/src/dashboard.ts`:
+
+- **Pessoa considerada:** `metrics`, `accounts`, `paymentStatus`, `expenseDistribution` e
+  `categoryBreakdown` consideram apenas a **pessoa administradora** (incluindo somente sua fatia nos
+  lançamentos divididos). `peopleExpenses` inclui todas as pessoas com despesa líquida positiva no
+  mês.
+- **Competência, caixa e projeção:**
+  - `metrics`, `history` (6 meses), `expenseDistribution`, `categoryBreakdown` e `peopleExpenses`
+    usam a competência do lançamento (boletos pelo mês de compra; cartão pelo período da fatura).
+  - `accounts` opera em regime de caixa (`accountingBasis: "cash"`, sem pendentes); `totalBalance`
+    desconsidera contas marcadas como `excludeFromBalance`.
+  - `metrics.projected` parte do saldo atual das contas incluídas no saldo total e soma movimentos
+    ainda pendentes da pessoa administradora até o período consultado, descontando alocações já
+    pagas de faturas (`invoice_payment_allocations`) para não subtrair uma fatura duas vezes.
+  - `paymentStatus` separa receitas e despesas do período entre `confirmed` (no cartão, fatura
+    `paid`) e `pending`.
+- **Origens excluídas e reduções:**
+  - Pagamentos que quitam gastos já contados (`invoicePayment`, `recordedDebtPayment`) e
+    `accountBalanceAdjustment` não entram nos totais de receita e despesa.
+  - `personSettlement` não entra em `metrics`, `projected` nem `peopleExpenses`.
+  - Estornos e ajustes positivos de fatura (`isExpenseReduction`) reduzem `expenses` em vez de
+    somar em `income`.
+  - Contas com `excludeFromBalance` ficam fora de `metrics`, `history`, `projected`,
+    `accounts.totalBalance` e `peopleExpenses`, mas continuam consideradas em `paymentStatus`,
+    `expenseDistribution` e `categoryBreakdown`.
+  - `categoryBreakdown` agrupa subcategorias na categoria pai.
+
+## Painel Precisa de atenção
+
+`GET /dashboard/attention?period=YYYY-MM` reúne cinco fontes independentes (janela de alerta de
+**7 dias**, `dashboardAttentionDueSoonDays = 7`, usando a data atual no Brasil):
+
+| Fonte (`kind`) | O que entra | Gravidade (`severity`) |
+| --- | --- | --- |
+| `invoice` | Faturas do período ainda não pagas com saldo restante > 0 e vencimento em até 7 dias ou vencidas. | `critical` (vencida ou `< 0` dias) · `warning` (`0`–`7` dias) |
+| `bill` | Contas a pagar do período ainda pendentes com vencimento em até 7 dias ou vencidas. | `critical` (vencida ou `< 0` dias) · `warning` (`0`–`7` dias) |
+| `task` | Tarefas ativas (`notes` com `kind = "task"`) não concluídas com prazo até `hoje + 7 dias`, incluindo atrasadas de qualquer mês. | `critical` (atrasada) · `warning` (`0`–`7` dias) |
+| `budget` | Orçamentos do período fora de `onTrack`. | `warning` (`exceeded`) · `info` (`warning` e `reached`) |
+| `inbox` | Um item consolidado quando há capturas pendentes na Caixa de entrada (`pendingCount > 0`). | `info` |
+
+- **Ordenação:** gravidade (`critical` → `warning` → `info`), depois `daysUntilDue` crescente (mais
+  atrasado ou mais próximo primeiro) e, em empate, maior `amount`.
+- **Resiliência:** as 5 fontes rodam com `Promise.allSettled`. Se alguma fonte falhar, a resposta
+  mantém as demais e informa os tipos indisponíveis em `unavailableSources`; só retorna `500` se
+  todas falharem.
+- **Apresentação:** a API retorna todos os itens encontrados; o widget web inicia recolhido em 4
+  itens com botão para expandir.
+
+## Contrato HTTP
+
+Todas as rotas exigem sessão autenticada, filtram por usuário e respondem `{ data, error: null }`.
+
+| Rota | Uso |
+| --- | --- |
+| `GET /dashboard/snapshot?period=YYYY-MM` | Agrega os 6 blocos financeiros principais do mês. |
+| `GET /dashboard?period=YYYY-MM` | Métricas do mês (`income`, `expenses`, `balance`, `projected`) e histórico de 6 meses. |
+| `GET /dashboard/accounts?period=YYYY-MM` | Saldo em caixa das contas ativas e `totalBalance`. |
+| `GET /dashboard/payment-status?period=YYYY-MM` | Receitas e despesas confirmadas × pendentes. |
+| `GET /dashboard/expense-distribution?period=YYYY-MM` | Distribuição de despesas por condição e meio de pagamento. |
+| `GET /dashboard/category-breakdown?period=YYYY-MM` | Totais de receitas e despesas agrupados por categoria pai. |
+| `GET /dashboard/people-expenses?period=YYYY-MM` | Despesas do mês por pessoa (incluindo rateios). |
+| `GET /dashboard/attention?period=YYYY-MM` | Itens urgentes e `unavailableSources`. |
+| `GET /dashboard/preferences` | Ordem e visibilidade dos 21 widgets. |
+| `PUT /dashboard/preferences` | Salva `order` e `hidden` (sem duplicatas, schema estrito). |
+| `DELETE /dashboard/preferences` | Restaura a configuração padrão dos widgets. |
+
+A tabela `dashboard_preferences` (`user_id` PK) foi criada na migration `0000_initial_schema`.
+
+## Verificação
+
+```bash
+pnpm test
+```
+
+Os testes em `packages/domain/src/dashboard.test.ts`,
+`apps/api/src/services/dashboard.service.test.ts` e
+`apps/web/src/features/dashboard/dashboard.presentation.test.ts` verificam regras contábeis,
+projeção com pagamento de faturas, normalização de widgets e priorização/resiliência do painel
+**Precisa de atenção**.
