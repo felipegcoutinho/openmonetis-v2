@@ -7,6 +7,18 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+### Adicionado
+
+- Releases: suporte a versões beta `X.Y.Z-beta.N` com canal isolado no Docker, GitHub Pre-release,
+  instaladores (`OPENMONETIS_CHANNEL=beta`) e aviso de atualizações na tela Novidades.
+- API: campo `isPrerelease` em `GET /releases` e suporte a versões `-beta.N` no contrato `SemanticVersion`.
+
+### Notas de atualização
+
+- API: `GET /releases` passa a incluir `isPrerelease` em cada item e `SemanticVersion` passa a
+  aceitar versões `X.Y.Z-beta.N`. Clientes com validação estrita devem aceitar o novo campo e o
+  formato de pré-release.
+
 ## [0.21.0] - 2026-11-28
 
 Chega a tela de Dívidas, com juros e multa na baixa de contas vencidas, pagamentos parciais e

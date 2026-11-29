@@ -6,7 +6,9 @@ repository_url="${OPENMONETIS_REPOSITORY_URL:-https://github.com/felipegcoutinho
 install_directory="${OPENMONETIS_INSTALL_DIR:-${PWD}/openmonetis}"
 public_url="${OPENMONETIS_URL:-http://localhost:7002}"
 requested_version="${OPENMONETIS_VERSION:-}"
-semantic_version_pattern='^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)$'
+release_channel="${OPENMONETIS_CHANNEL:-stable}"
+stable_version_pattern='^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)$'
+semantic_version_pattern='^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)(-beta[.]([1-9][0-9]*))?$'
 
 fail() {
   printf 'OpenMonetis installation failed: %s\n' "$1" >&2
@@ -24,26 +26,55 @@ if [[ -e "${install_directory}" ]]; then
   fail "${install_directory} already exists. Choose another location with OPENMONETIS_INSTALL_DIR."
 fi
 
+if [[ "${release_channel}" != "stable" && "${release_channel}" != "beta" ]]; then
+  fail "OPENMONETIS_CHANNEL must be 'stable' or 'beta'."
+fi
+
 list_published_versions() {
+  local pattern="$1"
   git ls-remote --tags --refs "${repository_url}" 'v*' |
-    awk -v pattern="${semantic_version_pattern}" '{
+    awk -v pattern="${pattern}" '{
       version = $2
       sub("^refs/tags/v", "", version)
       if (version ~ pattern) print version
     }'
 }
 
-published_versions="$(list_published_versions)" || fail "Could not list the published versions."
+select_latest_version() {
+  awk 'NF == 0 { next } {
+    version = $0
+    core = version
+    beta = 0
+    is_stable = 1
+    idx = index(version, "-beta.")
+    if (idx > 0) {
+      core = substr(version, 1, idx - 1)
+      beta = substr(version, idx + 6) + 0
+      is_stable = 0
+    }
+    split(core, parts, ".")
+    printf "%d\t%d\t%d\t%d\t%d\t%s\n", parts[1] + 0, parts[2] + 0, parts[3] + 0, is_stable, beta, version
+  }' | sort -t "$(printf '\t')" -k1,1n -k2,2n -k3,3n -k4,4n -k5,5n | tail -n 1 | awk -F '\t' '{ print $6 }'
+}
 
 if [[ -n "${requested_version}" ]]; then
   version="${requested_version#v}"
   [[ "${version}" =~ ${semantic_version_pattern} ]] ||
-    fail "OPENMONETIS_VERSION must be a published version such as 0.12.0."
+    fail "OPENMONETIS_VERSION must be a published version such as 0.21.0 or 0.22.0-beta.1 (or use OPENMONETIS_CHANNEL=beta for the latest beta)."
+  published_versions="$(list_published_versions "${semantic_version_pattern}")" || fail "Could not list the published versions."
   printf '%s\n' "${published_versions}" | awk -v version="${version}" '$0 == version { found = 1 } END { exit !found }' ||
     fail "Version ${version} was not found in the published releases."
 else
-  version="$(printf '%s\n' "${published_versions}" | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)"
+  lookup_pattern="${stable_version_pattern}"
+  if [[ "${release_channel}" == "beta" ]]; then
+    lookup_pattern="${semantic_version_pattern}"
+  fi
+  published_versions="$(list_published_versions "${lookup_pattern}")" || fail "Could not list the published versions."
+  version="$(printf '%s\n' "${published_versions}" | select_latest_version)"
   [[ -n "${version}" ]] || fail "No published version was found."
+  if [[ "${release_channel}" == "beta" && "${version}" != *-beta.* ]]; then
+    printf 'Note: no beta pre-release is newer than the current stable release; installing %s.\n' "${version}"
+  fi
 fi
 
 printf 'Cloning OpenMonetis %s into %s...\n' "${version}" "${install_directory}"
@@ -103,4 +134,7 @@ printf 'Pulling images and starting OpenMonetis...\n'
 
 printf '\nOpenMonetis %s is ready at %s\n' "${version}" "${public_url}"
 printf 'Installation directory: %s\n' "${install_directory}"
-printf 'To update, read the upgrade notes, back up your data, check out the new vX.Y.Z tag and set the same OPENMONETIS_VERSION.\n'
+if [[ "${version}" == *-beta.* ]]; then
+  printf 'Note: you installed a beta pre-release. Back up your database before upgrading or returning to a previous stable version.\n'
+fi
+printf 'To update, read the upgrade notes, back up your data, check out the new release tag and set the same OPENMONETIS_VERSION.\n'

@@ -21,6 +21,8 @@ jobs:
     name: Validate release metadata
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      is_prerelease: ${{ steps.validate.outputs.is_prerelease }}
 
     steps:
       - name: Checkout repository
@@ -29,10 +31,18 @@ jobs:
           fetch-depth: 0
 
       - name: Validate tag, packages and changelog
+        id: validate
         run: |
-          git fetch origin main
           test "$(git cat-file -t "refs/tags/$GITHUB_REF_NAME")" = tag
-          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          if [[ "$GITHUB_REF_NAME" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-beta\.[1-9][0-9]*$ ]]; then
+            echo "is_prerelease=true" >> "$GITHUB_OUTPUT"
+            git fetch origin beta
+            git merge-base --is-ancestor "$GITHUB_SHA" origin/beta
+          else
+            echo "is_prerelease=false" >> "$GITHUB_OUTPUT"
+            git fetch origin main
+            git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          fi
           node scripts/validate-release.mjs --tag "$GITHUB_REF_NAME"
 
   quality:
@@ -85,10 +95,11 @@ jobs:
           flavor: latest=false
           tags: |
             type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=semver,pattern={{major}}
+            type=semver,pattern={{major}}.{{minor}},enable=${{ needs.release-metadata.outputs.is_prerelease != 'true' }}
+            type=semver,pattern={{major}},enable=${{ needs.release-metadata.outputs.is_prerelease != 'true' }}
             type=sha
-            type=raw,value=latest
+            type=raw,value=latest,enable=${{ needs.release-metadata.outputs.is_prerelease != 'true' }}
+            type=raw,value=beta,enable=${{ needs.release-metadata.outputs.is_prerelease == 'true' }}
 
       - name: Build and push image by digest
         id: build
@@ -122,7 +133,9 @@ jobs:
 
   publish:
     name: Publish ${{ matrix.target }} manifest
-    needs: build
+    needs:
+      - release-metadata
+      - build
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -163,16 +176,18 @@ jobs:
           flavor: latest=false
           tags: |
             type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=semver,pattern={{major}}
+            type=semver,pattern={{major}}.{{minor}},enable=${{ needs.release-metadata.outputs.is_prerelease != 'true' }}
+            type=semver,pattern={{major}},enable=${{ needs.release-metadata.outputs.is_prerelease != 'true' }}
             type=sha
-            type=raw,value=latest
+            type=raw,value=latest,enable=${{ needs.release-metadata.outputs.is_prerelease != 'true' }}
+            type=raw,value=beta,enable=${{ needs.release-metadata.outputs.is_prerelease == 'true' }}
 
       - name: Publish multi-platform manifest
         working-directory: ${{ runner.temp }}/digests
         env:
           IMAGE: ghcr.io/${{ github.repository_owner }}/openmonetis-${{ matrix.target }}
           IMAGE_TAGS: ${{ steps.metadata.outputs.tags }}
+          IS_PRERELEASE: ${{ needs.release-metadata.outputs.is_prerelease }}
         run: |
           shopt -s nullglob
           digests=(*)
@@ -182,11 +197,33 @@ jobs:
             [[ "$digest" =~ ^[0-9a-f]{64}$ ]] || exit 1
             sources+=("$IMAGE@sha256:$digest")
           done
+          VERSION="${GITHUB_REF_NAME#v}"
+          has_version=false
+          has_latest=false
+          has_beta=false
           tags=()
           while IFS= read -r tag; do
-            if [[ -n "$tag" ]]; then tags+=(--tag "$tag"); fi
+            if [[ -z "$tag" ]]; then continue; fi
+            suffix="${tag#"$IMAGE:"}"
+            [[ "$tag" == "$IMAGE:$suffix" ]] || { echo "Unexpected image reference: $tag" >&2; exit 1; }
+            if [[ "$suffix" == "$VERSION" ]]; then has_version=true; fi
+            if [[ "$suffix" == "latest" ]]; then has_latest=true; fi
+            if [[ "$suffix" == "beta" ]]; then has_beta=true; fi
+            if [[ "$IS_PRERELEASE" == "true" ]]; then
+              if [[ "$suffix" != "$VERSION" && "$suffix" != "beta" && "$suffix" != sha-* ]]; then
+                echo "Refusing unexpected tag for beta release: $tag" >&2
+                exit 1
+              fi
+            fi
+            tags+=(--tag "$tag")
           done <<< "$IMAGE_TAGS"
           test "${#tags[@]}" -gt 0
+          [[ "$has_version" == "true" ]] || { echo "Missing version tag $VERSION" >&2; exit 1; }
+          if [[ "$IS_PRERELEASE" == "true" ]]; then
+            [[ "$has_beta" == "true" && "$has_latest" == "false" ]] || { echo "Invalid tag set for beta release" >&2; exit 1; }
+          else
+            [[ "$has_latest" == "true" && "$has_beta" == "false" ]] || { echo "Invalid tag set for stable release" >&2; exit 1; }
+          fi
           docker buildx imagetools create "${tags[@]}" "${sources[@]}"
 
       - name: Verify published platforms
@@ -199,7 +236,9 @@ jobs:
 
   github-release:
     name: Create GitHub Release
-    needs: publish
+    needs:
+      - release-metadata
+      - publish
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -225,4 +264,15 @@ jobs:
       - name: Create release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file release-notes.md --verify-tag
+          IS_PRERELEASE: ${{ needs.release-metadata.outputs.is_prerelease }}
+        run: |
+          args=(
+            release create "$GITHUB_REF_NAME"
+            --title "$GITHUB_REF_NAME"
+            --notes-file release-notes.md
+            --verify-tag
+          )
+          if [[ "$IS_PRERELEASE" == "true" ]]; then
+            args+=(--prerelease)
+          fi
+          gh "${args[@]}"

@@ -321,6 +321,27 @@ O migrator aplica migrations forward-only antes da API. Reverter apenas a tag da
 schema. Se uma versão anterior não for compatível com o schema novo, a recuperação exige uma versão
 corretiva ou a restauração consciente de um backup.
 
+## Testando versões beta
+
+Pré-releases beta (`X.Y.Z-beta.N`) permitem validar novidades antes do lançamento estável sem
+afetar quem usa o canal estável (`latest` ou tags `X.Y.Z`).
+
+- **Nova instalação em beta:** execute o instalador com `OPENMONETIS_CHANNEL=beta` (última beta) ou
+  `OPENMONETIS_VERSION=0.22.0-beta.1` (versão específica).
+- **Migrar de estável para beta:** faça backup do banco e do storage, faça checkout da tag
+  `vX.Y.Z-beta.N`, defina `OPENMONETIS_VERSION=X.Y.Z-beta.N` no `.env` e execute
+  `docker compose pull && docker compose up -d`. Evite usar a tag flutuante `OPENMONETIS_VERSION=beta`
+  no `.env`: ela só é atualizada em pré-releases e não avança automaticamente para a versão estável
+  quando o ciclo beta é promovido.
+- **Migrar da beta para a próxima estável:** quando a `X.Y.Z` oficial sair, faça checkout da tag
+  `vX.Y.Z`, atualize `OPENMONETIS_VERSION=X.Y.Z` e rode `docker compose pull && docker compose up -d`.
+- **Voltar da beta para a estável anterior:** se a beta não incluiu migrations de banco, basta
+  retornar o checkout e `OPENMONETIS_VERSION` para a tag estável anterior. Se houve migration,
+  restaure o backup feito antes de entrar na beta antes de subir a versão anterior.
+- **Instância beta paralela (recomendado para não tocar na produção):** instale em outro diretório
+  definindo valores exclusivos para `OPENMONETIS_PROJECT_NAME`, `APP_PORT` e `DB_HOST_PORT` no
+  `.env` (por exemplo `openmonetis-beta`, `7012` e `7010`).
+
 ## Verificação pós-deploy
 
 - o web responde pela origem HTTPS pública;

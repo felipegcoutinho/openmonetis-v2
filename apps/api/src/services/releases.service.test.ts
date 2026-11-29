@@ -50,6 +50,10 @@ test("releases sort numerically, preserve upgrade notes and isolate seen state",
   );
   assert.equal(result.updateAvailable, true);
   assert.equal(result.hasUnseenCurrentRelease, true);
+  assert.equal(
+    result.releases.every((r) => r.isPrerelease === false),
+    true,
+  );
   assert.deepEqual(result.releases.find((r) => r.isCurrent)?.upgradeNotes, [
     "Review configuration",
   ]);
@@ -113,3 +117,49 @@ for (const method of ["listCatalog", "findLatestPublished", "hasSeen", "markSeen
       (actual) => actual === error,
     );
   });
+
+test("beta releases sort with pre-release precedence, expose isPrerelease and detect newer betas or stable", async () => {
+  const catalog: ReleaseCatalogEntry[] = ["0.21.0", "0.22.0-beta.1", "0.22.0-beta.2"].map(
+    (version) => ({
+      version,
+      date: "2026-12-05",
+      summary: version,
+      sections: [],
+    }),
+  );
+  let latest: PublishedRelease | null = {
+    version: "0.22.0-beta.2",
+    url: "https://example.test/v0.22.0-beta.2",
+  };
+  const seen = new Set<string>();
+  const service = createReleasesService({
+    currentVersion: "0.22.0-beta.1",
+    releasesUrl: "https://example.test/releases",
+    listCatalog: async () => catalog,
+    findLatestPublished: async () => latest,
+    hasSeen: async (user, version) => seen.has(`${user}:${version}`),
+    markSeen: async (user, version) => {
+      seen.add(`${user}:${version}`);
+    },
+  });
+
+  const betaUpdate = await service.list("owner");
+  assert.deepEqual(
+    betaUpdate.releases.map((r) => [r.version, r.isPrerelease, r.isCurrent]),
+    [
+      ["0.22.0-beta.2", true, false],
+      ["0.22.0-beta.1", true, true],
+      ["0.21.0", false, false],
+    ],
+  );
+  assert.equal(betaUpdate.updateAvailable, true);
+  assert.equal(betaUpdate.latestVersion, "0.22.0-beta.2");
+
+  latest = { version: "0.22.0", url: "https://example.test/v0.22.0" };
+  const stableUpdate = await service.list("owner");
+  assert.equal(stableUpdate.updateAvailable, true);
+  assert.equal(stableUpdate.latestVersion, "0.22.0");
+
+  await service.markSeen("0.22.0-beta.1", { seen: true }, "owner");
+  assert.equal((await service.list("owner")).hasUnseenCurrentRelease, false);
+});

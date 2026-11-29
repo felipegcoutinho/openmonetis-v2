@@ -1,8 +1,10 @@
 # Versionamento e publicação
 
-O OpenMonetis usa versões estáveis no formato `MAJOR.MINOR.PATCH`. A versão raiz é a referência da
-release e deve permanecer igual em todos os `package.json` do workspace, no badge do `README.md` e
-na entrada correspondente do `CHANGELOG.md`.
+O OpenMonetis usa versões estáveis no formato `MAJOR.MINOR.PATCH` na `main` e pré-releases beta no
+formato `MAJOR.MINOR.PATCH-beta.N` na branch `beta`. A versão raiz é a referência da release e deve
+permanecer igual em todos os `package.json` do workspace, no badge do `README.md` (escapando `-`
+como `--` no shields.io em pré-releases), em `OPENMONETIS_VERSION` no `.env.example` e na entrada
+correspondente do `CHANGELOG.md`.
 
 ## Concluir cada mudança
 
@@ -49,16 +51,39 @@ alterações pendentes antes de preparar a release; não as misture ao commit de
 1. Revise o conjunto de commits desde a última versão e escolha o incremento pelo maior impacto
    conforme o Versionamento Semântico.
 2. Atualize todos os `package.json` do workspace.
-3. Mova as mudanças de `Unreleased` para `## [X.Y.Z] - YYYY-MM-DD` no changelog e escreva um resumo
-   curto antes das seções, de duas a três frases, preservando as referências `(#N, @autor)`.
-4. Atualize o badge de versão do README e `OPENMONETIS_VERSION` no `.env.example`.
+3. No `CHANGELOG.md`:
+   - Em **versão beta** (branch `beta`): mova `Unreleased` para `## [X.Y.Z-beta.N] - YYYY-MM-DD` com
+     resumo curto de duas a três frases, preservando referências `(#N, @autor)`.
+   - Em **versão estável** (branch `main`): mova `Unreleased` e consolide eventuais seções
+     `X.Y.Z-beta.N` trazidas da `beta` em uma única entrada `## [X.Y.Z] - YYYY-MM-DD`, removendo as
+     seções beta intermediárias e correções de bugs que existiram somente durante o ciclo beta.
+4. Atualize o badge de versão do README (usando `--` no lugar de `-` na URL do badge em betas) e
+   `OPENMONETIS_VERSION` no `.env.example`.
 5. Valide o conjunto final com `pnpm release:check`, `pnpm check`, `pnpm test:coverage`,
    `pnpm build`, `pnpm test:integration` e `pnpm test:e2e`. `test:coverage` executa a suíte de
    `pnpm test` e verifica os limites de cobertura. Prepare os ambientes isolados conforme
    [o guia de testes](testing.md); falhas ou verificações obrigatórias sem execução impedem a
    publicação. O workflow de publicação repete a CI completa.
 6. Crie o commit de preparação da versão, incluindo somente os metadados e o changelog consolidado.
-7. Envie os commits para `main` e aguarde a CI do mesmo SHA passar antes de criar e enviar a tag.
+7. Envie os commits para a branch correspondente (`main` para estável, `beta` para pré-release) e
+   aguarde a CI do mesmo SHA passar antes de criar e enviar a tag.
+
+## Versões beta
+
+Pré-releases beta seguem o formato `X.Y.Z-beta.N` (com `N >= 1`) e são publicadas exclusivamente a
+partir da branch `beta`, mantendo a `main` estável para produção e hotfixes.
+
+- **Migrations em beta são imutáveis depois de publicadas:** uma migration incluída em uma tag
+  `vX.Y.Z-beta.N` não deve ser editada in-place; ajustes posteriores entram como novas migrations
+  incrementais para garantir a transição direta `beta.1 -> beta.2 -> X.Y.Z`.
+- **Promoção para estável:** ao encerrar o ciclo beta, faça merge da `beta` na `main`, consolide o
+  changelog na entrada `## [X.Y.Z] - YYYY-MM-DD`, publique `vX.Y.Z` a partir da `main` e realinhe a
+  branch `beta` com a `main` para o próximo ciclo.
+- **Hotfix durante o beta:** correções urgentes podem ser publicadas normalmente na `main` (ex.:
+  `v0.21.1`) e depois integradas na `beta`. Evite migrations em hotfixes na `main` enquanto houver
+  migrations novas na `beta`; se for inevitável e houver colisão de numeração ao fazer merge,
+  renumere a migration ainda não promovida na `beta` tornando-a idempotente (`IF NOT EXISTS`) ou
+  documente a necessidade de restaurar backup/recriar o banco de testes nas notas da próxima beta.
 
 ## Notas de atualização
 
@@ -84,30 +109,39 @@ imagens, apresentadas em `GET /releases` como `upgradeNotes` e exibidas separada
 Antes de publicar, confira os quatro assuntos mesmo que só parte deles exija ações. Versões antigas
 sem essa seção continuam sendo aceitas; o leitor retorna uma lista vazia de notas.
 
-Os instaladores clonam a tag `vX.Y.Z` da versão instalada e gravam a mesma versão em
-`OPENMONETIS_VERSION`. Por isso, uma versão só fica disponível para novas instalações depois que a
-tag é publicada, e o `.env.example` de cada tag precisa apontar para a própria versão;
-`pnpm release:check` recusa a divergência.
+Os instaladores clonam a tag publicada da versão instalada e gravam a mesma versão em
+`OPENMONETIS_VERSION`. Por padrão, eles escolhem sempre a última versão estável `vX.Y.Z`; para
+instalar pré-releases, use `OPENMONETIS_VERSION=X.Y.Z-beta.N` ou `OPENMONETIS_CHANNEL=beta`. Por
+isso, uma versão só fica disponível para novas instalações depois que a tag é publicada, e o
+`.env.example` de cada tag precisa apontar para a própria versão; `pnpm release:check` recusa a
+divergência.
 
 ## Publicar
 
-A publicação só é iniciada por uma tag anotada `vX.Y.Z` que aponte para o commit validado na
-`main`. O workflow verifica que a referência é uma tag anotada, confirma que o commit pertence à
-história da `main`, repete a CI e confere os metadados novamente. Cada imagem é compilada
-separadamente em runners nativos `ubuntu-24.04` (AMD64) e `ubuntu-24.04-arm` (ARM64), sem QEMU,
-com cache independente por imagem e arquitetura.
+A publicação só é iniciada por uma tag anotada `vX.Y.Z` (na `main`) ou `vX.Y.Z-beta.N` (na `beta`)
+que aponte para o commit validado na respectiva branch. O workflow verifica que a referência é uma
+tag anotada, confirma que o commit pertence à história da branch esperada, repete a CI e confere os
+metadados novamente. Cada imagem é compilada separadamente em runners nativos `ubuntu-24.04`
+(AMD64) e `ubuntu-24.04-arm` (ARM64), sem QEMU, com cache independente por imagem e arquitetura.
 
-Os oito builds (API, web, migrator e `ai`, em duas arquiteturas) enviam imagens ao GHCR somente por digest. Depois que todos concluem com sucesso,
-o workflow reúne os dois digests de cada imagem em um manifesto, publica as tags `X.Y.Z`, `X.Y`,
-`X`, `sha-<commit>` e `latest` e verifica as duas arquiteturas. Uma falha de build impede a
-atualização das tags de todas as imagens. A publicação dos quatro manifestos não é uma operação
-atômica do registry; falhas nessa etapa precisam ser verificadas antes de atualizar uma instalação.
-A GitHub Release só é criada após os quatro manifestos serem publicados e verificados, com as notas
-extraídas do changelog.
+Os oito builds (API, web, migrator e `ai`, em duas arquiteturas) enviam imagens ao GHCR somente por
+digest. Depois que todos concluem com sucesso, o workflow reúne os dois digests de cada imagem em
+um manifesto e verifica as duas arquiteturas:
+
+- **Versão estável (`vX.Y.Z`):** publica as tags `X.Y.Z`, `X.Y`, `X`, `sha-<commit>` e `latest`, e
+  cria uma GitHub Release oficial.
+- **Versão beta (`vX.Y.Z-beta.N`):** publica apenas as tags `X.Y.Z-beta.N`, `beta` e `sha-<commit>`
+  (sem alterar `latest`, `X.Y` ou `X`), e cria a GitHub Release marcada como pré-release
+  (`--prerelease`).
+
+Uma falha de build impede a atualização das tags de todas as imagens. A publicação dos quatro
+manifestos não é uma operação atômica do registry; falhas nessa etapa precisam ser verificadas antes
+de atualizar uma instalação. A GitHub Release só é criada após os quatro manifestos serem publicados
+e verificados, com as notas extraídas do changelog.
 
 ```bash
-git tag -a v0.1.0 -m "v0.1.0"
-git push origin v0.1.0
+git tag -a v0.22.0 -m "OpenMonetis 0.22.0"
+git push origin v0.22.0
 ```
 
 Criar ou enviar uma tag publica artefatos externos. Essa ação exige autorização explícita do
@@ -117,6 +151,11 @@ mantenedor e não faz parte da preparação normal de uma versão.
 
 A API lê a versão do próprio pacote e o changelog distribuído com a imagem. O cliente web consulta
 `GET /releases`; ele não lê `package.json`, não analisa Markdown e não consulta o GitHub diretamente.
-O estado de leitura do aviso da versão atual é salvo por usuário pela API. A consulta à release mais
-recente no GitHub possui timeout, cache e fallback, por isso uma instalação sem acesso à internet
-continua funcional.
+O estado de leitura do aviso da versão atual é salvo por usuário pela API.
+
+Instâncias em versão estável consultam apenas a última release estável no GitHub (`/releases/latest`)
+e nunca recebem aviso para atualizar para uma pré-release. Instâncias rodando uma versão beta
+consultam as releases publicadas no canal para avisar tanto sobre novas betas (`0.22.0-beta.2`)
+quanto sobre a promoção para a estável (`0.22.0`), com fallback para `/releases/latest`. Todas as
+consultas possuem timeout, cache e fallback, por isso uma instalação sem acesso à internet continua
+funcional.

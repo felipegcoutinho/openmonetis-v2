@@ -1,4 +1,8 @@
-import { compareSemanticVersions, type ReleaseSectionType } from "@openmonetis/domain/releases";
+import {
+  compareSemanticVersions,
+  isPrereleaseVersion,
+  type ReleaseSectionType,
+} from "@openmonetis/domain/releases";
 import type {
   MarkReleaseSeenInput,
   MarkReleaseSeenOutput,
@@ -51,6 +55,7 @@ export function createReleasesService(
         ...release,
         upgradeNotes: release.upgradeNotes ?? [],
         isCurrent: release.version === repository.currentVersion,
+        isPrerelease: isPrereleaseVersion(release.version),
       }));
 
     return {

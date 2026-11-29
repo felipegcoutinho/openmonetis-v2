@@ -60,3 +60,40 @@ Versão anterior.
   assert.deepEqual(releases[1].upgradeNotes, []);
   assert.equal(releases[1].summary, "Versão anterior.");
 });
+
+test("parseChangelog reads beta pre-release sections alongside stable releases", () => {
+  const releases = parseChangelog(`# Changelog
+
+## [Unreleased]
+
+## [0.22.0-beta.2] - 2026-12-08
+
+Correções nos testes da prévia.
+
+### Corrigido
+
+- Metas: cálculo ajustado.
+
+## [0.22.0-beta.1] - 2026-12-05
+
+Primeira prévia de metas.
+
+### Adicionado
+
+- Metas: nova tela.
+
+### Notas de atualização
+
+- Banco: faça backup antes de testar a beta.
+
+## [0.21.0] - 2026-11-28
+
+Versão estável anterior.
+`);
+
+  assert.deepEqual(
+    releases.map((release) => release.version),
+    ["0.22.0-beta.2", "0.22.0-beta.1", "0.21.0"],
+  );
+  assert.deepEqual(releases[1].upgradeNotes, ["Banco: faça backup antes de testar a beta."]);
+});

@@ -17,7 +17,7 @@ do PostgreSQL com `openssl rand -hex 32` e os demais segredos com `openssl rand 
 | Variável | Descrição |
 | --- | --- |
 | `OPENMONETIS_PROJECT_NAME` | Nome do projeto Compose e prefixo dos recursos criados. |
-| `OPENMONETIS_VERSION` | Versão das imagens oficiais, alinhada à tag do checkout (`0.12.0` com `v0.12.0`). Os instaladores gravam a versão instalada; para escolher uma versão publicada, defina a variável antes de executá-los. Evite `latest` em produção. |
+| `OPENMONETIS_VERSION` | Versão das imagens oficiais, alinhada à tag do checkout (`0.21.0` com `v0.21.0`, ou `0.22.0-beta.1` com `v0.22.0-beta.1`). Os instaladores gravam a versão instalada; para escolher uma versão publicada, defina a variável antes de executá-los (ou use `OPENMONETIS_CHANNEL=beta` para a pré-release mais recente). Evite tags flutuantes (`latest` e `beta`) no `.env`. |
 | `APP_PORT` | Porta do host que publica o cliente web. Ao alterá-la, ajuste também as URLs públicas. |
 | `COMPOSE_PROFILES` | Profiles opcionais do Compose ativados por padrão (por exemplo `ai`, para subir o serviço `openmonetis-ai` sem passar `--profile ai`). |
 

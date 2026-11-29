@@ -18,6 +18,7 @@ import { releasesQueryOptions } from "../releases.queries";
 
 export function ChangelogPage() {
   const releasesQuery = useQuery(releasesQueryOptions());
+  const currentRelease = releasesQuery.data?.releases.find((release) => release.isCurrent);
 
   return (
     <ProtectedRoute>
@@ -64,6 +65,26 @@ export function ChangelogPage() {
 
           {releasesQuery.data ? (
             <div className="grid grid-cols-1 gap-5 wrap-anywhere">
+              {currentRelease?.isPrerelease ? (
+                <Card className="border-border bg-muted/40">
+                  <CardContent>
+                    <div className="flex w-full max-w-4xl flex-col gap-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant="secondary">Canal beta</Badge>
+                        <p className="font-medium text-sm">
+                          Esta instalação está executando uma versão de testes
+                        </p>
+                      </div>
+                      <p className="text-muted-foreground text-sm">
+                        Versões beta servem para validar novidades antes do lançamento estável.
+                        Mantenha um backup do banco de dados antes de atualizar ou retornar para uma
+                        versão estável anterior.
+                      </p>
+                    </div>
+                  </CardContent>
+                </Card>
+              ) : null}
+
               {releasesQuery.data.updateAvailable &&
               releasesQuery.data.latestVersion &&
               releasesQuery.data.latestReleaseUrl ? (
@@ -104,6 +125,7 @@ export function ChangelogPage() {
                             <span className="font-mono">v{release.version}</span>
                           </CardTitle>
                           {release.isCurrent ? <Badge>Atual</Badge> : null}
+                          {release.isPrerelease ? <Badge variant="secondary">Beta</Badge> : null}
                           <time className="text-muted-foreground text-xs" dateTime={release.date}>
                             {formatReleaseDate(release.date)}
                           </time>

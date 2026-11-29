@@ -45,7 +45,9 @@ export function parseChangelog(contents: string): ReleaseCatalogEntry[] {
 
   for (const line of contents.split(/\r?\n/)) {
     const releaseMatch =
-      /^## \[((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))\] - (\d{4}-\d{2}-\d{2})$/.exec(line);
+      /^## \[((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-beta\.[1-9]\d*)?)\] - (\d{4}-\d{2}-\d{2})$/.exec(
+        line,
+      );
     if (releaseMatch) {
       finishRelease();
       current = {

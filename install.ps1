@@ -16,7 +16,9 @@ $publicUrl = if ($env:OPENMONETIS_URL) {
     "http://localhost:7002"
 }
 $requestedVersion = $env:OPENMONETIS_VERSION
-$semanticVersionPattern = '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$'
+$releaseChannel = if ($env:OPENMONETIS_CHANNEL) { $env:OPENMONETIS_CHANNEL } else { "stable" }
+$stableVersionPattern = '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$'
+$semanticVersionPattern = '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-beta\.([1-9]\d*))?$'
 
 function Assert-Command {
     param([Parameter(Mandatory = $true)][string]$Name)
@@ -84,25 +86,49 @@ if (Test-Path $installDirectory) {
     throw "$installDirectory already exists. Choose another location with OPENMONETIS_INSTALL_DIR."
 }
 
-$publishedVersions = @(
-    & git ls-remote --tags --refs $repositoryUrl "v*" |
-        ForEach-Object { ($_ -split "\s+")[1] -replace "^refs/tags/v", "" } |
-        Where-Object { $_ -match $semanticVersionPattern }
-)
-Assert-LastCommandSucceeded "Published version lookup"
+if ($releaseChannel -ne "stable" -and $releaseChannel -ne "beta") {
+    throw "OPENMONETIS_CHANNEL must be 'stable' or 'beta'."
+}
 
 if ($requestedVersion) {
     $version = $requestedVersion -replace "^v", ""
     if ($version -notmatch $semanticVersionPattern) {
-        throw "OPENMONETIS_VERSION must be a published version such as 0.12.0."
+        throw "OPENMONETIS_VERSION must be a published version such as 0.21.0 or 0.22.0-beta.1 (or use OPENMONETIS_CHANNEL=beta for the latest beta)."
     }
+}
+
+$lookupPattern = if ($requestedVersion -or $releaseChannel -eq "beta") {
+    $semanticVersionPattern
+} else {
+    $stableVersionPattern
+}
+
+$publishedVersions = @(
+    & git ls-remote --tags --refs $repositoryUrl "v*" |
+        ForEach-Object { ($_ -split "\s+")[1] -replace "^refs/tags/v", "" } |
+        Where-Object { $_ -match $lookupPattern }
+)
+Assert-LastCommandSucceeded "Published version lookup"
+
+if ($requestedVersion) {
     if ($publishedVersions -notcontains $version) {
         throw "Version $version was not found in the published releases."
     }
 } else {
-    $version = $publishedVersions | Sort-Object { [version]$_ } -Descending | Select-Object -First 1
+    $version = $publishedVersions |
+        Sort-Object -Descending -Property @(
+            { [int]($_ -split '[\.-]')[0] },
+            { [int]($_ -split '[\.-]')[1] },
+            { [int]($_ -split '[\.-]')[2] },
+            { if ($_ -match '-beta\.(\d+)$') { 0 } else { 1 } },
+            { if ($_ -match '-beta\.(\d+)$') { [int]$Matches[1] } else { 0 } }
+        ) |
+        Select-Object -First 1
     if (-not $version) {
         throw "No published version was found."
+    }
+    if ($releaseChannel -eq "beta" -and $version -notmatch '-beta\.') {
+        Write-Host "Note: no beta pre-release is newer than the current stable release; installing $version."
     }
 }
 
@@ -142,4 +168,7 @@ try {
 Write-Host ""
 Write-Host "OpenMonetis $version is ready at $publicUrl"
 Write-Host "Installation directory: $installDirectory"
-Write-Host "To update, read the upgrade notes, back up your data, check out the new vX.Y.Z tag and set the same OPENMONETIS_VERSION."
+if ($version -match '-beta\.') {
+    Write-Host "Note: you installed a beta pre-release. Back up your database before upgrading or returning to a previous stable version."
+}
+Write-Host "To update, read the upgrade notes, back up your data, check out the new release tag and set the same OPENMONETIS_VERSION."

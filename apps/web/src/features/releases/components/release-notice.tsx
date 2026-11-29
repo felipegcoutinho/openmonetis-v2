@@ -29,7 +29,11 @@ export function ReleaseNotice({ enabled }: { enabled: boolean }) {
           <Megaphone aria-hidden="true" className="size-3.5" />
         </span>
         <p className="min-w-0 flex-1 truncate text-sm">
-          <span className="font-medium">Novidades da versão {currentRelease.version}</span>
+          <span className="font-medium">
+            {currentRelease.isPrerelease
+              ? `Novidades da beta ${currentRelease.version}`
+              : `Novidades da versão ${currentRelease.version}`}
+          </span>
           <span className="hidden text-muted-foreground md:inline">
             {" "}
             · {currentRelease.summary}

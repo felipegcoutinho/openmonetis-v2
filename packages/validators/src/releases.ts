@@ -3,7 +3,7 @@ import { releaseSectionTypes } from "@openmonetis/domain/releases";
 
 export const SemanticVersionSchema = z
   .string()
-  .regex(/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/)
+  .regex(/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-beta\.[1-9]\d*)?$/)
   .openapi("SemanticVersion");
 
 export const ReleaseSectionOutputSchema = z.object({
@@ -16,6 +16,7 @@ export const ReleaseOutputSchema = z.object({
   date: z.iso.date(),
   summary: z.string().min(1),
   isCurrent: z.boolean(),
+  isPrerelease: z.boolean(),
   sections: z.array(ReleaseSectionOutputSchema),
   upgradeNotes: z.array(z.string().min(1)).optional(),
 });

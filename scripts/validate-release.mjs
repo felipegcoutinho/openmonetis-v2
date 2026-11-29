@@ -16,8 +16,15 @@ const environmentExample = readFileSync(".env.example", "utf8");
 const version = rootPackage.version;
 const tagArgumentIndex = process.argv.indexOf("--tag");
 const tag = tagArgumentIndex >= 0 ? process.argv[tagArgumentIndex + 1] : undefined;
+const semanticVersionPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-beta\.[1-9]\d*)?$/;
+const prereleaseVersionPattern = /-beta\.[1-9]\d*$/;
+const releaseHeadingPattern =
+  /^## \[((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-beta\.[1-9]\d*)?)\] - \d{4}-\d{2}-\d{2}$/m;
+const betaHeadingPattern =
+  /^## \[((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)-beta\.[1-9]\d*)\] - \d{4}-\d{2}-\d{2}$/m;
 
 assertSemanticVersion(version, "package.json");
+const isPrerelease = prereleaseVersionPattern.test(version);
 
 for (const file of workspacePackageFiles) {
   const packageContents = readJson(file);
@@ -30,11 +37,18 @@ if (!new RegExp(`^## \\[${escapeRegex(version)}\\] - \\d{4}-\\d{2}-\\d{2}$`, "m"
   fail(`CHANGELOG.md não possui uma entrada datada para ${version}.`);
 }
 
-const firstReleasedVersion = changelog.match(
-  /^## \[((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))\] - \d{4}-\d{2}-\d{2}$/m,
-)?.[1];
+const firstReleasedVersion = changelog.match(releaseHeadingPattern)?.[1];
 if (firstReleasedVersion !== version) {
   fail(`A versão mais recente do CHANGELOG.md deve ser ${version}.`);
+}
+
+if (!isPrerelease) {
+  const unconsolidatedBeta = changelog.match(betaHeadingPattern)?.[1];
+  if (unconsolidatedBeta) {
+    fail(
+      `CHANGELOG.md ainda possui a seção beta ${unconsolidatedBeta}; consolide as betas antes de preparar a versão estável ${version}.`,
+    );
+  }
 }
 
 const releaseBody = changelog.match(
@@ -48,7 +62,8 @@ if (!releaseSummary) {
   fail(`A versão ${version} precisa de um resumo antes das seções.`);
 }
 
-if (!readme.includes(`version-${version}-`)) {
+const readmeBadgeVersion = version.replaceAll("-", "--");
+if (!readme.includes(`version-${readmeBadgeVersion}-`)) {
   fail(`O badge de versão do README.md não usa ${version}.`);
 }
 
@@ -58,23 +73,23 @@ if (exampleVersion !== version) {
 }
 
 if (tag !== undefined) {
-  if (!/^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(tag)) {
-    fail(`A tag ${tag} não segue o formato vX.Y.Z.`);
+  if (!/^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-beta\.[1-9]\d*)?$/.test(tag)) {
+    fail(`A tag ${tag} não segue o formato vX.Y.Z ou vX.Y.Z-beta.N.`);
   }
   if (tag !== `v${version}`) {
     fail(`A tag ${tag} não corresponde à versão ${version}.`);
   }
 }
 
-console.log(`Metadados da versão ${version} estão consistentes.`);
+console.log(`Metadados da versão ${version}${isPrerelease ? " (beta)" : ""} estão consistentes.`);
 
 function readJson(file) {
   return JSON.parse(readFileSync(file, "utf8"));
 }
 
 function assertSemanticVersion(value, file) {
-  if (typeof value !== "string" || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(value)) {
-    fail(`${file} deve usar uma versão SemVer estável.`);
+  if (typeof value !== "string" || !semanticVersionPattern.test(value)) {
+    fail(`${file} deve usar uma versão SemVer válida (X.Y.Z ou X.Y.Z-beta.N).`);
   }
 }
 

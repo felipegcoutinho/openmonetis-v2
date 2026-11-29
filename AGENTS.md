@@ -189,14 +189,20 @@ escopo.
 ## 15. Versionamento e Releases
 
 - Toda mudança notável entra em `CHANGELOG.md` seguindo Keep a Changelog; versões oficiais usam
-  SemVer estável. Durante o desenvolvimento, cada mudança notável é registrada em `Unreleased` e
-  commitada com seus testes e documentação, sem incrementar a versão.
-- Todos os `package.json` do workspace, a entrada do changelog e o badge do README usam sempre a
-  mesma versão. Validar com `pnpm release:check`.
-- A `main` apenas valida. Imagens e GitHub Releases são publicadas exclusivamente por tags
-  `vX.Y.Z`, conforme `docs/releases.md`.
+  SemVer estável (`X.Y.Z`) na `main` e pré-releases beta (`X.Y.Z-beta.N`) na branch `beta`. Durante
+  o desenvolvimento, cada mudança notável é registrada em `Unreleased` e commitada com seus testes e
+  documentação, sem incrementar a versão.
+- Todos os `package.json` do workspace, a entrada do changelog, `OPENMONETIS_VERSION` no
+  `.env.example` e o badge do README (escapando `-` como `--` em betas) usam sempre a mesma versão.
+  Validar com `pnpm release:check`.
+- `main` e `beta` apenas validam na CI. Imagens e GitHub Releases são publicadas exclusivamente por
+  tags anotadas `vX.Y.Z` (na `main`, atualizando `latest`) ou `vX.Y.Z-beta.N` (na `beta`, com tag
+  Docker `beta` e GitHub Pre-release, sem tocar em `latest`), conforme `docs/releases.md`.
 - O deploy parte de features já commitadas, define a versão pelo conjunto desde a última release,
-  consolida `Unreleased` e cria apenas o commit de preparação da versão antes da publicação.
+  consolida `Unreleased` (e eventuais entradas `-beta.N` ao promover para estável na `main`) e cria
+  apenas o commit de preparação da versão antes da publicação.
+- Migrations já publicadas em uma tag `-beta.N` não devem ser editadas in-place; ajustes entram como
+  novas migrations incrementais.
 - Criar ou enviar uma tag publica artefatos externos e exige um pedido explícito e inequívoco para
   publicar uma versão. Pedidos para criar commit ou fazer push, isoladamente, não autorizam tag,
   imagens ou GitHub Release.
@@ -208,9 +214,10 @@ escopo.
   `$openmonetis-commits`, que deve reler e executar integralmente `commits.md` da raiz do projeto.
   O fluxo revisa, documenta em `Unreleased`, valida e cria commits locais da mudança atual, sem
   alterar a versão nem autorizar push, tag, release ou deploy.
-- A mensagem exata e autônoma **"Execute o deploy"** ativa a skill privada
-  `$openmonetis-deploy`, que deve reler e executar integralmente `deploy.md` da raiz do projeto.
-  Exige features já commitadas; prepara e valida a versão final, faz push e acompanha a publicação.
+- As mensagens exatas e autônomas **"Execute o deploy"** (versão estável na `main`) e
+  **"Execute o deploy beta"** (pré-release na `beta`) ativam a skill privada `$openmonetis-deploy`,
+  que deve reler e executar integralmente `deploy.md` da raiz do projeto. Exigem features já
+  commitadas; preparam e validam a versão, fazem push e acompanham a publicação.
 - A mensagem exata e autônoma **"Execute o cleanup"** ativa a skill privada
   `$openmonetis-cleanup` em modo de diagnóstico, sem alterar ou excluir arquivos.
 - A mensagem exata e autônoma **"Execute o cleanup apply"** ativa `$openmonetis-cleanup` em modo de
