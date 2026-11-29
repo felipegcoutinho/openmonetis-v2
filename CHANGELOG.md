@@ -7,6 +7,12 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+## [0.22.0-beta.1] - 2026-11-29
+
+Primeira pré-release beta do ciclo 0.22.0. Estreia o canal beta isolado no Docker, GitHub
+Pre-release e instaladores, com aviso de atualizações na tela Novidades, além do refinamento visual
+do card Precisa de atenção na Visão geral.
+
 ### Adicionado
 
 - Releases: suporte a versões beta `X.Y.Z-beta.N` com canal isolado no Docker, GitHub Pre-release,
