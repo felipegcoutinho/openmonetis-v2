@@ -7,6 +7,14 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+## [0.23.0-beta.1] - 2026-12-02
+
+Primeira pré-release beta do ciclo 0.23.0. Acordos parcelados em Dívidas ganham entrada opcional,
+edição individual de parcelas em aberto e integração com o fluxo de caixa, enquanto Despesas
+parceladas passam a aceitar o valor final na antecipação, exibir o término real e filtrar compras
+quitadas. A versão também corrige a soma de subcategorias em Orçamentos e o isolamento dos avisos
+de atualização no canal beta.
+
 ### Adicionado
 
 - Dívidas: acordos parcelados aceitam entrada opcional e edição individual de valor e vencimento
