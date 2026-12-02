@@ -8,12 +8,18 @@ export type InstallmentsSearch = {
   /** Card filter applied to the list only; `all` keeps every payment method. */
   card: string;
   q: string;
+  /** Hides completed purchases from the list without changing the summary or chart. */
+  hideCompleted: boolean;
 };
 
 /** What the URL carries: values equal to the defaults are omitted to keep links short. */
 export type InstallmentsSearchParams = Partial<InstallmentsSearch>;
 
-const defaultInstallmentsSearch: InstallmentsSearch = { card: "all", q: "" };
+const defaultInstallmentsSearch: InstallmentsSearch = {
+  card: "all",
+  q: "",
+  hideCompleted: false,
+};
 const MAX_SEARCH_LENGTH = 160;
 
 /** Old links may still carry `period` or `status`; the report ignores both, so they are dropped. */
@@ -26,6 +32,7 @@ export function validateInstallmentsSearch(
         ? search.card
         : defaultInstallmentsSearch.card,
     q: typeof search.q === "string" ? search.q.slice(0, MAX_SEARCH_LENGTH) : "",
+    hideCompleted: search.hideCompleted === true || search.hideCompleted === "true",
   });
 }
 
@@ -34,6 +41,7 @@ export function resolveInstallmentsSearch(search: InstallmentsSearchParams): Ins
   return {
     card: search.card ?? defaultInstallmentsSearch.card,
     q: search.q ?? defaultInstallmentsSearch.q,
+    hideCompleted: search.hideCompleted ?? defaultInstallmentsSearch.hideCompleted,
   };
 }
 
@@ -41,6 +49,7 @@ export function compactInstallmentsSearch(search: InstallmentsSearch): Installme
   return {
     card: search.card === defaultInstallmentsSearch.card ? undefined : search.card,
     q: search.q || undefined,
+    hideCompleted: search.hideCompleted ? true : undefined,
   };
 }
 

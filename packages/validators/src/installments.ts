@@ -47,6 +47,7 @@ export const InstallmentOutputSchema = z
     id: z.uuid(),
     installmentNumber: z.number().int().positive(),
     period: periodSchema,
+    originalPeriod: periodSchema.nullable(),
     purchaseDate: z.iso.date(),
     amount: moneySchema,
     dueDate: z.iso.date().nullable(),
@@ -78,6 +79,7 @@ export const InstallmentGroupOutputSchema = z
     nextDueDate: z.iso.date().nullable(),
     nextPeriod: periodSchema.nullable(),
     endPeriod: periodSchema.nullable(),
+    originalEndPeriod: periodSchema.nullable(),
     status: z.enum(installmentSeriesStatuses),
     personId: z.uuid(),
     personName: z.string(),
@@ -284,8 +286,13 @@ export const CreateInstallmentAnticipationInputSchema = z
       .max(60)
       .refine((ids) => new Set(ids).size === ids.length, "Installment IDs must be unique"),
     targetPeriod: periodSchema,
-    discount: z.number().finite().nonnegative().multipleOf(0.01).max(999_999_999.99).default(0),
+    discount: z.number().finite().nonnegative().multipleOf(0.01).max(999_999_999.99).optional(),
+    finalAmount: z.number().finite().nonnegative().multipleOf(0.01).max(999_999_999.99).optional(),
   })
+  .refine(
+    (input) => input.discount === undefined || input.finalAmount === undefined,
+    "Inform either discount or finalAmount, not both",
+  )
   .openapi("CreateInstallmentAnticipationInput");
 
 export const InstallmentQuoteOutputSchema = z

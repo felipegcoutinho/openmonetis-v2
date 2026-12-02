@@ -17,6 +17,18 @@ export const installmentDiscountTypes = ["amount", "percentage", "payoffAmount"]
 
 export type InstallmentDiscountType = (typeof installmentDiscountTypes)[number];
 
+/** How an anticipation discount can be informed in the anticipation modal and API. */
+export const installmentAnticipationDiscountModes = ["finalAmount", "discount"] as const;
+export type InstallmentAnticipationDiscountMode =
+  (typeof installmentAnticipationDiscountModes)[number];
+
+export type ResolvedAnticipationOffer = {
+  totalAmount: number;
+  discount: number;
+  finalAmount: number;
+  exceedsTotal: boolean;
+};
+
 export type InstallmentSimulationErrorCode =
   | "installment_simulation_invoice_before_current_month"
   | "installment_payoff_invalid_selection";
@@ -39,6 +51,7 @@ export type InstallmentReportRow = {
   amount: string | number;
   purchaseDate: string;
   period: string;
+  originalPeriod?: string | null;
   dueDate: string | null;
   currentInstallment: number;
   paymentMethod: PaymentMethod;
@@ -101,6 +114,7 @@ export type InstallmentDetailCalculation = {
   id: string;
   installmentNumber: number;
   period: string;
+  originalPeriod: string | null;
   purchaseDate: string;
   amount: number;
   dueDate: string | null;
@@ -131,6 +145,8 @@ export type InstallmentGroupCalculation = {
   nextDueDate: string | null;
   nextPeriod: string | null;
   endPeriod: string | null;
+  /** Original end period before anticipation brought the series end forward, or null otherwise. */
+  originalEndPeriod: string | null;
   status: InstallmentSeriesStatus;
   personId: string;
   personName: string;
@@ -415,9 +431,17 @@ function percentageOf(partCents: number, totalCents: number) {
   return totalCents > 0 ? roundToTwoDecimals((partCents / totalCents) * 100) : 0;
 }
 
+/** Only pending installments from months after `payoffPeriod` can be anticipated/paid off early. */
+export function isInstallmentEligibleForPayoff(
+  installment: Pick<InstallmentDetailCalculation, "status" | "period">,
+  payoffPeriod: string,
+) {
+  return installment.status === "pending" && installment.period > payoffPeriod;
+}
+
 /**
- * Pays the selected pending installments in one go in `payoffPeriod`, each purchase with its own
- * optional discount, and shows what each month and purchase would look like afterwards. Purely
+ * Pays the selected future pending installments in one go in `payoffPeriod`, each purchase with its
+ * own optional discount, and shows what each month and purchase would look like afterwards. Purely
  * hypothetical.
  */
 export function simulateInstallmentPayoff(input: {
@@ -432,7 +456,12 @@ export function simulateInstallmentPayoff(input: {
   const selectedBySeries = new Map<string, InstallmentDetailCalculation[]>();
   for (const group of input.groups) {
     for (const installment of group.installments) {
-      if (installment.status !== "pending" || !selectedIds.has(installment.id)) continue;
+      if (
+        !isInstallmentEligibleForPayoff(installment, input.payoffPeriod) ||
+        !selectedIds.has(installment.id)
+      ) {
+        continue;
+      }
       const selected = selectedBySeries.get(group.seriesId) ?? [];
       selected.push(installment);
       selectedBySeries.set(group.seriesId, selected);
@@ -597,15 +626,65 @@ export function calculateInstallmentAllocationTotal(input: {
   return centsToMoney(untrackedAllocationCents + trackedAllocationCents);
 }
 
+/**
+ * Resolves an anticipation offer from either the discount granted or the final amount shown by the
+ * bank, using integer cents so UI previews and persisted anticipations agree to the cent.
+ */
+export function resolveInstallmentAnticipationOffer(input: {
+  totalAmount: string | number;
+  discount?: number;
+  finalAmount?: number;
+}): ResolvedAnticipationOffer {
+  const totalCents = moneyToCents(input.totalAmount);
+  if (input.finalAmount !== undefined) {
+    const finalCents = moneyToCents(input.finalAmount);
+    if (finalCents > totalCents) {
+      return {
+        totalAmount: centsToMoney(totalCents),
+        discount: 0,
+        finalAmount: centsToMoney(totalCents),
+        exceedsTotal: true,
+      };
+    }
+    return {
+      totalAmount: centsToMoney(totalCents),
+      discount: centsToMoney(totalCents - finalCents),
+      finalAmount: centsToMoney(finalCents),
+      exceedsTotal: false,
+    };
+  }
+
+  const discountCents = moneyToCents(input.discount ?? 0);
+  if (discountCents > totalCents) {
+    return {
+      totalAmount: centsToMoney(totalCents),
+      discount: 0,
+      finalAmount: centsToMoney(totalCents),
+      exceedsTotal: true,
+    };
+  }
+
+  return {
+    totalAmount: centsToMoney(totalCents),
+    discount: centsToMoney(discountCents),
+    finalAmount: centsToMoney(totalCents - discountCents),
+    exceedsTotal: false,
+  };
+}
+
 export function calculateInstallmentAnticipation(
   items: InstallmentAnticipationItem[],
-  discount: number,
+  offer: number | { discount?: number; finalAmount?: number },
 ): InstallmentAnticipationCalculation {
   if (items.length === 0) throw new RangeError("installments_required");
 
   const totalCents = items.reduce((total, item) => total + moneyToCents(item.amount), 0);
-  const discountCents = moneyToCents(discount);
-  if (discountCents > totalCents) throw new RangeError("discount_exceeds_total");
+  const resolved = resolveInstallmentAnticipationOffer({
+    totalAmount: centsToMoney(totalCents),
+    ...(typeof offer === "number" ? { discount: offer } : offer),
+  });
+  if (resolved.exceedsTotal) throw new RangeError("discount_exceeds_total");
+  const discountCents = moneyToCents(resolved.discount);
 
   const responsibilityByPerson = new Map<string, number>();
   for (const item of items) {
@@ -622,9 +701,9 @@ export function calculateInstallmentAnticipation(
 
   return {
     installmentCount: items.length,
-    totalAmount: centsToMoney(totalCents),
-    discount: centsToMoney(discountCents),
-    finalAmount: centsToMoney(totalCents - discountCents),
+    totalAmount: resolved.totalAmount,
+    discount: resolved.discount,
+    finalAmount: resolved.finalAmount,
     discountAllocations: allocateCents(responsibilityByPerson, discountCents),
   };
 }
@@ -738,6 +817,7 @@ function calculateGroup(
       id: row.id,
       installmentNumber: row.currentInstallment,
       period: row.period,
+      originalPeriod: row.originalPeriod ?? null,
       purchaseDate: row.purchaseDate,
       amount: centsToMoney(moneyToCents(row.amount)),
       dueDate: getEffectiveDueDate(row),
@@ -777,6 +857,8 @@ function calculateGroup(
         ? "completed"
         : "open";
 
+  const { endPeriod, originalEndPeriod } = deriveEndPeriods(installments, totalInstallments);
+
   return {
     seriesId: representative.seriesId,
     name: representative.name,
@@ -801,7 +883,8 @@ function calculateGroup(
         : 0,
     nextDueDate: nextInstallment?.dueDate ?? null,
     nextPeriod: nextInstallment?.period ?? null,
-    endPeriod: deriveEndPeriod(installments, totalInstallments),
+    endPeriod,
+    originalEndPeriod,
     status,
     personId: representative.personId,
     personName: representative.personName,
@@ -885,13 +968,52 @@ function getEffectiveDueDate(row: InstallmentReportRow) {
   return `${row.period}-${String(dueDay).padStart(2, "0")}`;
 }
 
-function deriveEndPeriod(installments: InstallmentDetailCalculation[], totalInstallments: number) {
-  const anchor = [...installments].sort(
-    (left, right) => left.installmentNumber - right.installmentNumber,
-  )[0];
-  if (!anchor) return null;
+function deriveEndPeriods(
+  installments: InstallmentDetailCalculation[],
+  totalInstallments: number,
+): { endPeriod: string | null; originalEndPeriod: string | null } {
+  const first = installments[0];
+  if (!first) return { endPeriod: null, originalEndPeriod: null };
 
-  return addMonthsToPeriod(anchor.period, totalInstallments - anchor.installmentNumber);
+  let latestPeriod = first.period;
+  let latestOriginalPeriod = first.originalPeriod ?? first.period;
+  let hasAnticipatedInstallment = false;
+  let lastByNumber = first;
+
+  for (const installment of installments) {
+    if (installment.period > latestPeriod) {
+      latestPeriod = installment.period;
+    }
+    const basePeriod = installment.originalPeriod ?? installment.period;
+    if (basePeriod > latestOriginalPeriod) {
+      latestOriginalPeriod = basePeriod;
+    }
+    if (installment.originalPeriod !== null) {
+      hasAnticipatedInstallment = true;
+    }
+    if (installment.installmentNumber > lastByNumber.installmentNumber) {
+      lastByNumber = installment;
+    }
+  }
+
+  if (lastByNumber.installmentNumber < totalInstallments) {
+    const projectedEnd = addMonthsToPeriod(
+      lastByNumber.originalPeriod ?? lastByNumber.period,
+      totalInstallments - lastByNumber.installmentNumber,
+    );
+    return {
+      endPeriod: projectedEnd > latestPeriod ? projectedEnd : latestPeriod,
+      originalEndPeriod: null,
+    };
+  }
+
+  return {
+    endPeriod: latestPeriod,
+    originalEndPeriod:
+      hasAnticipatedInstallment && latestOriginalPeriod > latestPeriod
+        ? latestOriginalPeriod
+        : null,
+  };
 }
 
 function normalizeDate(value: string | null) {

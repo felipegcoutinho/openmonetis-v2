@@ -1,9 +1,10 @@
+import { isInstallmentEligibleForPayoff } from "@openmonetis/domain/installments";
 import type {
   InstallmentGroupOutput,
   InstallmentPayoffSimulationOutput,
 } from "@openmonetis/validators/installments";
 import { Image } from "@unpic/react";
-import { AlertTriangle, ChevronRight, MessageSquareMore } from "lucide-react";
+import { AlertTriangle, ChevronRight, CircleCheck, MessageSquareMore } from "lucide-react";
 import { useState } from "react";
 import { MoneyValue } from "@/components/money-value";
 import { ReportRowFact } from "@/components/report-row-fact";
@@ -29,6 +30,7 @@ import {
 
 type InstallmentGroupCardProps = {
   group: InstallmentGroupOutput;
+  referencePeriod: string;
   /** Selection checkboxes appear only while a payoff is being simulated. */
   selecting: boolean;
   onToggleGroup: (installmentIds: string[]) => void;
@@ -42,6 +44,7 @@ type InstallmentGroupCardProps = {
 
 export function InstallmentGroupCard({
   group,
+  referencePeriod,
   selecting,
   onToggleGroup,
   onToggleInstallment,
@@ -54,10 +57,12 @@ export function InstallmentGroupCard({
   const pendingInstallments = group.installments
     .filter((installment) => installment.status === "pending")
     .sort((left, right) => left.installmentNumber - right.installmentNumber);
-  const pendingIds = pendingInstallments.map((installment) => installment.id);
+  const eligibleIds = pendingInstallments
+    .filter((installment) => isInstallmentEligibleForPayoff(installment, referencePeriod))
+    .map((installment) => installment.id);
   const nextInstallment = pendingInstallments[0];
-  const selectedInGroup = pendingIds.filter((id) => selectedIds.has(id)).length;
-  const allPendingSelected = pendingIds.length > 0 && selectedInGroup === pendingIds.length;
+  const selectedInGroup = eligibleIds.filter((id) => selectedIds.has(id)).length;
+  const allEligibleSelected = eligibleIds.length > 0 && selectedInGroup === eligibleIds.length;
   const destinationName =
     group.cardName ?? group.accountName ?? installmentPaymentMethodLabels[group.paymentMethod];
   const completed = group.status === "completed";
@@ -79,14 +84,17 @@ export function InstallmentGroupCard({
         <div className="grid items-center gap-x-6 gap-y-3 md:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_auto]">
           <div className="flex min-w-0 items-center gap-3">
             {selecting ? (
-              <Checkbox
-                aria-label={`Selecionar parcelas pendentes de ${group.name}`}
-                checked={allPendingSelected}
-                indeterminate={selectedInGroup > 0 && !allPendingSelected}
-                className={payoffCheckboxClassName}
-                disabled={pendingIds.length === 0}
-                onCheckedChange={() => onToggleGroup(pendingIds)}
-              />
+              eligibleIds.length > 0 ? (
+                <Checkbox
+                  aria-label={`Selecionar parcelas futuras de ${group.name}`}
+                  checked={allEligibleSelected}
+                  indeterminate={selectedInGroup > 0 && !allEligibleSelected}
+                  className={payoffCheckboxClassName}
+                  onCheckedChange={() => onToggleGroup(eligibleIds)}
+                />
+              ) : (
+                <span aria-hidden="true" className="size-4 shrink-0" />
+              )
             ) : null}
             <EstablishmentLogo
               categoryIcon={group.categoryIcon}
@@ -98,7 +106,13 @@ export function InstallmentGroupCard({
               <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                 <h3 className="min-w-0 truncate font-medium">{group.name}</h3>
                 {completed ? (
-                  <Badge variant="secondary">{installmentSeriesStatusLabels.completed}</Badge>
+                  <Badge
+                    className="border-success/20 bg-success/10 text-success"
+                    variant="secondary"
+                  >
+                    <CircleCheck aria-hidden="true" />
+                    {installmentSeriesStatusLabels.completed}
+                  </Badge>
                 ) : null}
                 {selectedInGroup > 0 ? (
                   <Badge className="bg-teal/10 text-teal" variant="secondary">
@@ -169,7 +183,10 @@ export function InstallmentGroupCard({
                   </span>
                 </>
               ) : completed ? (
-                <span className="text-muted-foreground">Quitada</span>
+                <Badge className="border-success/20 bg-success/10 text-success" variant="secondary">
+                  <CircleCheck aria-hidden="true" />
+                  {installmentSeriesStatusLabels.completed}
+                </Badge>
               ) : (
                 <>
                   <MoneyValue amount={group.pendingAmount} className="font-medium" />
@@ -212,7 +229,21 @@ export function InstallmentGroupCard({
                   ) : null}
                 </span>
               ) : group.endPeriod ? (
-                formatPeriod(group.endPeriod, true)
+                <>
+                  <span className="flex flex-wrap items-baseline gap-x-1.5">
+                    {formatPeriod(group.endPeriod, true)}
+                    {group.originalEndPeriod ? (
+                      <span className="font-normal text-muted-foreground text-xs line-through">
+                        {formatPeriod(group.originalEndPeriod, true)}
+                      </span>
+                    ) : null}
+                  </span>
+                  {group.originalEndPeriod ? (
+                    <span className="block font-normal text-muted-foreground text-xs">
+                      Por antecipação
+                    </span>
+                  ) : null}
+                </>
               ) : (
                 <span className="text-muted-foreground">Sem previsão</span>
               )}
@@ -253,6 +284,7 @@ export function InstallmentGroupCard({
         onOpenChange={setDetailsOpen}
         onToggleInstallment={onToggleInstallment}
         open={detailsOpen}
+        referencePeriod={referencePeriod}
         selectable={selecting}
         selectedIds={selectedIds}
       />

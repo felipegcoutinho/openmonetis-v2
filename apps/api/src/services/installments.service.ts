@@ -273,7 +273,10 @@ export function createInstallmentsService(
 
       let calculation: ReturnType<typeof calculateInstallmentAnticipation>;
       try {
-        calculation = calculateInstallmentAnticipation(ownedRecords, input.discount);
+        calculation = calculateInstallmentAnticipation(ownedRecords, {
+          discount: input.discount,
+          finalAmount: input.finalAmount,
+        });
       } catch {
         throw badRequest("Invalid anticipation discount", "invalid_anticipation_discount");
       }

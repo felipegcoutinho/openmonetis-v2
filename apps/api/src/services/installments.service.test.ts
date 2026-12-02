@@ -170,6 +170,28 @@ test("purchases finished before the current month leave the list; future ones ar
   assert.equal(report.groups[0]?.nextPeriod, "2026-11");
 });
 
+test("a purchase finished early by anticipation reports the real end period and original end period", async () => {
+  const service = createInstallmentsService(
+    repository(async () => [
+      { ...installment(1, "2026-10"), invoicePaymentStatus: "paid" as const },
+      { ...installment(2, "2026-11"), invoicePaymentStatus: "paid" as const },
+      {
+        ...installment(3, "2026-11"),
+        originalPeriod: "2026-12",
+        invoicePaymentStatus: "paid" as const,
+      },
+    ]),
+    () => "2026-11",
+  );
+
+  const report = await service.list(userId, {});
+
+  assert.equal(report.groups[0]?.status, "completed");
+  assert.equal(report.groups[0]?.endPeriod, "2026-11");
+  assert.equal(report.groups[0]?.originalEndPeriod, "2026-12");
+  assert.equal(report.groups[0]?.installments[2]?.originalPeriod, "2026-12");
+});
+
 test("monthly purchase count includes each series once per month", async () => {
   const secondSeriesId = "20000000-0000-4000-8000-000000000003";
   const service = createInstallmentsService(
@@ -315,6 +337,39 @@ test("anticipation persists the selected future installments and conserves disco
   assert.equal(
     drafts[0].discountAllocations.reduce((sum, item) => sum + Math.round(item.amount * 100), 0),
     1001,
+  );
+});
+
+test("anticipation derives discount from the bank's final amount when informed", async () => {
+  const f = anticipationFixture();
+  const drafts: Parameters<InstallmentsRepository["createAnticipation"]>[0][] = [];
+  f.repo.createAnticipation = async (draft) => {
+    drafts.push(draft);
+    return { id: f.anticipationId };
+  };
+  const result = await f.service.anticipate(userId, seriesId, {
+    installmentIds: f.rows.map((row) => row.id),
+    targetPeriod: "2026-09",
+    finalAmount: 89.99,
+  });
+  assert.deepEqual(result, {
+    id: f.anticipationId,
+    seriesId,
+    targetPeriod: "2026-09",
+    installmentCount: 2,
+    totalAmount: 100,
+    discount: 10.01,
+    finalAmount: 89.99,
+  });
+  assert.equal(drafts[0]?.discount, 10.01);
+
+  await assert.rejects(
+    f.service.anticipate(userId, seriesId, {
+      installmentIds: f.rows.map((row) => row.id),
+      targetPeriod: "2026-09",
+      finalAmount: 100.01,
+    }),
+    { code: "invalid_anticipation_discount" },
   );
 });
 
@@ -738,8 +793,15 @@ test("payoff simulation moves the selected installments to this month with the d
   ]);
 });
 
-test("payoff simulation rejects unknown installments and discounts for unselected purchases", async () => {
+test("payoff simulation rejects current-month, overdue, unknown installments and stray discounts", async () => {
   const service = simulationService();
+  await assert.rejects(
+    service.simulatePayoff(userId, {
+      installmentIds: [installment(1, "2026-11").id],
+      discounts: [],
+    }),
+    hasCode("installment_payoff_invalid_selection"),
+  );
   await assert.rejects(
     service.simulatePayoff(userId, {
       installmentIds: ["30000000-0000-4000-8000-000000000099"],

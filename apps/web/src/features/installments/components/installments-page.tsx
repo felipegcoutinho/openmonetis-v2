@@ -1,8 +1,9 @@
+import { isInstallmentEligibleForPayoff } from "@openmonetis/domain/installments";
 import type { InstallmentPurchaseSimulationOutput } from "@openmonetis/validators/installments";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Calculator, CalendarClock, RefreshCw, SearchX, ShoppingBag } from "lucide-react";
-import { useDeferredValue, useState } from "react";
+import { useDeferredValue, useId, useState } from "react";
 import { ProtectedRoute } from "@/components/auth/protected-route";
 import { MobileSelect as Select } from "@/components/forms/mobile-select";
 import { MobileSelectContent as SelectContent } from "@/components/forms/mobile-select-content";
@@ -11,8 +12,10 @@ import { PageHeader } from "@/components/page-header";
 import { SearchInput } from "@/components/search-input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
 import { SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
 import { ApiClientError } from "@/lib/api-client";
 import {
   getPayoffSimulationErrorMessage,
@@ -38,6 +41,7 @@ type InstallmentsPageProps = {
 };
 
 export function InstallmentsPage({ search, onSearchChange }: InstallmentsPageProps) {
+  const hideCompletedId = useId();
   const reportQuery = useQuery(installmentsQueryOptions({}));
   const [selecting, setSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
@@ -88,18 +92,20 @@ export function InstallmentsPage({ search, onSearchChange }: InstallmentsPagePro
   const term = search.q.trim().toLocaleLowerCase("pt-BR");
   const visibleGroups = (report?.groups ?? []).filter(
     (group) =>
+      (!search.hideCompleted || group.status !== "completed") &&
       (search.card === "all" || group.cardId === search.card) &&
       `${group.name} ${group.cardName ?? ""}`.toLocaleLowerCase("pt-BR").includes(term),
   );
-  const pendingIds = visibleGroups.flatMap((group) =>
+  const referencePeriod = report?.referencePeriod ?? "";
+  const eligibleIds = visibleGroups.flatMap((group) =>
     group.installments
-      .filter((installment) => installment.status === "pending")
+      .filter((installment) => isInstallmentEligibleForPayoff(installment, referencePeriod))
       .map((installment) => installment.id),
   );
-  const allPendingSelected =
-    pendingIds.length > 0 && pendingIds.every((installmentId) => selectedIds.has(installmentId));
+  const allEligibleSelected =
+    eligibleIds.length > 0 && eligibleIds.every((installmentId) => selectedIds.has(installmentId));
   const hasAnyPurchase = (report?.summary.trackedInstallmentCount ?? 0) > 0;
-  const hasFilters = search.card !== "all" || term.length > 0;
+  const hasFilters = search.card !== "all" || term.length > 0 || search.hideCompleted;
 
   function clearSelection() {
     if (selectedIds.size > 0) setSelectedIds(new Set());
@@ -203,7 +209,7 @@ export function InstallmentsPage({ search, onSearchChange }: InstallmentsPagePro
                           <ShoppingBag aria-hidden="true" />
                           {simulation ? "Editar simulação" : "Simular compra"}
                         </Button>
-                        {!selecting && pendingIds.length > 0 ? (
+                        {!selecting && eligibleIds.length > 0 ? (
                           <Button
                             onClick={() => setSelecting(true)}
                             type="button"
@@ -215,7 +221,7 @@ export function InstallmentsPage({ search, onSearchChange }: InstallmentsPagePro
                         ) : null}
                       </div>
                     </div>
-                    <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
+                    <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                       <div className="grid gap-2 sm:grid-cols-[auto_minmax(0,1fr)] lg:w-auto">
                         <Select
                           value={search.card}
@@ -260,18 +266,31 @@ export function InstallmentsPage({ search, onSearchChange }: InstallmentsPagePro
                           onValueChange={(q) => changeSearch({ q })}
                         />
                       </div>
+                      <div className="flex items-center gap-2.5">
+                        <Switch
+                          checked={search.hideCompleted}
+                          id={hideCompletedId}
+                          onCheckedChange={(checked) => onSearchChange({ hideCompleted: checked })}
+                        />
+                        <Label
+                          className="cursor-pointer font-normal text-muted-foreground"
+                          htmlFor={hideCompletedId}
+                        >
+                          Ocultar quitadas
+                        </Label>
+                      </div>
                     </div>
                   </CardHeader>
 
                   <CardContent className="grid gap-2 px-5 pb-2 sm:px-6">
                     {selecting ? (
                       <InstallmentPayoffPanel
-                        allPendingSelected={allPendingSelected}
+                        allPendingSelected={allEligibleSelected}
                         errorMessage={payoffErrorMessage}
                         isLoading={payoffQuery.isFetching}
                         onClearSelection={clearSelection}
                         onClose={stopSelecting}
-                        onSelectAll={() => setSelectedIds(new Set(pendingIds))}
+                        onSelectAll={() => setSelectedIds(new Set(eligibleIds))}
                         selectedCount={selectedIds.size}
                         simulation={payoff}
                       />
@@ -298,6 +317,7 @@ export function InstallmentsPage({ search, onSearchChange }: InstallmentsPagePro
                             onToggleInstallment={toggleInstallment}
                             payoffDiscount={discounts[group.seriesId] ?? emptyPayoffDiscount}
                             payoffImpact={payoffImpactBySeries.get(group.seriesId)}
+                            referencePeriod={report.referencePeriod}
                             selectedIds={selectedIds}
                             selecting={selecting}
                           />
@@ -316,13 +336,15 @@ export function InstallmentsPage({ search, onSearchChange }: InstallmentsPagePro
                           </p>
                           <p className="mt-1 text-pretty text-muted-foreground text-sm">
                             {hasAnyPurchase
-                              ? "Ajuste o cartão ou a busca para ver outras compras."
+                              ? "Ajuste os filtros para ver outras compras."
                               : "Cadastre uma despesa parcelada para acompanhar o cronograma aqui."}
                           </p>
                           {hasAnyPurchase && hasFilters ? (
                             <Button
                               className="mt-4"
-                              onClick={() => changeSearch({ card: "all", q: "" })}
+                              onClick={() =>
+                                changeSearch({ card: "all", q: "", hideCompleted: false })
+                              }
                               type="button"
                               variant="outline"
                             >

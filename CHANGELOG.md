@@ -7,6 +7,30 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+### Adicionado
+
+- Despesas parceladas: a antecipação de parcelas no cartão passa a aceitar o valor final informado
+  pelo banco, calculando automaticamente o desconto como ajuste na fatura.
+- Despesas parceladas: nova opção Ocultar quitadas na lista de compras parceladas.
+- API: `finalAmount` alternativo a `discount` em
+  `POST /reports/installments/{seriesId}/anticipations`, e `originalEndPeriod` e `originalPeriod`
+  em `GET /reports/installments`.
+
+### Alterado
+
+- Despesas parceladas: compras antecipadas exibem o término real com o prazo original riscado e
+  sinalizam cada parcela antecipada nos detalhes.
+- Despesas parceladas: a simulação de quitação considera apenas parcelas futuras e o selo Quitada
+  ganha destaque visual.
+
+### Notas de atualização
+
+- API: `GET /reports/installments` inclui `originalEndPeriod` nos grupos e `originalPeriod` nas
+  parcelas; `POST /reports/installments/{seriesId}/anticipations` aceita `finalAmount` ou
+  `discount` (mutuamente exclusivos); e `POST /reports/installments/payoff-simulations` passa a
+  recusar parcelas vencidas ou do mês atual (`400 installment_payoff_invalid_selection`). Clientes
+  com validação estrita devem aceitar os novos campos e a elegibilidade somente de parcelas futuras.
+
 ## [0.22.0] - 2026-11-29
 
 Chega o suporte a pré-releases beta com canal isolado no Docker, GitHub Pre-release e instaladores,

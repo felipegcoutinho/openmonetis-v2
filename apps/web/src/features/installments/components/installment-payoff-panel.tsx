@@ -72,9 +72,10 @@ export function InstallmentPayoffPanel({
         <p className="flex items-start gap-2 border-teal/20 border-t bg-background/60 px-4 py-3 text-muted-foreground text-sm">
           <MousePointerClick aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-teal" />
           <span className="text-pretty">
-            Marque a caixa ao lado de uma compra para quitar todas as parcelas restantes, ou escolha
-            parcelas avulsas em <span className="font-medium text-foreground">Detalhes</span>.
-            Depois informe a oferta do banco na própria compra.
+            Marque a caixa ao lado de uma compra para simular a antecipação das parcelas futuras, ou
+            escolha parcelas avulsas em{" "}
+            <span className="font-medium text-foreground">Detalhes</span>. Depois informe a oferta
+            do banco na própria compra.
           </span>
         </p>
       ) : (

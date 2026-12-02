@@ -1,4 +1,9 @@
 import {
+  type InstallmentAnticipationDiscountMode,
+  installmentAnticipationDiscountModes,
+  resolveInstallmentAnticipationOffer,
+} from "@openmonetis/domain/installments";
+import {
   CreateInstallmentAnticipationInputSchema,
   type InstallmentGroupOutput,
   type InstallmentOutput,
@@ -24,6 +29,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ApiClientError } from "@/lib/api-client";
 import { formatPeriod } from "@/lib/period-presentation";
 import { cn } from "@/lib/utils";
@@ -31,8 +37,44 @@ import {
   useAnticipateInstallmentsMutation,
   useUndoInstallmentAnticipationMutation,
 } from "../installments.mutations";
-import { formatInstallmentDate } from "../installments.presentation";
+import { formatInstallmentDate, parseDiscountInput } from "../installments.presentation";
 import { installmentQuoteQueryOptions } from "../installments.queries";
+
+const offerModes: Record<
+  InstallmentAnticipationDiscountMode,
+  { tabLabel: string; fieldLabel: string; hint: string; exceedsMessage: string }
+> = {
+  finalAmount: {
+    tabLabel: "Valor final do banco",
+    fieldLabel: "Valor final do banco (opcional)",
+    hint: "Informe o valor final que o banco mostra; a diferença aparecerá como ajuste nesta fatura.",
+    exceedsMessage: "O valor final não pode superar o total selecionado.",
+  },
+  discount: {
+    tabLabel: "Desconto obtido",
+    fieldLabel: "Desconto obtido (opcional)",
+    hint: "Se o banco concedeu desconto, ele aparecerá como ajuste nesta fatura.",
+    exceedsMessage: "O desconto não pode superar o total selecionado.",
+  },
+};
+
+function previewAnticipationOffer(
+  totalAmount: number | null,
+  mode: InstallmentAnticipationDiscountMode,
+  rawAmount: string,
+) {
+  if (totalAmount === null) {
+    return { totalAmount: 0, discount: 0, finalAmount: 0, exceedsTotal: false };
+  }
+  const parsedAmount = parseDiscountInput(rawAmount);
+  if (parsedAmount <= 0) {
+    return { totalAmount, discount: 0, finalAmount: totalAmount, exceedsTotal: false };
+  }
+  return resolveInstallmentAnticipationOffer({
+    totalAmount,
+    ...(mode === "finalAmount" ? { finalAmount: parsedAmount } : { discount: parsedAmount }),
+  });
+}
 
 export function InstallmentAnticipationDialog({
   eligibleInstallments,
@@ -61,17 +103,22 @@ export function InstallmentAnticipationDialog({
   });
   const quote = quoteQuery.data ?? null;
   const form = useForm({
-    defaultValues: { discount: "" },
+    defaultValues: {
+      mode: "finalAmount" as InstallmentAnticipationDiscountMode,
+      amount: "",
+    },
     onSubmit: async ({ value }) => {
       if (!group || !quote) return;
-      const parsed = CreateInstallmentAnticipationInputSchema.safeParse({
-        installmentIds,
-        targetPeriod,
-        discount: Number(value.discount || 0),
-      });
-      if (!parsed.success || parsed.data.discount > quote.totalAmount) {
-        toast.error("Revise o desconto", {
-          description: "O desconto não pode superar o total das parcelas.",
+      const parsedAmount = parseDiscountInput(value.amount);
+      const offer = previewAnticipationOffer(quote.totalAmount, value.mode, value.amount);
+      const payload =
+        parsedAmount > 0 && value.mode === "finalAmount"
+          ? { installmentIds, targetPeriod, finalAmount: parsedAmount }
+          : { installmentIds, targetPeriod, discount: parsedAmount };
+      const parsed = CreateInstallmentAnticipationInputSchema.safeParse(payload);
+      if (!parsed.success || offer.exceedsTotal) {
+        toast.error(value.mode === "finalAmount" ? "Revise o valor final" : "Revise o desconto", {
+          description: offerModes[value.mode].exceedsMessage,
         });
         return;
       }
@@ -232,16 +279,33 @@ export function InstallmentAnticipationDialog({
                 />
               )}
             </div>
-            <form.Subscribe selector={(state) => Number(state.values.discount || 0)}>
-              {(discount) => (
-                <div className="text-right">
-                  <p className="font-mono text-muted-foreground text-xs">Total na fatura</p>
-                  <MoneyValue
-                    amount={Math.max(0, (quote?.totalAmount ?? 0) - discount)}
-                    className="mt-1 font-semibold text-lg text-brand-strong"
-                  />
-                </div>
-              )}
+            <form.Subscribe
+              selector={(state) => ({ mode: state.values.mode, amount: state.values.amount })}
+            >
+              {({ mode, amount }) => {
+                const offer = previewAnticipationOffer(quote?.totalAmount ?? null, mode, amount);
+                return (
+                  <div className="text-right">
+                    <p className="font-mono text-muted-foreground text-xs">Total na fatura</p>
+                    {quoteQuery.isFetching ? (
+                      <Skeleton className="mt-1 ml-auto h-7 w-24" />
+                    ) : (
+                      <>
+                        <MoneyValue
+                          amount={offer.finalAmount}
+                          className="mt-1 font-semibold text-lg text-brand-strong"
+                        />
+                        {offer.discount > 0 ? (
+                          <p className="mt-0.5 text-success text-xs tabular-nums">
+                            Desconto de{" "}
+                            <MoneyValue amount={offer.discount} className="font-medium" />
+                          </p>
+                        ) : null}
+                      </>
+                    )}
+                  </div>
+                );
+              }}
             </form.Subscribe>
           </div>
 
@@ -251,23 +315,69 @@ export function InstallmentAnticipationDialog({
             </p>
           ) : null}
 
-          <form.Field name="discount">
-            {(field) => (
-              <div className="grid gap-2">
-                <Label htmlFor={`${id}-discount`}>Desconto obtido (opcional)</Label>
-                <CurrencyInput
-                  id={`${id}-discount`}
-                  onValueChange={field.handleChange}
-                  placeholder="R$ 0,00"
-                  value={field.state.value}
-                />
-                <p className="flex items-start gap-1.5 text-muted-foreground text-xs">
-                  <Sparkles aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-                  Se o banco concedeu desconto, ele aparecerá como ajuste nesta fatura.
-                </p>
-              </div>
-            )}
-          </form.Field>
+          <form.Subscribe
+            selector={(state) => ({ mode: state.values.mode, amount: state.values.amount })}
+          >
+            {({ mode, amount }) => {
+              const offer = previewAnticipationOffer(quote?.totalAmount ?? null, mode, amount);
+              const modeCopy = offerModes[mode];
+              const inputId = `${id}-offer`;
+              const hintId = `${id}-offer-hint`;
+
+              return (
+                <div className="grid gap-4">
+                  <Tabs
+                    aria-label="Forma de informar o valor da antecipação"
+                    className="gap-0"
+                    onValueChange={(next) => {
+                      const nextMode = next as InstallmentAnticipationDiscountMode;
+                      if (nextMode && nextMode !== mode) {
+                        form.setFieldValue("mode", nextMode);
+                        form.setFieldValue("amount", "");
+                      }
+                    }}
+                    value={mode}
+                  >
+                    <TabsList className="w-full">
+                      {installmentAnticipationDiscountModes.map((option) => (
+                        <TabsTrigger key={option} value={option}>
+                          {offerModes[option].tabLabel}
+                        </TabsTrigger>
+                      ))}
+                    </TabsList>
+                  </Tabs>
+                  <div className="grid gap-2">
+                    <Label htmlFor={inputId}>{modeCopy.fieldLabel}</Label>
+                    <form.Field name="amount">
+                      {(field) => (
+                        <CurrencyInput
+                          aria-describedby={hintId}
+                          aria-invalid={offer.exceedsTotal}
+                          id={inputId}
+                          onValueChange={field.handleChange}
+                          placeholder="R$ 0,00"
+                          value={field.state.value}
+                        />
+                      )}
+                    </form.Field>
+                    {offer.exceedsTotal ? (
+                      <p className="text-destructive text-xs" id={hintId} role="alert">
+                        {modeCopy.exceedsMessage}
+                      </p>
+                    ) : (
+                      <p
+                        className="flex items-start gap-1.5 text-muted-foreground text-xs"
+                        id={hintId}
+                      >
+                        <Sparkles aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+                        {modeCopy.hint}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              );
+            }}
+          </form.Subscribe>
 
           <p className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm">
             Essa ação altera a competência das parcelas selecionadas. As parcelas continuam
@@ -284,22 +394,32 @@ export function InstallmentAnticipationDialog({
             >
               Cancelar
             </Button>
-            <Button
-              disabled={
-                !group ||
-                !quote ||
-                quoteQuery.isFetching ||
-                installmentIds.length === 0 ||
-                mutation.isPending
-              }
-              type="submit"
+            <form.Subscribe
+              selector={(state) => ({ mode: state.values.mode, amount: state.values.amount })}
             >
-              {mutation.isPending
-                ? "Antecipando…"
-                : installmentIds.length === 0
-                  ? "Selecione as parcelas"
-                  : `Antecipar ${installmentIds.length} ${installmentIds.length === 1 ? "parcela" : "parcelas"}`}
-            </Button>
+              {({ mode, amount }) => {
+                const offer = previewAnticipationOffer(quote?.totalAmount ?? null, mode, amount);
+                return (
+                  <Button
+                    disabled={
+                      !group ||
+                      !quote ||
+                      quoteQuery.isFetching ||
+                      installmentIds.length === 0 ||
+                      offer.exceedsTotal ||
+                      mutation.isPending
+                    }
+                    type="submit"
+                  >
+                    {mutation.isPending
+                      ? "Antecipando…"
+                      : installmentIds.length === 0
+                        ? "Selecione as parcelas"
+                        : `Antecipar ${installmentIds.length} ${installmentIds.length === 1 ? "parcela" : "parcelas"}`}
+                  </Button>
+                );
+              }}
+            </form.Subscribe>
           </DialogFooter>
         </form>
       </DialogContent>

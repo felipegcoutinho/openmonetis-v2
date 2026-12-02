@@ -21,7 +21,9 @@ As regras puras vivem em `packages/domain/src/installments.ts` e `packages/domai
 - **Situação da série:** `incomplete` quando faltam parcelas esperadas no intervalo acompanhado
   (`missingInstallmentCount > 0`), `completed` quando todas as acompanhadas estão pagas e `open` nos
   demais casos. O relatório exibe todas as séries em aberto ou incompletas e as concluídas cuja
-  última parcela termina no mês de referência ou depois.
+  última parcela termina no mês de referência ou depois. Quando a antecipação traz o término real da
+  série (`endPeriod`) para um mês anterior ao cronograma original, o grupo informa também
+  `originalEndPeriod` e cada parcela antecipada preserva `originalPeriod`.
 
 ## Simulações (sem persistência)
 
@@ -30,10 +32,10 @@ As regras puras vivem em `packages/domain/src/installments.ts` e `packages/domai
   atual. Se `invoicePeriod` for omitido, usa a regra de fechamento do cartão para hoje; informar um
   período anterior ao mês atual responde `400 installment_simulation_invoice_before_current_month`.
 - **Simulação de quitação (`POST /reports/installments/payoff-simulations`):** avalia o alívio
-  mensal ao quitar até 500 parcelas pendentes no mês atual, aceitando um desconto opcional por série
-  em valor (`amount`), percentual (`percentage`) ou valor final a pagar (`payoffAmount`). Se um
-  desconto informado ficar fora da faixa da série, a simulação sinaliza `discountOutOfRange: true` e
-  considera desconto zero em vez de falhar o cálculo inteiro.
+  mensal ao antecipar até 500 parcelas futuras pendentes (`period > mês atual`) no mês atual,
+  aceitando um desconto opcional por série em valor (`amount`), percentual (`percentage`) ou valor
+  final a pagar (`payoffAmount`). Se um desconto informado ficar fora da faixa da série, a simulação
+  sinaliza `discountOutOfRange: true` e considera desconto zero em vez de falhar o cálculo inteiro.
 
 ## Antecipação de parcelas no cartão
 
@@ -42,11 +44,12 @@ As regras puras vivem em `packages/domain/src/installments.ts` e `packages/domai
   `period > targetPeriod` e que ainda não estejam em outra antecipação (garantido por índice único em
   `installment_anticipation_items.transaction_id`). A fatura de destino (`targetPeriod`) não pode
   estar paga (`409 installment_target_invoice_paid`).
-- **Desconto proporcional:** `0 <= discount <= totalAmount`. Quando `discount > 0`, a API cria uma
-  receita de ajuste na fatura de destino (`origin: "invoiceAdjustment"`,
-  `paymentMethod: "credit_card"`, nome `"Desconto por antecipação · <nome>"`). Se as parcelas
-  antecipadas forem rateadas entre pessoas, o desconto é rateado proporcionalmente em centavos em
-  `transaction_splits`.
+- **Desconto proporcional:** aceita `discount` ou `finalAmount` (valor final informado pelo banco,
+  mutuamente exclusivos; `0 <= discount <= totalAmount` e `0 <= finalAmount <= totalAmount`). Quando
+  o desconto resultante é maior que zero, a API cria uma receita de ajuste na fatura de destino
+  (`origin: "invoiceAdjustment"`, `paymentMethod: "credit_card"`, nome
+  `"Desconto por antecipação · <nome>"`). Se as parcelas antecipadas forem rateadas entre pessoas, o
+  desconto é rateado proporcionalmente em centavos em `transaction_splits`.
 - **Desfazer parcial ou total:** `PATCH /reports/installments/{seriesId}/anticipations/{anticipationId}`
   restaura as parcelas selecionadas ao `original_period` gravado e reduz proporcionalmente (ou
   remove, se nenhuma parcela restar) o lançamento de desconto e seus rateios. A operação usa
@@ -64,8 +67,8 @@ Todas as rotas exigem sessão autenticada, filtram por usuário e respondem `{ d
 | `GET /reports/installments?q=...` | Relatório completo com resumo, projeção de 12 meses e séries agrupadas. |
 | `POST /reports/installments/quote` | Soma de uma seleção de até 500 parcelas pendentes. |
 | `POST /reports/installments/simulations` | Simula uma nova compra parcelada em cartão ativo. |
-| `POST /reports/installments/payoff-simulations` | Simula quitação antecipada de parcelas com descontos opcionais por série. |
-| `POST /reports/installments/{seriesId}/anticipations` | Antecipa parcelas futuras para `targetPeriod` com `discount` opcional. |
+| `POST /reports/installments/payoff-simulations` | Simula quitação antecipada de parcelas futuras com descontos opcionais por série. |
+| `POST /reports/installments/{seriesId}/anticipations` | Antecipa parcelas futuras para `targetPeriod` com `discount` ou `finalAmount` opcional. |
 | `GET /reports/installments/{seriesId}/anticipations/{anticipationId}` | Detalhes de uma antecipação e suas parcelas. |
 | `PATCH /reports/installments/{seriesId}/anticipations/{anticipationId}` | Desfaz parcial ou totalmente uma antecipação. |
 

@@ -84,6 +84,7 @@ export const installmentsRepository = {
         ),
         purchaseDate: transactions.purchaseDate,
         period: transactions.period,
+        originalPeriod: installmentAnticipationItems.originalPeriod,
         dueDate: transactions.dueDate,
         currentInstallment: transactions.currentInstallment,
         paymentMethod: transactions.paymentMethod,
@@ -139,6 +140,13 @@ export const installmentsRepository = {
           eq(invoices.period, transactions.period),
         ),
       )
+      .leftJoin(
+        installmentAnticipationItems,
+        and(
+          eq(installmentAnticipationItems.userId, userId),
+          eq(installmentAnticipationItems.transactionId, transactions.id),
+        ),
+      )
       .where(
         and(
           eq(transactions.userId, userId),
@@ -189,6 +197,7 @@ export const installmentsRepository = {
           amount: adminScope ? (row.adminAmount as string) : row.amount,
           purchaseDate: toDateString(row.purchaseDate),
           period: row.period,
+          originalPeriod: row.originalPeriod ?? null,
           dueDate: row.dueDate ? toDateString(row.dueDate) : null,
           currentInstallment: row.currentInstallment as number,
           paymentMethod: row.paymentMethod as NonNullable<typeof row.paymentMethod>,

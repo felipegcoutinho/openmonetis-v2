@@ -11,8 +11,10 @@ import {
   type InstallmentReportRow,
   InstallmentSimulationError,
   installmentOutlookMonthCount,
+  isInstallmentEligibleForPayoff,
   isInstallmentPaid,
   moneyToCents,
+  resolveInstallmentAnticipationOffer,
   simulateInstallmentPayoff,
   simulateInstallmentPurchase,
 } from "./installments";
@@ -173,6 +175,73 @@ test("a series missing tracked installments is incomplete", () => {
   assert.equal(group?.missingInstallmentCount, 1);
   assert.equal(group?.status, "incomplete");
   assert.equal(group?.endPeriod, "2027-01");
+  assert.equal(group?.originalEndPeriod, null);
+
+  const [missingTail] = calculateInstallmentGroups(
+    [row("tail", 1, "2026-11", { totalInstallments: 4 })],
+    "2026-11",
+  );
+  assert.equal(missingTail?.endPeriod, "2027-02");
+  assert.equal(missingTail?.originalEndPeriod, null);
+});
+
+test("anticipating the final installment updates endPeriod and records originalEndPeriod", () => {
+  const completedRows = [
+    row("dell", 1, "2026-10", {
+      paymentMethod: "credit_card",
+      invoicePaymentStatus: "paid",
+      totalInstallments: 3,
+    }),
+    row("dell", 2, "2026-11", {
+      paymentMethod: "credit_card",
+      invoicePaymentStatus: "paid",
+      totalInstallments: 3,
+    }),
+    row("dell", 3, "2026-11", {
+      originalPeriod: "2026-12",
+      paymentMethod: "credit_card",
+      invoicePaymentStatus: "paid",
+      totalInstallments: 3,
+    }),
+  ];
+  const [completedGroup] = calculateInstallmentGroups(completedRows, "2026-11");
+
+  assert.equal(completedGroup?.status, "completed");
+  assert.equal(completedGroup?.endPeriod, "2026-11");
+  assert.equal(completedGroup?.originalEndPeriod, "2026-12");
+  assert.deepEqual(
+    completedGroup?.installments.map((item) => [
+      item.installmentNumber,
+      item.period,
+      item.originalPeriod,
+    ]),
+    [
+      [1, "2026-10", null],
+      [2, "2026-11", null],
+      [3, "2026-11", "2026-12"],
+    ],
+  );
+
+  const openReport = calculateInstallmentsReport(
+    completedRows.map((item) => ({ ...item, invoicePaymentStatus: "pending" })),
+    { referencePeriod: "2026-11" },
+  );
+  assert.equal(openReport.groups[0]?.endPeriod, "2026-11");
+  assert.equal(openReport.groups[0]?.originalEndPeriod, "2026-12");
+  assert.equal(openReport.summary.lastInstallmentPeriod, "2026-11");
+});
+
+test("anticipating a middle installment keeps originalEndPeriod null when the last month is unchanged", () => {
+  const rows = [
+    row("mid", 1, "2026-10", { totalInstallments: 3 }),
+    row("mid", 2, "2026-10", { originalPeriod: "2026-11", totalInstallments: 3 }),
+    row("mid", 3, "2026-12", { totalInstallments: 3 }),
+  ];
+  const [group] = calculateInstallmentGroups(rows, "2026-10");
+
+  assert.equal(group?.endPeriod, "2026-12");
+  assert.equal(group?.originalEndPeriod, null);
+  assert.equal(group?.installments[1]?.originalPeriod, "2026-11");
 });
 
 test("duplicated and out-of-range installment numbers are left out of the group", () => {
@@ -400,7 +469,7 @@ test("a payoff of every pending installment ends the purchase in the payoff mont
 test("payoff discounts accept an amount, a percentage or the final amount per purchase", () => {
   const simulation = simulateInstallmentPayoff({
     groups: payoffGroups(),
-    installmentIds: ["phone-3", "phone-4", "phone-5", "tv-1", "tv-2"],
+    installmentIds: ["phone-3", "phone-4", "phone-5", "tv-2"],
     discounts: [
       { seriesId: "phone", type: "payoffAmount", value: 270 },
       { seriesId: "tv", type: "percentage", value: 10 },
@@ -412,16 +481,16 @@ test("payoff discounts accept an amount, a percentage or the final amount per pu
     simulation.series.map((item) => [item.seriesId, item.discountAmount, item.payoffAmount]),
     [
       ["phone", 30, 270],
-      ["tv", 10, 90],
+      ["tv", 5, 45],
     ],
   );
-  assert.equal(simulation.discountAmount, 40);
-  assert.equal(simulation.payoffAmount, 360);
+  assert.equal(simulation.discountAmount, 35);
+  assert.equal(simulation.payoffAmount, 315);
   assert.equal(simulation.discountPercentage, 10);
   assert.deepEqual(
     simulation.lastInstallmentPeriod,
     { current: "2027-02", simulated: "2026-11" },
-    "only the phone's installment of the payoff month is still charged",
+    "only the current month's installments remain charged",
   );
 
   const byAmount = simulateInstallmentPayoff({
@@ -441,29 +510,55 @@ test("an out-of-range payoff discount is flagged and left out instead of failing
   ]) {
     const simulation = simulateInstallmentPayoff({
       groups: payoffGroups(),
-      installmentIds: ["tv-1", "tv-2"],
+      installmentIds: ["tv-2"],
       discounts: [discount],
       payoffPeriod: "2026-11",
     });
     assert.equal(simulation.series[0]?.discountOutOfRange, true);
     assert.equal(simulation.discountAmount, 0);
-    assert.equal(simulation.payoffAmount, 100);
+    assert.equal(simulation.payoffAmount, 50);
   }
 
   const capped = simulateInstallmentPayoff({
     groups: payoffGroups(),
-    installmentIds: ["tv-1"],
+    installmentIds: ["tv-2"],
     discounts: [{ seriesId: "tv", type: "percentage", value: 150 }],
     payoffPeriod: "2026-11",
   });
   assert.equal(capped.payoffAmount, 0, "a percentage is capped at 100%");
 });
 
-test("a payoff rejects paid, unknown or empty selections and stray discounts", () => {
-  const groups = payoffGroups();
+test("a payoff rejects paid, overdue, current-month, unknown or empty selections and stray discounts", () => {
+  const groups = [
+    ...payoffGroups(),
+    ...calculateInstallmentGroups(
+      series("overdue", "2026-10", 0, { totalInstallments: 3 }),
+      "2026-11",
+    ),
+  ];
+  assert.equal(
+    isInstallmentEligibleForPayoff({ status: "paid", period: "2026-12" }, "2026-11"),
+    false,
+  );
+  assert.equal(
+    isInstallmentEligibleForPayoff({ status: "pending", period: "2026-10" }, "2026-11"),
+    false,
+  );
+  assert.equal(
+    isInstallmentEligibleForPayoff({ status: "pending", period: "2026-11" }, "2026-11"),
+    false,
+  );
+  assert.equal(
+    isInstallmentEligibleForPayoff({ status: "pending", period: "2026-12" }, "2026-11"),
+    true,
+  );
+
   const cases = [
     { installmentIds: [], discounts: [] },
     { installmentIds: ["phone-1"], discounts: [] },
+    { installmentIds: ["overdue-1"], discounts: [] },
+    { installmentIds: ["phone-2"], discounts: [] },
+    { installmentIds: ["tv-1"], discounts: [] },
     { installmentIds: ["phone-5", "ghost"], discounts: [] },
     {
       installmentIds: ["phone-5"],
@@ -592,6 +687,47 @@ test("an anticipation without discount allocates nothing and rejects invalid inp
   });
   assert.throws(() => calculateInstallmentAnticipation([{ amount: 10, personId: "ana" }], 10.01), {
     message: "discount_exceeds_total",
+  });
+  assert.throws(
+    () =>
+      calculateInstallmentAnticipation([{ amount: 10, personId: "ana" }], { finalAmount: 10.01 }),
+    { message: "discount_exceeds_total" },
+  );
+});
+
+test("an anticipation offer derives discount in cents from the bank's final amount", () => {
+  assert.deepEqual(
+    resolveInstallmentAnticipationOffer({ totalAmount: 899.9, finalAmount: 850.15 }),
+    {
+      totalAmount: 899.9,
+      discount: 49.75,
+      finalAmount: 850.15,
+      exceedsTotal: false,
+    },
+  );
+  assert.deepEqual(resolveInstallmentAnticipationOffer({ totalAmount: 100, finalAmount: 120 }), {
+    totalAmount: 100,
+    discount: 0,
+    finalAmount: 100,
+    exceedsTotal: true,
+  });
+
+  const calculated = calculateInstallmentAnticipation(
+    [
+      { amount: 50, personId: "ana" },
+      { amount: 50, personId: "bia" },
+    ],
+    { finalAmount: 89.99 },
+  );
+  assert.deepEqual(calculated, {
+    installmentCount: 2,
+    totalAmount: 100,
+    discount: 10.01,
+    finalAmount: 89.99,
+    discountAllocations: [
+      { personId: "ana", amount: 5 },
+      { personId: "bia", amount: 5.01 },
+    ],
   });
 });
 
