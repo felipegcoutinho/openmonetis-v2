@@ -175,3 +175,54 @@ test("commitment month count is inclusive and handles year boundaries", () => {
   assert.equal(countCommitmentMonths("2026-10", "2027-03"), 6);
   assert.equal(countCommitmentMonths("2026-10", "2026-09"), 0);
 });
+
+test("commitments include debt agreement installments, ending agreements, and relief", () => {
+  const report = calculateCommitments({
+    period: "2026-12",
+    months: 4,
+    installmentRows: [],
+    recurringRules: [rule("income", "5000")],
+    singleEntries: [],
+    debtAgreements: [
+      {
+        debtId: "22222222-2222-4222-8222-222222222222",
+        name: "Banco Alfa",
+        installments: [
+          { number: 1, amount: 1787.83, dueDate: "2026-12-05", isPaid: true },
+          { number: 2, amount: 1739.75, dueDate: "2027-01-05", isPaid: false },
+          { number: 3, amount: 1739.75, dueDate: "2027-02-05", isPaid: false },
+        ],
+      },
+      {
+        debtId: "33333333-3333-4333-8333-333333333333",
+        name: "Já quitada",
+        installments: [{ number: 1, amount: 200, dueDate: "2026-12-01", isPaid: true }],
+      },
+    ],
+  });
+
+  assert.deepEqual(
+    report.months.map((month) => [month.period, month.installmentsAmount, month.committedAmount]),
+    [
+      ["2026-12", 1987.83, 1987.83],
+      ["2027-01", 1739.75, 1739.75],
+      ["2027-02", 1739.75, 1739.75],
+      ["2027-03", 0, 0],
+    ],
+  );
+  assert.deepEqual(report.endingSeries, [
+    {
+      seriesId: "22222222-2222-4222-8222-222222222222",
+      name: "Acordo · Banco Alfa",
+      endPeriod: "2027-02",
+      monthlyAmount: 1739.75,
+      remainingAmount: 3479.5,
+    },
+  ]);
+  assert.deepEqual(report.relief, {
+    period: "2027-01",
+    previousPeriod: "2026-12",
+    releasedAmount: 248.08,
+    percentage: 12.5,
+  });
+});

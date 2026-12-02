@@ -11,10 +11,12 @@ import {
   transactions,
 } from "@openmonetis/db";
 import { resolveCardClosingRule } from "@openmonetis/domain/cards";
+import { getPeriodEndDateString } from "@openmonetis/shared/date-time";
 import { and, asc, eq, gte, isNull, lte, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { BudgetRuleStore, BudgetsRepository } from "../services/budgets.service";
 import { categoryLabelSql } from "./categories.repository";
+import { listDebtAgreementInstallmentsForUser } from "./debts.repository";
 import { effectiveRecurringEndDateSql } from "./recurring-transactions.repository";
 import {
   effectiveSplitAmountSql,
@@ -382,5 +384,19 @@ export const budgetsRepository = {
       .values(data)
       .onConflictDoNothing({ target: [budgets.userId, budgets.categoryId, budgets.period] })
       .returning();
+  },
+
+  async listPendingDebtAgreementInstallments(userId, period) {
+    const items = await listDebtAgreementInstallmentsForUser(userId, {
+      startDueDate: `${period}-01`,
+      endDueDate: getPeriodEndDateString(period),
+      pendingOnly: true,
+    });
+    return items.map((item) => ({
+      categoryId: item.paymentCategoryId,
+      recordedAsExpense: item.recordedAsExpense,
+      amount: item.amount,
+      dueDate: item.dueDate,
+    }));
   },
 } satisfies BudgetsRepository;

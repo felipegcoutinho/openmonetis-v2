@@ -30,7 +30,10 @@ import {
 import { categoryTrendsRepository } from "./repositories/category-trends.repository";
 import { commitmentsRepository } from "./repositories/commitments.repository";
 import { dashboardRepository } from "./repositories/dashboard.repository";
-import { debtsRepository } from "./repositories/debts.repository";
+import {
+  debtsRepository,
+  listDebtAgreementInstallmentsForUser,
+} from "./repositories/debts.repository";
 import { deviceTokensRepository } from "./repositories/device-tokens.repository";
 import { dueDateRulesRepository } from "./repositories/due-date-rules.repository";
 import { establishmentsRepository } from "./repositories/establishments.repository";
@@ -189,8 +192,14 @@ const budgetsService = createBudgetsService(budgetsRepository, categoriesReposit
 const budgetsRoute = createBudgetsRoute(budgetsService);
 const goalsService = createGoalsService(goalsRepository, accountsService);
 const goalsRoute = createGoalsRoute(goalsService);
-const debtsRoute = createDebtsRoute(createDebtsService(debtsRepository));
-const billsService = createBillsService(billsRepository, undefined, dueDateRulesRepository);
+const debtsService = createDebtsService(debtsRepository);
+const debtsRoute = createDebtsRoute(debtsService);
+const billsService = createBillsService(
+  billsRepository,
+  undefined,
+  dueDateRulesRepository,
+  debtsService,
+);
 const billsRoute = createBillsRoute(billsService);
 const categoriesRoute = createCategoriesRoute(createCategoriesService(categoriesRepository));
 const categoryTrendsRoute = createCategoryTrendsRoute(
@@ -230,6 +239,10 @@ const transactionsService = createTransactionsService(
   {
     synchronize: (ownerUserId, period) =>
       synchronizeRecurringExternalExpenses(externalExpensesRepository, { ownerUserId, period }),
+  },
+  {
+    listPending: (userId, options) =>
+      listDebtAgreementInstallmentsForUser(userId, { ...options, pendingOnly: true }),
   },
 );
 const transactionsRoute = createTransactionsRoute(transactionsService);

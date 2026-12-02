@@ -39,6 +39,17 @@ export type CommitmentSingleEntry = {
   amount: string | number;
 };
 
+export type CommitmentDebtAgreement = {
+  debtId: string;
+  name: string;
+  installments: ReadonlyArray<{
+    number: number;
+    amount: string | number;
+    dueDate: string;
+    isPaid: boolean;
+  }>;
+};
+
 export type CommitmentMonth = {
   period: string;
   installmentsAmount: number;
@@ -96,6 +107,7 @@ export function calculateCommitments(input: {
   installmentRows: readonly InstallmentReportRow[];
   recurringRules: readonly CategoryTrendRecurringRule[];
   singleEntries: readonly CommitmentSingleEntry[];
+  debtAgreements?: readonly CommitmentDebtAgreement[];
 }): CommitmentsReport {
   const periods = Array.from({ length: input.months }, (_, index) =>
     addMonthsToPeriod(input.period, index),
@@ -118,7 +130,34 @@ export function calculateCommitments(input: {
     }
   }
 
+  const debtEndingSeries: EndingInstallmentSeries[] = [];
   const lastPeriod = periods[periods.length - 1] as string;
+  for (const agreement of input.debtAgreements ?? []) {
+    let endPeriod: string | null = null;
+    let pendingCents = 0;
+    const centsByPeriod = new Map<string, number>();
+
+    for (const installment of agreement.installments) {
+      const installmentPeriod = installment.dueDate.slice(0, 7);
+      const cents = moneyToCents(installment.amount);
+      add(installmentPeriod, "installments", cents);
+      centsByPeriod.set(installmentPeriod, (centsByPeriod.get(installmentPeriod) ?? 0) + cents);
+      if (!installment.isPaid) {
+        pendingCents += cents;
+        if (endPeriod === null || installmentPeriod > endPeriod) endPeriod = installmentPeriod;
+      }
+    }
+
+    if (pendingCents > 0 && endPeriod && endPeriod >= input.period && endPeriod <= lastPeriod) {
+      debtEndingSeries.push({
+        seriesId: agreement.debtId,
+        name: `Acordo · ${agreement.name}`,
+        endPeriod,
+        monthlyAmount: (centsByPeriod.get(endPeriod) ?? 0) / 100,
+        remainingAmount: pendingCents / 100,
+      });
+    }
+  }
   for (const rule of input.recurringRules) {
     if (rule.status !== "active") continue;
     for (const occurrencePeriod of listPeriodRange(
@@ -179,8 +218,8 @@ export function calculateCommitments(input: {
     };
   });
 
-  const endingSeries = installmentGroups
-    .flatMap((group) => {
+  const endingSeries = [
+    ...installmentGroups.flatMap((group) => {
       if (group.pendingInstallmentCount === 0 || !group.endPeriod) return [];
       if (group.endPeriod < input.period || group.endPeriod > lastPeriod) return [];
       const last = group.installments.find((item) => item.period === group.endPeriod);
@@ -193,13 +232,14 @@ export function calculateCommitments(input: {
           remainingAmount: group.pendingAmount,
         },
       ];
-    })
-    .sort(
-      (left, right) =>
-        left.endPeriod.localeCompare(right.endPeriod) ||
-        right.monthlyAmount - left.monthlyAmount ||
-        left.seriesId.localeCompare(right.seriesId),
-    );
+    }),
+    ...debtEndingSeries,
+  ].sort(
+    (left, right) =>
+      left.endPeriod.localeCompare(right.endPeriod) ||
+      right.monthlyAmount - left.monthlyAmount ||
+      left.seriesId.localeCompare(right.seriesId),
+  );
 
   return { period: input.period, months, endingSeries, relief: findRelief(months) };
 }

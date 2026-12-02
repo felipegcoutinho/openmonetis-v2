@@ -4,6 +4,7 @@ import {
   assertBudgetRuleFits,
   BudgetRuleError,
   calculateBudgetOverview,
+  calculateBudgetSpending,
   planBudgetRuleAmountChange,
   planBudgetRuleStop,
   resolveBudgetLimits,
@@ -355,4 +356,47 @@ test("parent budget nets refunds across parent and subcategories and clamps belo
     categories,
   );
   assert.equal(clamped.progressByCategory.get("health")?.actualSpentAmount, 0);
+});
+
+test("pending unrecorded debt agreement installments project into budgets and roll up to parent categories", () => {
+  const categories = [
+    { id: "health", parentId: null },
+    { id: "wellness", parentId: "health" },
+  ];
+  const beforePaymentSpending = calculateBudgetSpending([], [], "2026-12", [
+    { categoryId: "wellness", recordedAsExpense: false, amount: "1787.83", dueDate: "2026-12-05" },
+    // Already recorded as expense: never counted again in budgets.
+    { categoryId: "wellness", recordedAsExpense: true, amount: "900.00", dueDate: "2026-12-10" },
+    // Different period: ignored for 2026-12.
+    { categoryId: "wellness", recordedAsExpense: false, amount: "1739.75", dueDate: "2027-01-05" },
+  ]);
+  const beforeOverview = calculateBudgetOverview(
+    [{ categoryId: "health", amount: 2000 }],
+    beforePaymentSpending,
+    categories,
+  );
+  assert.equal(beforeOverview.actualSpentAmount, 0);
+  assert.equal(beforeOverview.projectedAmount, 1787.83);
+  assert.equal(beforeOverview.committedAmount, 1787.83);
+  assert.equal(beforeOverview.availableAmount, 212.17);
+
+  // After paying the unrecorded installment, it shifts from projected to actual with zero jump.
+  const afterPaymentSpending = calculateBudgetSpending(
+    [
+      { categoryId: "wellness", origin: "debtPayment", type: "expense", amount: "-1787.83" },
+      { categoryId: "wellness", origin: "recordedDebtPayment", type: "expense", amount: "-900.00" },
+    ],
+    [],
+    "2026-12",
+    [],
+  );
+  const afterOverview = calculateBudgetOverview(
+    [{ categoryId: "health", amount: 2000 }],
+    afterPaymentSpending,
+    categories,
+  );
+  assert.equal(afterOverview.actualSpentAmount, 1787.83);
+  assert.equal(afterOverview.projectedAmount, 0);
+  assert.equal(afterOverview.committedAmount, 1787.83);
+  assert.equal(afterOverview.availableAmount, 212.17);
 });

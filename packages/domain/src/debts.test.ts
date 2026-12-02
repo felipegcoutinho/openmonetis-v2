@@ -8,13 +8,16 @@ import {
   getDebtPaymentName,
   getDebtPaymentOrigin,
   planDebtAgreement,
+  planDebtAgreementInstallmentsUpdate,
   planDebtBalanceUpdate,
   planDebtInstallmentPayment,
   planDebtOpening,
   planDebtPayment,
   planDebtUndo,
   previewDebtAgreementInstallments,
+  redistributePendingDebtInstallments,
   summarizeDebt,
+  summarizeDebtAgreementSchedule,
 } from "./debts";
 import { settlesCountedSpending } from "./transactions";
 
@@ -230,6 +233,10 @@ test("payments of a debt already recorded as an expense are not counted again", 
   assert.equal(settlesCountedSpending("debtPayment"), false);
   assert.equal(getDebtPaymentName("Loja"), "Pagamento de dívida · Loja");
   assert.equal(getDebtPaymentName("Loja", { number: 2, count: 6 }), "Parcela 2/6 · Loja");
+  assert.equal(
+    getDebtPaymentName("Loja", { number: 0, count: 2, isDownPayment: true }),
+    "Entrada · Loja",
+  );
   assert.equal(getDebtPaymentName("x".repeat(200)).length, 160);
 });
 
@@ -267,5 +274,285 @@ test("an agreement preview needs at least one cent per installment", () => {
       firstDueDate: "2025-01-01",
     }),
     null,
+  );
+});
+
+test("an agreement supports a separate down payment, optional down payment due date, and remainder cent splitting", () => {
+  const state = { originalAmount: 6000, entries: [] as DebtEntry[], hasAgreement: false };
+  const plan = planDebtAgreement(state, {
+    totalAmount: 5267.33,
+    installmentCount: 2,
+    firstDueDate: "2027-01-31",
+    downPaymentAmount: 1787.83,
+    downPaymentDueDate: "2026-12-05",
+    today,
+  });
+  assert.deepEqual(
+    plan.terms.installments.map((item) => [item.number, item.amount, item.dueDate]),
+    [
+      [0, 1787.83, "2026-12-05"],
+      [1, 1739.75, "2027-01-31"],
+      [2, 1739.75, "2027-02-28"],
+    ],
+  );
+  assert.equal(plan.terms.firstDueDate, "2027-01-31");
+  assert.deepEqual(
+    getDebtAgreementInstallments(plan.terms).map((item) => [item.number, item.isDownPayment]),
+    [
+      [0, true],
+      [1, false],
+      [2, false],
+    ],
+  );
+
+  // Down payment + 1 regular installment is valid (2 payments total).
+  const downPlusOne = planDebtAgreement(state, {
+    totalAmount: 1000,
+    installmentCount: 1,
+    firstDueDate: "2027-01-05",
+    downPaymentAmount: 400,
+    today,
+  });
+  assert.deepEqual(
+    downPlusOne.terms.installments.map((item) => [item.number, item.amount, item.dueDate]),
+    [
+      [0, 400, "2027-01-05"],
+      [1, 600, "2027-01-05"],
+    ],
+  );
+
+  // Odd remainder cents after down payment go to the earliest regular installments.
+  const indivisiblePlan = planDebtAgreement(state, {
+    totalAmount: 1000,
+    installmentCount: 3,
+    firstDueDate: "2026-12-05",
+    downPaymentAmount: 100.01,
+    today,
+  });
+  assert.deepEqual(
+    indivisiblePlan.terms.installments.map((item) => [item.number, item.amount]),
+    [
+      [0, 100.01],
+      [1, 300],
+      [2, 300],
+      [3, 299.99],
+    ],
+  );
+
+  // Invalid down payment scenarios are rejected.
+  rejects("debt_invalid_down_payment", () =>
+    planDebtAgreement(state, {
+      totalAmount: 100,
+      installmentCount: 2,
+      firstDueDate: "2026-12-05",
+      downPaymentAmount: 99.99,
+      today,
+    }),
+  );
+  rejects("debt_invalid_down_payment", () =>
+    planDebtAgreement(state, {
+      totalAmount: 100,
+      installmentCount: 2,
+      firstDueDate: "2026-12-10",
+      downPaymentAmount: 20,
+      downPaymentDueDate: "2026-12-11",
+      today,
+    }),
+  );
+  rejects("debt_invalid_down_payment", () =>
+    planDebtAgreement(state, {
+      totalAmount: 100,
+      installmentCount: 2,
+      firstDueDate: "2026-12-10",
+      downPaymentDueDate: "2026-12-05",
+      today,
+    }),
+  );
+});
+
+test("an agreement accepts a custom schedule with or without down payment and enforces its exact sum", () => {
+  const state = { originalAmount: 5000, entries: [] as DebtEntry[], hasAgreement: false };
+  const custom = planDebtAgreement(state, {
+    totalAmount: 5267.33,
+    installmentCount: 2,
+    firstDueDate: "2027-01-12",
+    installments: [
+      { number: 0, amount: 1787.83, dueDate: "2026-12-05" },
+      { number: 1, amount: 2000, dueDate: "2027-01-12" },
+      { number: 2, amount: 1479.5, dueDate: "2027-02-20" },
+    ],
+    today,
+  });
+  assert.deepEqual(
+    custom.terms.installments.map((item) => [item.number, item.amount, item.dueDate]),
+    [
+      [0, 1787.83, "2026-12-05"],
+      [1, 2000, "2027-01-12"],
+      [2, 1479.5, "2027-02-20"],
+    ],
+  );
+  rejects("debt_agreement_total_mismatch", () =>
+    planDebtAgreement(state, {
+      totalAmount: 5267.33,
+      installmentCount: 2,
+      firstDueDate: "2027-01-12",
+      installments: [
+        { number: 0, amount: 1787.83, dueDate: "2026-12-05" },
+        { number: 1, amount: 2000, dueDate: "2027-01-12" },
+        { number: 2, amount: 1479.49, dueDate: "2027-02-20" },
+      ],
+      today,
+    }),
+  );
+});
+
+test("pending installments can be edited while paid down payment stays locked and total stays exact", () => {
+  const initialPlan = planDebtAgreement(
+    { originalAmount: 5500, entries: [], hasAgreement: false },
+    {
+      totalAmount: 5267.33,
+      installmentCount: 2,
+      firstDueDate: "2027-01-05",
+      downPaymentAmount: 1787.83,
+      downPaymentDueDate: "2026-12-05",
+      today,
+    },
+  );
+  const agreementEntries: DebtEntry[] = initialPlan.entry ? [initialPlan.entry] : [];
+  const downPayment = planDebtInstallmentPayment(
+    {
+      originalAmount: 5500,
+      entries: agreementEntries,
+      hasAgreement: true,
+      agreement: initialPlan.terms,
+    },
+    { installmentNumber: 0, date: today, today },
+  );
+  const stateAfterDownPayment = {
+    originalAmount: 5500,
+    entries: [...agreementEntries, downPayment],
+    hasAgreement: true,
+    agreement: initialPlan.terms,
+  };
+
+  // Unpaid installments 1 and 2 can be rebalanced and rescheduled, including submitting unchanged down payment #0.
+  const updated = planDebtAgreementInstallmentsUpdate(stateAfterDownPayment, {
+    installments: [
+      { number: 0, amount: 1787.83, dueDate: "2026-12-05" },
+      { number: 1, amount: 2000, dueDate: "2027-02-15" },
+      { number: 2, amount: 1479.5, dueDate: "2027-01-15" },
+    ],
+  });
+  assert.deepEqual(
+    updated.installments.map((item) => [item.number, item.amount, item.dueDate]),
+    [
+      [0, 1787.83, "2026-12-05"],
+      [1, 2000, "2027-02-15"],
+      [2, 1479.5, "2027-01-15"],
+    ],
+  );
+
+  // Earliest unpaid due date wins as nextInstallment when dates are moved out of order.
+  const updatedAgreement = { ...initialPlan.terms, installments: updated.installments };
+  const summary = summarizeDebt({
+    originalAmount: 5500,
+    originalDueDate: "2026-01-01",
+    entries: stateAfterDownPayment.entries,
+    agreement: updatedAgreement,
+    today,
+  });
+  assert.equal(summary.balance, 3479.5);
+  assert.equal(summary.nextInstallment?.number, 2);
+  assert.equal(summary.nextInstallment?.amount, 1479.5);
+
+  // Paying the edited installments settles the debt to zero cleanly.
+  const firstInstallmentPayment = planDebtInstallmentPayment(
+    { ...stateAfterDownPayment, agreement: updatedAgreement },
+    { installmentNumber: 1, date: today, today },
+  );
+  const secondInstallmentPayment = planDebtInstallmentPayment(
+    {
+      ...stateAfterDownPayment,
+      entries: [...stateAfterDownPayment.entries, firstInstallmentPayment],
+      agreement: updatedAgreement,
+    },
+    { installmentNumber: 2, date: today, today },
+  );
+  const settledSummary = summarizeDebt({
+    originalAmount: 5500,
+    originalDueDate: "2026-01-01",
+    entries: [...stateAfterDownPayment.entries, firstInstallmentPayment, secondInstallmentPayment],
+    agreement: updatedAgreement,
+    today,
+  });
+  assert.deepEqual([settledSummary.status, settledSummary.balance], ["paid", 0]);
+
+  // Rejects modifying paid down payment, mismatching sum, duplicates, and unknown numbers.
+  rejects("debt_installment_already_paid", () =>
+    planDebtAgreementInstallmentsUpdate(stateAfterDownPayment, {
+      installments: [{ number: 0, amount: 1787.83, dueDate: "2026-12-06" }],
+    }),
+  );
+  rejects("debt_agreement_total_mismatch", () =>
+    planDebtAgreementInstallmentsUpdate(stateAfterDownPayment, {
+      installments: [{ number: 1, amount: 2000, dueDate: "2027-01-05" }],
+    }),
+  );
+  rejects("debt_installment_not_found", () =>
+    planDebtAgreementInstallmentsUpdate(stateAfterDownPayment, {
+      installments: [{ number: 3, amount: 100, dueDate: "2027-03-05" }],
+    }),
+  );
+  rejects("debt_invalid_agreement", () =>
+    planDebtAgreementInstallmentsUpdate(stateAfterDownPayment, {
+      installments: [
+        { number: 1, amount: 1739.75, dueDate: "2027-01-05" },
+        { number: 1, amount: 1739.75, dueDate: "2027-01-05" },
+      ],
+    }),
+  );
+});
+
+test("redistributePendingDebtInstallments splits the difference across unlocked installments", () => {
+  const schedule = [
+    { number: 1, amount: 1787.83, dueDate: "2026-12-05" },
+    { number: 2, amount: 1739.75, dueDate: "2027-01-05" },
+    { number: 3, amount: 1739.75, dueDate: "2027-02-05" },
+    { number: 4, amount: 1739.75, dueDate: "2027-03-05" },
+  ];
+  const redistributed = redistributePendingDebtInstallments(
+    schedule.map((item) => (item.number === 2 ? { ...item, amount: 2000 } : item)),
+    7007.08,
+    new Set([1, 2]),
+  );
+  assert.deepEqual(
+    redistributed?.map((item) => item.amount),
+    [1787.83, 2000, 1609.63, 1609.62],
+  );
+  assert.equal(redistributePendingDebtInstallments(schedule, 7007.08, new Set([1, 2, 3, 4])), null);
+  assert.equal(
+    redistributePendingDebtInstallments(
+      [
+        { number: 1, amount: 100, dueDate: "2026-12-05" },
+        { number: 2, amount: 10, dueDate: "2027-01-05" },
+      ],
+      100,
+      new Set([1]),
+    ),
+    null,
+  );
+  assert.deepEqual(
+    summarizeDebtAgreementSchedule(
+      [{ amount: 1787.83 }, { amount: 1739.75 }, { amount: 1739.75 }],
+      5267.33,
+    ),
+    { totalAmount: 5267.33, differenceAmount: 0, matchesTarget: true },
+  );
+  assert.deepEqual(
+    summarizeDebtAgreementSchedule(
+      [{ amount: 1787.83 }, { amount: 2000 }, { amount: 1739.75 }],
+      5267.33,
+    ),
+    { totalAmount: 5527.58, differenceAmount: 260.25, matchesTarget: false },
   );
 });

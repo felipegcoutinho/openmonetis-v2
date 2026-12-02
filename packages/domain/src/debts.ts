@@ -25,6 +25,8 @@ export type DebtPaymentMethod = (typeof debtPaymentMethods)[number];
 
 export const minimumDebtAgreementInstallments = 1;
 export const maximumDebtAgreementInstallments = 120;
+/** Installment number reserved for an agreement's optional down payment. */
+export const debtAgreementDownPaymentNumber = 0;
 const maximumMoneyCents = 99_999_999_999;
 const transactionNameMaxLength = 160;
 const millisecondsPerDay = 86_400_000;
@@ -38,6 +40,8 @@ export const debtErrorCodes = [
   "debt_balance_unchanged",
   "debt_payment_exceeds_balance",
   "debt_invalid_agreement",
+  "debt_invalid_down_payment",
+  "debt_agreement_total_mismatch",
   "debt_installment_not_found",
   "debt_installment_already_paid",
   "debt_nothing_to_undo",
@@ -59,14 +63,24 @@ export type DebtEntry = {
   installmentNumber: number | null;
 };
 
+export type DebtAgreementScheduleItem = {
+  number: number;
+  amount: number;
+  dueDate: string;
+};
+
 export type DebtAgreementTerms = {
   totalAmount: number;
   installmentCount: number;
   firstDueDate: string;
+  downPaymentAmount?: number;
+  downPaymentDueDate?: string;
+  installments?: readonly DebtAgreementScheduleItem[];
 };
 
 export type DebtAgreementInstallment = {
   number: number;
+  isDownPayment: boolean;
   amount: number;
   dueDate: string;
   isPaid: boolean;
@@ -108,31 +122,106 @@ function daysBetween(from: string, to: string) {
   );
 }
 
-/** Installments of an agreement: the total split in cents, the remainder on the first ones. */
+const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/;
+
+function assertIsoDate(date: string, code: DebtErrorCode = "debt_invalid_agreement") {
+  if (!isoDatePattern.test(date)) throw new DebtError(code);
+}
+
+/** Splits `totalCents` evenly across `count` items, placing remainder cents on the first ones. */
+function splitCentsEvenly(totalCents: number, count: number): number[] {
+  const baseCents = Math.floor(totalCents / count);
+  const remainder = totalCents - baseCents * count;
+  return Array.from({ length: count }, (_, index) => baseCents + (index < remainder ? 1 : 0));
+}
+
+/**
+ * Builds and validates the payment schedule of an agreement:
+ * - custom schedule (`1..installmentCount`, or `0..installmentCount` when a down payment is included);
+ * - optional down payment (`number: 0`) plus `installmentCount` evenly split monthly installments (`1..N`);
+ * - or an even split across `1..installmentCount`.
+ */
+export function buildDebtAgreementSchedule(terms: DebtAgreementTerms): DebtAgreementScheduleItem[] {
+  const totalCents = assertValidAgreementTerms(terms);
+  const count = terms.installmentCount;
+
+  if (terms.installments && terms.installments.length > 0) {
+    const sorted = [...terms.installments].sort((left, right) => left.number - right.number);
+    const hasDownPayment = sorted[0]?.number === debtAgreementDownPaymentNumber;
+    const expectedLength = hasDownPayment ? count + 1 : count;
+    if (sorted.length !== expectedLength) throw new DebtError("debt_invalid_agreement");
+    let sum = 0;
+    const schedule = sorted.map((item, index) => {
+      const expectedNumber = hasDownPayment ? index : index + 1;
+      if (item.number !== expectedNumber) throw new DebtError("debt_invalid_agreement");
+      assertIsoDate(item.dueDate);
+      const amountCents = toPositiveCents(item.amount);
+      sum += amountCents;
+      return { number: item.number, amount: fromCents(amountCents), dueDate: item.dueDate };
+    });
+    if (sum !== totalCents) throw new DebtError("debt_agreement_total_mismatch");
+    return schedule;
+  }
+
+  assertIsoDate(terms.firstDueDate);
+
+  if (terms.downPaymentAmount !== undefined) {
+    let downPaymentCents: number;
+    try {
+      downPaymentCents = toPositiveCents(terms.downPaymentAmount);
+    } catch {
+      throw new DebtError("debt_invalid_down_payment");
+    }
+    const downPaymentDueDate = terms.downPaymentDueDate ?? terms.firstDueDate;
+    assertIsoDate(downPaymentDueDate, "debt_invalid_down_payment");
+    if (downPaymentDueDate > terms.firstDueDate) throw new DebtError("debt_invalid_down_payment");
+    const remainingCents = totalCents - downPaymentCents;
+    if (remainingCents < count) throw new DebtError("debt_invalid_down_payment");
+    const remainingSplits = splitCentsEvenly(remainingCents, count);
+    return [
+      {
+        number: debtAgreementDownPaymentNumber,
+        amount: fromCents(downPaymentCents),
+        dueDate: downPaymentDueDate,
+      },
+      ...remainingSplits.map((amountCents, index) => ({
+        number: index + 1,
+        amount: fromCents(amountCents),
+        dueDate: addMonthsToDate(terms.firstDueDate, index),
+      })),
+    ];
+  }
+
+  if (terms.downPaymentDueDate !== undefined) throw new DebtError("debt_invalid_down_payment");
+
+  return splitCentsEvenly(totalCents, count).map((amountCents, index) => ({
+    number: index + 1,
+    amount: fromCents(amountCents),
+    dueDate: addMonthsToDate(terms.firstDueDate, index),
+  }));
+}
+
+/** Installments of an agreement, using persisted terms when present or computing an even split. */
 export function getDebtAgreementInstallments(
   terms: DebtAgreementTerms,
   entries: readonly DebtEntry[] = [],
   today?: string,
 ): DebtAgreementInstallment[] {
-  const totalCents = toPositiveCents(terms.totalAmount);
-  const count = terms.installmentCount;
-  const baseCents = Math.floor(totalCents / count);
-  const remainder = totalCents - baseCents * count;
+  const schedule = buildDebtAgreementSchedule(terms);
   const paid = new Set(
     entries.flatMap((entry) =>
       entry.kind === "payment" && entry.installmentNumber !== null ? [entry.installmentNumber] : [],
     ),
   );
-  return Array.from({ length: count }, (_, index) => {
-    const number = index + 1;
-    const dueDate = addMonthsToDate(terms.firstDueDate, index);
-    const isPaid = paid.has(number);
+  return schedule.map((item) => {
+    const isPaid = paid.has(item.number);
     return {
-      number,
-      amount: fromCents(baseCents + (index < remainder ? 1 : 0)),
-      dueDate,
+      number: item.number,
+      isDownPayment: item.number === debtAgreementDownPaymentNumber,
+      amount: item.amount,
+      dueDate: item.dueDate,
       isPaid,
-      isOverdue: !isPaid && today !== undefined && dueDate < today,
+      isOverdue: !isPaid && today !== undefined && item.dueDate < today,
     };
   });
 }
@@ -162,7 +251,12 @@ export function summarizeDebt(input: {
     daysOverdue:
       status === "open" ? Math.max(0, daysBetween(input.originalDueDate, input.today)) : 0,
     installments,
-    nextInstallment: installments.find((installment) => !installment.isPaid) ?? null,
+    nextInstallment:
+      installments
+        .filter((installment) => !installment.isPaid)
+        .sort(
+          (left, right) => left.dueDate.localeCompare(right.dueDate) || left.number - right.number,
+        )[0] ?? null,
     overdueInstallmentCount: installments.filter((installment) => installment.isOverdue).length,
   };
 }
@@ -253,12 +347,11 @@ function assertValidAgreementTerms(terms: DebtAgreementTerms) {
 /** The schedule an agreement would create, or null while its terms are not valid. */
 export function previewDebtAgreementInstallments(terms: DebtAgreementTerms) {
   try {
-    assertValidAgreementTerms(terms);
+    return getDebtAgreementInstallments(terms);
   } catch (error) {
     if (error instanceof DebtError) return null;
     throw error;
   }
-  return getDebtAgreementInstallments(terms);
 }
 
 /** Renegotiation: the balance becomes the agreed total, paid in installments. */
@@ -268,12 +361,14 @@ export function planDebtAgreement(
 ) {
   assertOpenWithoutAgreement(state);
   const totalCents = assertValidAgreementTerms(input);
+  const installments = buildDebtAgreementSchedule(input);
   const differenceCents = totalCents - balanceCentsOf(state);
   return {
     terms: {
       totalAmount: fromCents(totalCents),
       installmentCount: input.installmentCount,
-      firstDueDate: input.firstDueDate,
+      firstDueDate: installments.find((item) => item.number === 1)?.dueDate ?? input.firstDueDate,
+      installments,
     },
     entry:
       differenceCents === 0
@@ -284,6 +379,117 @@ export function planDebtAgreement(
             date: input.today,
             installmentNumber: null,
           } satisfies DebtEntry),
+  };
+}
+
+/**
+ * Updates amounts and/or due dates of unpaid agreement installments while keeping paid
+ * installments immutable and preserving the exact agreement total.
+ */
+export function planDebtAgreementInstallmentsUpdate(
+  state: LedgerState & { agreement: DebtAgreementTerms | null },
+  input: { installments: readonly DebtAgreementScheduleItem[] },
+) {
+  if (!state.agreement) throw new DebtError("debt_without_agreement");
+  if (balanceCentsOf(state) <= 0) throw new DebtError("debt_already_paid");
+  if (input.installments.length === 0) throw new DebtError("debt_invalid_agreement");
+
+  const current = getDebtAgreementInstallments(state.agreement, state.entries);
+  const byNumber = new Map(current.map((item) => [item.number, item]));
+  const patches = new Map<number, DebtAgreementScheduleItem>();
+
+  for (const patch of input.installments) {
+    if (patches.has(patch.number)) throw new DebtError("debt_invalid_agreement");
+    const existing = byNumber.get(patch.number);
+    if (!existing) throw new DebtError("debt_installment_not_found");
+    assertIsoDate(patch.dueDate);
+    const amountCents = toPositiveCents(patch.amount);
+    if (existing.isPaid) {
+      if (amountCents !== toCents(existing.amount) || patch.dueDate !== existing.dueDate) {
+        throw new DebtError("debt_installment_already_paid");
+      }
+    }
+    patches.set(patch.number, {
+      number: patch.number,
+      amount: fromCents(amountCents),
+      dueDate: patch.dueDate,
+    });
+  }
+
+  const nextSchedule = current.map((item) => {
+    const patch = patches.get(item.number);
+    return patch ?? { number: item.number, amount: item.amount, dueDate: item.dueDate };
+  });
+
+  const totalCents = toCents(state.agreement.totalAmount);
+  const nextSumCents = nextSchedule.reduce((sum, item) => sum + toCents(item.amount), 0);
+  if (nextSumCents !== totalCents) throw new DebtError("debt_agreement_total_mismatch");
+
+  return {
+    firstDueDate:
+      nextSchedule.find((item) => item.number === 1)?.dueDate ?? state.agreement.firstDueDate,
+    installments: nextSchedule,
+  };
+}
+
+/**
+ * Splits the difference from `targetTotalAmount` evenly across unlocked unpaid installments.
+ * Returns null when no unlocked installment can hold at least one cent.
+ */
+export function redistributePendingDebtInstallments(
+  installments: readonly DebtAgreementScheduleItem[],
+  targetTotalAmount: number,
+  lockedNumbers: ReadonlySet<number>,
+): DebtAgreementScheduleItem[] | null {
+  let targetCents: number;
+  try {
+    targetCents = toPositiveCents(targetTotalAmount);
+  } catch {
+    return null;
+  }
+
+  let lockedCents = 0;
+  const unlockedIndices: number[] = [];
+  for (const [index, item] of installments.entries()) {
+    if (lockedNumbers.has(item.number)) {
+      try {
+        lockedCents += toPositiveCents(item.amount);
+      } catch {
+        return null;
+      }
+    } else {
+      unlockedIndices.push(index);
+    }
+  }
+
+  if (unlockedIndices.length === 0) return null;
+  const remainingCents = targetCents - lockedCents;
+  if (remainingCents < unlockedIndices.length) return null;
+
+  const splits = splitCentsEvenly(remainingCents, unlockedIndices.length);
+  const result = installments.map((item) => ({ ...item }));
+  for (const [splitIndex, itemIndex] of unlockedIndices.entries()) {
+    const target = result[itemIndex];
+    const cents = splits[splitIndex];
+    if (target && cents !== undefined) target.amount = fromCents(cents);
+  }
+  return result;
+}
+
+/** Sums installment amounts in cents and reports the signed difference from `targetTotalAmount`. */
+export function summarizeDebtAgreementSchedule(
+  installments: ReadonlyArray<{ amount: number }>,
+  targetTotalAmount: number,
+) {
+  const sumCents = installments.reduce((total, item) => {
+    if (!Number.isFinite(item.amount) || item.amount <= 0) return total;
+    return total + toCents(item.amount);
+  }, 0);
+  const differenceCents = sumCents - toCents(targetTotalAmount);
+  return {
+    totalAmount: fromCents(sumCents),
+    differenceAmount: fromCents(differenceCents),
+    matchesTarget: differenceCents === 0,
   };
 }
 
@@ -337,10 +543,12 @@ export function getDebtPaymentOrigin(recordedAsExpense: boolean): TransactionOri
 
 export function getDebtPaymentName(
   debtName: string,
-  installment?: { number: number; count: number },
+  installment?: { number: number; count: number; isDownPayment?: boolean },
 ) {
   const name = installment
-    ? `Parcela ${installment.number}/${installment.count} · ${debtName.trim()}`
+    ? installment.isDownPayment || installment.number === debtAgreementDownPaymentNumber
+      ? `Entrada · ${debtName.trim()}`
+      : `Parcela ${installment.number}/${installment.count} · ${debtName.trim()}`
     : `Pagamento de dívida · ${debtName.trim()}`;
   return name.length > transactionNameMaxLength
     ? `${name.slice(0, transactionNameMaxLength - 1).trimEnd()}…`

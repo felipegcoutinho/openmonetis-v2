@@ -1,6 +1,7 @@
 import {
   categories,
   db,
+  debtAgreementInstallments,
   debtAgreements,
   debtEntries,
   debts,
@@ -8,8 +9,9 @@ import {
   people,
   transactions,
 } from "@openmonetis/db";
-import { and, asc, eq, inArray, isNotNull, max, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, max, sql } from "drizzle-orm";
 import type {
+  DebtAgreementInstallmentRecord,
   DebtEntryRecord,
   DebtLedgerState,
   DebtLedgerWrite,
@@ -50,7 +52,7 @@ const entryColumns = {
 
 type DebtRow = Awaited<ReturnType<typeof selectDebts>>[number];
 
-function toDebtRecord(row: DebtRow): DebtRecord {
+function toDebtRecord(row: DebtRow, installments: DebtAgreementInstallmentRecord[]): DebtRecord {
   return {
     id: row.id,
     name: row.name,
@@ -68,6 +70,7 @@ function toDebtRecord(row: DebtRow): DebtRecord {
             totalAmount: row.agreementTotalAmount,
             installmentCount: row.agreementInstallmentCount,
             firstDueDate: row.agreementFirstDueDate,
+            installments,
           }
         : null,
     createdAt: row.createdAt,
@@ -112,10 +115,24 @@ async function readState(
     .where(and(eq(debts.id, id), eq(debts.userId, userId)))
     .limit(1);
   if (!row) return null;
-  const entries = await selectEntries(executor, userId)
-    .where(and(eq(debtEntries.debtId, id), eq(debtEntries.userId, userId)))
-    .orderBy(asc(debtEntries.position));
-  return { debt: toDebtRecord(row), entries: entries as DebtEntryRecord[] };
+  const [entries, installments] = await Promise.all([
+    selectEntries(executor, userId)
+      .where(and(eq(debtEntries.debtId, id), eq(debtEntries.userId, userId)))
+      .orderBy(asc(debtEntries.position)),
+    executor
+      .select({
+        debtId: debtAgreementInstallments.debtId,
+        number: debtAgreementInstallments.number,
+        amount: debtAgreementInstallments.amount,
+        dueDate: debtAgreementInstallments.dueDate,
+      })
+      .from(debtAgreementInstallments)
+      .where(
+        and(eq(debtAgreementInstallments.debtId, id), eq(debtAgreementInstallments.userId, userId)),
+      )
+      .orderBy(asc(debtAgreementInstallments.number)),
+  ]);
+  return { debt: toDebtRecord(row, installments), entries: entries as DebtEntryRecord[] };
 }
 
 async function nextPosition(tx: DatabaseTransaction, debtId: string, userId: string) {
@@ -153,7 +170,31 @@ async function applyWrite(
         .where(and(eq(debtAgreements.debtId, debtId), eq(debtAgreements.userId, userId)));
     return;
   }
-  if (write.agreement)
+  if (write.type === "updateAgreementInstallments") {
+    await tx
+      .update(debtAgreements)
+      .set({ firstDueDate: write.firstDueDate })
+      .where(and(eq(debtAgreements.debtId, debtId), eq(debtAgreements.userId, userId)));
+    await tx
+      .delete(debtAgreementInstallments)
+      .where(
+        and(
+          eq(debtAgreementInstallments.debtId, debtId),
+          eq(debtAgreementInstallments.userId, userId),
+        ),
+      );
+    await tx.insert(debtAgreementInstallments).values(
+      write.installments.map((item) => ({
+        userId,
+        debtId,
+        number: item.number,
+        amount: item.amount.toFixed(2),
+        dueDate: item.dueDate,
+      })),
+    );
+    return;
+  }
+  if (write.agreement) {
     await tx.insert(debtAgreements).values({
       userId,
       debtId,
@@ -161,6 +202,16 @@ async function applyWrite(
       installmentCount: write.agreement.installmentCount,
       firstDueDate: write.agreement.firstDueDate,
     });
+    await tx.insert(debtAgreementInstallments).values(
+      write.agreement.installments.map((item) => ({
+        userId,
+        debtId,
+        number: item.number,
+        amount: item.amount.toFixed(2),
+        dueDate: item.dueDate,
+      })),
+    );
+  }
   if (!write.entry) return;
   let transactionId: string | null = null;
   if (write.payment) {
@@ -208,14 +259,31 @@ async function applyWrite(
 
 export const debtsRepository: DebtsRepository = {
   async listByUser(userId) {
-    const rows = await selectDebts(db, userId)
-      .where(eq(debts.userId, userId))
-      .orderBy(asc(debts.originalDueDate), asc(debts.createdAt));
-    const entries = await selectEntries(db, userId)
-      .where(eq(debtEntries.userId, userId))
-      .orderBy(asc(debtEntries.debtId), asc(debtEntries.position));
+    const [rows, entries, installments] = await Promise.all([
+      selectDebts(db, userId)
+        .where(eq(debts.userId, userId))
+        .orderBy(asc(debts.originalDueDate), asc(debts.createdAt)),
+      selectEntries(db, userId)
+        .where(eq(debtEntries.userId, userId))
+        .orderBy(asc(debtEntries.debtId), asc(debtEntries.position)),
+      db
+        .select({
+          debtId: debtAgreementInstallments.debtId,
+          number: debtAgreementInstallments.number,
+          amount: debtAgreementInstallments.amount,
+          dueDate: debtAgreementInstallments.dueDate,
+        })
+        .from(debtAgreementInstallments)
+        .where(eq(debtAgreementInstallments.userId, userId))
+        .orderBy(asc(debtAgreementInstallments.debtId), asc(debtAgreementInstallments.number)),
+    ]);
     return {
-      debts: rows.map((row) => toDebtRecord(row)),
+      debts: rows.map((row) =>
+        toDebtRecord(
+          row,
+          installments.filter((installment) => installment.debtId === row.id),
+        ),
+      ),
       entries: entries as DebtEntryRecord[],
     };
   },
@@ -335,3 +403,145 @@ export const debtsRepository: DebtsRepository = {
     });
   },
 };
+
+export type DebtAgreementCashFlowInstallment = {
+  debtId: string;
+  debtName: string;
+  debtNote: string | null;
+  debtCreatedAt: Date;
+  debtUpdatedAt: Date;
+  recordedAsExpense: boolean;
+  paymentCategoryId: string | null;
+  paymentCategoryName: string | null;
+  paymentCategoryLabel: string | null;
+  paymentCategoryIcon: string | null;
+  paymentCategoryParentId: string | null;
+  paymentCategoryParentName: string | null;
+  paymentCategoryParentIcon: string | null;
+  installmentCount: number;
+  number: number;
+  amount: string;
+  dueDate: string;
+  isPaid: boolean;
+  paidDate: string | null;
+  paymentMethod: "pix" | "boleto" | "bank_transfer" | "debit_card" | "cash" | null;
+  accountId: string | null;
+  accountName: string | null;
+  accountLogo: string | null;
+};
+
+/**
+ * Lists scheduled installments of debt agreements owned by `userId` with their payment status
+ * and category hierarchy, used by cash-flow, bills, commitments, budgets, and reports.
+ */
+export async function listDebtAgreementInstallmentsForUser(
+  userId: string,
+  options?: { startDueDate?: string; endDueDate?: string; pendingOnly?: boolean },
+): Promise<DebtAgreementCashFlowInstallment[]> {
+  const rows = await db
+    .select({
+      debtId: debtAgreementInstallments.debtId,
+      debtName: debts.name,
+      debtNote: debts.note,
+      debtCreatedAt: debts.createdAt,
+      debtUpdatedAt: debts.updatedAt,
+      recordedAsExpense: debts.recordedAsExpense,
+      paymentCategoryId: debts.paymentCategoryId,
+      paymentCategoryName: categories.name,
+      paymentCategoryLabel: categoryLabelSql(categories),
+      paymentCategoryIcon: categories.icon,
+      paymentCategoryParentId: categories.parentId,
+      paymentCategoryParentName: sql<
+        string | null
+      >`(select p.name from categories p where p.id = ${categories.parentId} and p.user_id = ${userId})`,
+      paymentCategoryParentIcon: sql<
+        string | null
+      >`(select p.icon from categories p where p.id = ${categories.parentId} and p.user_id = ${userId})`,
+      installmentCount: debtAgreements.installmentCount,
+      number: debtAgreementInstallments.number,
+      amount: debtAgreementInstallments.amount,
+      dueDate: debtAgreementInstallments.dueDate,
+      entryId: debtEntries.id,
+      entryDate: debtEntries.entryDate,
+      paymentMethod: transactions.paymentMethod,
+      accountId: financialAccounts.id,
+      accountName: financialAccounts.name,
+      accountLogo: financialAccounts.logo,
+    })
+    .from(debtAgreementInstallments)
+    .innerJoin(
+      debtAgreements,
+      and(
+        eq(debtAgreements.debtId, debtAgreementInstallments.debtId),
+        eq(debtAgreements.userId, userId),
+      ),
+    )
+    .innerJoin(debts, and(eq(debts.id, debtAgreementInstallments.debtId), eq(debts.userId, userId)))
+    .leftJoin(
+      categories,
+      and(eq(categories.id, debts.paymentCategoryId), eq(categories.userId, userId)),
+    )
+    .leftJoin(
+      debtEntries,
+      and(
+        eq(debtEntries.debtId, debtAgreementInstallments.debtId),
+        eq(debtEntries.userId, userId),
+        eq(debtEntries.kind, "payment"),
+        eq(debtEntries.installmentNumber, debtAgreementInstallments.number),
+      ),
+    )
+    .leftJoin(
+      transactions,
+      and(eq(transactions.id, debtEntries.transactionId), eq(transactions.userId, userId)),
+    )
+    .leftJoin(
+      financialAccounts,
+      and(eq(financialAccounts.id, transactions.accountId), eq(financialAccounts.userId, userId)),
+    )
+    .where(
+      and(
+        eq(debtAgreementInstallments.userId, userId),
+        options?.startDueDate
+          ? gte(debtAgreementInstallments.dueDate, options.startDueDate)
+          : undefined,
+        options?.endDueDate
+          ? lte(debtAgreementInstallments.dueDate, options.endDueDate)
+          : undefined,
+        options?.pendingOnly ? isNull(debtEntries.id) : undefined,
+      ),
+    )
+    .orderBy(asc(debtAgreementInstallments.dueDate), asc(debtAgreementInstallments.number));
+
+  return rows.map((row) => ({
+    debtId: row.debtId,
+    debtName: row.debtName,
+    debtNote: row.debtNote,
+    debtCreatedAt: row.debtCreatedAt,
+    debtUpdatedAt: row.debtUpdatedAt,
+    recordedAsExpense: row.recordedAsExpense,
+    paymentCategoryId: row.paymentCategoryId,
+    paymentCategoryName: row.paymentCategoryName,
+    paymentCategoryLabel: row.paymentCategoryId ? row.paymentCategoryLabel : null,
+    paymentCategoryIcon: row.paymentCategoryIcon,
+    paymentCategoryParentId: row.paymentCategoryParentId,
+    paymentCategoryParentName: row.paymentCategoryParentName,
+    paymentCategoryParentIcon: row.paymentCategoryParentIcon,
+    installmentCount: row.installmentCount,
+    number: row.number,
+    amount: row.amount,
+    dueDate: row.dueDate,
+    isPaid: row.entryId !== null,
+    paidDate: row.entryDate ?? null,
+    paymentMethod:
+      row.paymentMethod === "pix" ||
+      row.paymentMethod === "boleto" ||
+      row.paymentMethod === "bank_transfer" ||
+      row.paymentMethod === "debit_card" ||
+      row.paymentMethod === "cash"
+        ? row.paymentMethod
+        : null,
+    accountId: row.accountId,
+    accountName: row.accountName,
+    accountLogo: row.accountLogo,
+  }));
+}

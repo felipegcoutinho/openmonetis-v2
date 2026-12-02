@@ -30,6 +30,25 @@ export function TransactionRelation({ transaction }: { transaction: TransactionO
     );
   }
 
+  if (
+    (transaction.origin === "debtPayment" || transaction.origin === "recordedDebtPayment") &&
+    !transaction.accountId &&
+    !transaction.cardId
+  ) {
+    return (
+      <Link
+        className="inline-flex min-w-0 items-center gap-2 rounded-sm text-muted-foreground hover:text-brand-strong hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+        title="Conta escolhida ao pagar a parcela em Dívidas ou Contas a pagar."
+        to="/debts"
+      >
+        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-muted">
+          <Landmark className="size-4" />
+        </span>
+        <span className="max-w-40 truncate">Definir no pagamento</span>
+      </Link>
+    );
+  }
+
   return (
     <RelationLink
       id={transaction.accountId}

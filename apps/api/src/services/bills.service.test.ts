@@ -225,3 +225,108 @@ test("bill payment forwards actual amount and translates concurrent rejection an
   };
   await assert.rejects(f.service.pay("2020-01", input, owner), (error) => error === failure);
 });
+
+test("debt agreement installments appear in bills and settle through the debt payer", async () => {
+  const f = fixture();
+  f.persisted.length = 0;
+  const debtPayments: unknown[] = [];
+  f.repository.listDebtAgreementInstallments = async () => [
+    {
+      debtId: "11111111-1111-4111-8111-111111111111",
+      debtName: "Banco Alfa",
+      recordedAsExpense: false,
+      installmentCount: 2,
+      number: 0,
+      amount: "1787.83",
+      dueDate: "2020-01-15",
+      isPaid: false,
+      paidDate: null,
+      paymentMethod: null,
+      accountId: null,
+      accountName: null,
+      accountLogo: null,
+      categoryName: "Saúde",
+      categoryIcon: "heart",
+      personId: "person",
+      personName: "Owner",
+      personAvatarUrl: null,
+    },
+    {
+      debtId: "11111111-1111-4111-8111-111111111111",
+      debtName: "Banco Alfa",
+      recordedAsExpense: false,
+      installmentCount: 2,
+      number: 1,
+      amount: "1739.75",
+      dueDate: "2020-01-25",
+      isPaid: true,
+      paidDate: "2020-01-19",
+      paymentMethod: "pix",
+      accountId: account.id,
+      accountName: account.name,
+      accountLogo: null,
+      categoryName: "Saúde",
+      categoryIcon: "heart",
+      personId: "person",
+      personName: "Owner",
+      personAvatarUrl: null,
+    },
+  ];
+  const service = createBillsService(f.repository, () => "2020-01-20", undefined, {
+    async payInstallment(id, installmentNumber, input, userId) {
+      debtPayments.push([userId, id, installmentNumber, input]);
+    },
+  });
+
+  const snapshot = await service.get("2020-01", owner);
+  assert.equal(snapshot.totalOpen, 1787.83);
+  assert.equal(snapshot.overdueCount, 1);
+  assert.equal(snapshot.items.length, 2);
+  const openBill = snapshot.items[0];
+  assert.ok(openBill);
+  assert.equal(openBill.id, "debt:11111111-1111-4111-8111-111111111111:0");
+  assert.equal(openBill.name, "Entrada · Acordo · Banco Alfa");
+  assert.equal(openBill.status, "overdue");
+  assert.equal(openBill.currentInstallment, null);
+  assert.equal(openBill.installmentCount, null);
+  assert.equal(openBill.debtInstallmentNumber, 0);
+
+  await assert.rejects(
+    service.pay(
+      "2020-01",
+      {
+        billId: openBill.id,
+        accountId: account.id,
+        paidAt: "2020-01-20",
+        amount: 1000,
+      },
+      owner,
+    ),
+    { code: "debt_invalid_amount" },
+  );
+
+  await service.pay(
+    "2020-01",
+    {
+      billId: openBill.id,
+      accountId: account.id,
+      paidAt: "2020-01-20",
+      amount: 1787.83,
+      paymentMethod: "bank_transfer",
+    },
+    owner,
+  );
+  assert.deepEqual(debtPayments, [
+    [
+      owner,
+      "11111111-1111-4111-8111-111111111111",
+      0,
+      {
+        date: "2020-01-20",
+        accountId: account.id,
+        paymentMethod: "bank_transfer",
+        categoryId: undefined,
+      },
+    ],
+  ]);
+});

@@ -1,5 +1,6 @@
 import { invoicePaymentCategoryName } from "@openmonetis/domain/categories";
 import {
+  type DebtAgreementScheduleItem,
   type DebtAgreementTerms,
   type DebtEntry,
   type DebtEntryKind,
@@ -8,6 +9,7 @@ import {
   getDebtPaymentName,
   getDebtPaymentOrigin,
   planDebtAgreement,
+  planDebtAgreementInstallmentsUpdate,
   planDebtBalanceUpdate,
   planDebtInstallmentPayment,
   planDebtOpening,
@@ -25,9 +27,17 @@ import type {
   DebtOutput,
   DebtPaymentInput,
   DebtsOutput,
+  UpdateDebtAgreementInstallmentsInput,
   UpdateDebtInput,
 } from "@openmonetis/validators/debts";
 import { badRequest, notFound } from "../utils/errors";
+
+export type DebtAgreementInstallmentRecord = {
+  debtId: string;
+  number: number;
+  amount: string;
+  dueDate: string;
+};
 
 export type DebtRecord = {
   id: string;
@@ -38,7 +48,12 @@ export type DebtRecord = {
   recordedAsExpense: boolean;
   paymentCategoryId: string | null;
   paymentCategoryName: string | null;
-  agreement: { totalAmount: string; installmentCount: number; firstDueDate: string } | null;
+  agreement: {
+    totalAmount: string;
+    installmentCount: number;
+    firstDueDate: string;
+    installments: DebtAgreementInstallmentRecord[];
+  } | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -77,7 +92,12 @@ export type DebtLedgerWrite =
       type: "record";
       entry: DebtEntry | null;
       payment?: DebtPaymentTransactionDraft;
-      agreement?: DebtAgreementTerms;
+      agreement?: DebtAgreementTerms & { installments: readonly DebtAgreementScheduleItem[] };
+    }
+  | {
+      type: "updateAgreementInstallments";
+      firstDueDate: string;
+      installments: readonly DebtAgreementScheduleItem[];
     }
   | { type: "undo"; entryId: string | null; endsAgreement: boolean };
 
@@ -129,6 +149,8 @@ const debtErrorMessages: Record<DebtError["code"], string> = {
   debt_balance_unchanged: "The balance did not change",
   debt_payment_exceeds_balance: "The payment exceeds the debt balance",
   debt_invalid_agreement: "Invalid agreement terms",
+  debt_invalid_down_payment: "Invalid down payment for the agreement",
+  debt_agreement_total_mismatch: "Installment amounts must add up to the agreement total",
   debt_installment_not_found: "Installment not found",
   debt_installment_already_paid: "The installment is already paid",
   debt_nothing_to_undo: "There is nothing to undo",
@@ -158,6 +180,13 @@ function toAgreementTerms(debt: DebtRecord): DebtAgreementTerms | null {
         totalAmount: Number(debt.agreement.totalAmount),
         installmentCount: debt.agreement.installmentCount,
         firstDueDate: debt.agreement.firstDueDate,
+        installments: debt.agreement.installments.length
+          ? debt.agreement.installments.map((item) => ({
+              number: item.number,
+              amount: Number(item.amount),
+              dueDate: item.dueDate,
+            }))
+          : undefined,
       }
     : null;
 }
@@ -195,7 +224,14 @@ function toOutput(debt: DebtRecord, entries: DebtEntryRecord[], today: string): 
     agreementAdjustment: summary.agreementAdjustment,
     paidAmount: summary.paidAmount,
     daysOverdue: summary.daysOverdue,
-    agreement: agreement ? { ...agreement, installments: summary.installments } : null,
+    agreement: agreement
+      ? {
+          totalAmount: agreement.totalAmount,
+          installmentCount: agreement.installmentCount,
+          firstDueDate: agreement.firstDueDate,
+          installments: summary.installments,
+        }
+      : null,
     nextInstallment: summary.nextInstallment,
     overdueInstallmentCount: summary.overdueInstallmentCount,
     entries: entries.map((entry) => ({
@@ -385,6 +421,21 @@ export function createDebtsService(
       });
     },
 
+    updateAgreementInstallments(
+      id: string,
+      input: UpdateDebtAgreementInstallmentsInput,
+      userId: string,
+    ) {
+      return change(id, userId, (state) => {
+        const plan = planDebtAgreementInstallmentsUpdate(ledgerOf(state), input);
+        return {
+          type: "updateAgreementInstallments",
+          firstDueDate: plan.firstDueDate,
+          installments: plan.installments,
+        };
+      });
+    },
+
     async payInstallment(
       id: string,
       installmentNumber: number,
@@ -410,6 +461,7 @@ export function createDebtsService(
             name: getDebtPaymentName(state.debt.name, {
               number: installmentNumber,
               count: ledger.agreement?.installmentCount ?? installmentNumber,
+              isDownPayment: installmentNumber === 0,
             }),
             amount: (entry.amountCents / 100).toFixed(2),
             date: input.date,

@@ -15,9 +15,11 @@ import {
   uncategorizedExpenseKey,
   uncategorizedIncomeKey,
 } from "@openmonetis/domain/financial-distribution";
+import { getPeriodEndDateString } from "@openmonetis/shared/date-time";
 import { and, asc, eq, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { FinancialDistributionRepository } from "../services/financial-distribution.service";
+import { listDebtAgreementInstallmentsForUser } from "./debts.repository";
 import { effectiveRecurringEndDateSql } from "./recurring-transactions.repository";
 import {
   effectiveSplitAmountSql,
@@ -307,6 +309,33 @@ export const financialDistributionRepository = {
               dueDay: row.cardDueDay,
             }
           : null,
+    }));
+  },
+
+  async listPendingDebtAgreementInstallmentsForUser(
+    userId,
+    startPeriod,
+    endPeriod,
+    personScope = "admin",
+  ) {
+    if (personScope !== "admin" && personScope !== "all") {
+      const [owner] = await db
+        .select({ id: people.id })
+        .from(people)
+        .where(and(eq(people.userId, userId), eq(people.role, "admin")))
+        .limit(1);
+      if (!owner || owner.id !== personScope) return [];
+    }
+    const items = await listDebtAgreementInstallmentsForUser(userId, {
+      startDueDate: `${startPeriod}-01`,
+      endDueDate: getPeriodEndDateString(endPeriod),
+      pendingOnly: true,
+    });
+    return items.map((item) => ({
+      categoryId: item.paymentCategoryId,
+      recordedAsExpense: item.recordedAsExpense,
+      amount: item.amount,
+      dueDate: item.dueDate,
     }));
   },
 } satisfies FinancialDistributionRepository;

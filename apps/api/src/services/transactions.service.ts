@@ -10,6 +10,11 @@ import {
   invoicePaymentCategoryName,
 } from "@openmonetis/domain/categories";
 import {
+  debtAgreementDownPaymentNumber,
+  getDebtPaymentName,
+  getDebtPaymentOrigin,
+} from "@openmonetis/domain/debts";
+import {
   type DueDateRulesReader,
   emptyDueDateRulesReader,
   resolveDueDate,
@@ -185,6 +190,22 @@ export type TransactionsServiceDependencies = Pick<
   listPeopleByIdsForUser: typeof import("../repositories/people.repository").listPeopleByIdsForUser;
 };
 
+export type PendingDebtAgreementTransactionRecord = {
+  debtId: string;
+  debtName: string;
+  debtNote: string | null;
+  debtCreatedAt: Date;
+  debtUpdatedAt: Date;
+  recordedAsExpense: boolean;
+  paymentCategoryId: string | null;
+  paymentCategoryLabel: string | null;
+  paymentCategoryIcon: string | null;
+  installmentCount: number;
+  number: number;
+  amount: string;
+  dueDate: string;
+};
+
 type OwnershipContext = {
   person: { id: string; name: string };
   card: {
@@ -309,6 +330,12 @@ export function createTransactionsService(
   recurringExternalExpenses: {
     synchronize(ownerUserId: string, period: string): Promise<unknown>;
   } = { synchronize: async () => undefined },
+  pendingDebtInstallmentsReader: {
+    listPending(
+      userId: string,
+      options?: { startDueDate?: string; endDueDate?: string },
+    ): Promise<PendingDebtAgreementTransactionRecord[]>;
+  } = { listPending: async () => [] },
 ) {
   const dueDateRulesReader = dependencies.dueDateRules?.listVersions
     ? dependencies.dueDateRules
@@ -604,6 +631,90 @@ export function createTransactionsService(
       hasAttachments: false,
       createdAt: toIsoString(rule.createdAt),
       updatedAt: toIsoString(rule.updatedAt),
+    };
+  }
+
+  function toPendingDebtInstallmentOutput(
+    item: PendingDebtAgreementTransactionRecord,
+    owner: { id: string; name: string; avatarUrl: string | null },
+    paymentsCategory: { id: string; name: string; icon: string | null } | null,
+  ): TransactionOutput {
+    const isDownPayment = item.number === debtAgreementDownPaymentNumber;
+    const amount = -Math.abs(Number(item.amount));
+    return {
+      id: `debt:${item.debtId}:${item.number}`,
+      recordId: null,
+      recurringRuleId: null,
+      seriesId: null,
+      anticipationId: null,
+      isRecurring: false,
+      type: "expense",
+      origin: getDebtPaymentOrigin(item.recordedAsExpense),
+      condition: isDownPayment ? "single" : "installment",
+      paymentMethod: "boleto",
+      name: getDebtPaymentName(item.debtName, {
+        number: item.number,
+        count: item.installmentCount,
+        isDownPayment,
+      }),
+      amount,
+      displayAmount: toDisplayAmount(amount),
+      plannedAmount: Math.abs(Number(item.amount)),
+      settledAmount: null,
+      settledDate: null,
+      allocation: null,
+      purchaseDate: item.dueDate,
+      postingDate: null,
+      period: item.dueDate.slice(0, 7),
+      personId: owner.id,
+      personName: owner.name,
+      personAvatarUrl: owner.avatarUrl,
+      accountId: null,
+      accountName: null,
+      accountLogo: null,
+      cardId: null,
+      cardName: null,
+      cardLogo: null,
+      invoicePaymentCardName: null,
+      invoicePaymentCardLogo: null,
+      tagIds: [],
+      categoryId: item.recordedAsExpense ? (paymentsCategory?.id ?? null) : item.paymentCategoryId,
+      categoryName: item.recordedAsExpense
+        ? (paymentsCategory?.name ?? invoicePaymentCategoryName)
+        : item.paymentCategoryLabel,
+      categoryIcon: item.recordedAsExpense
+        ? (paymentsCategory?.icon ?? "receipt")
+        : item.paymentCategoryIcon,
+      sourceAccountId: null,
+      sourceAccountName: null,
+      sourceAccountLogo: null,
+      destinationAccountId: null,
+      destinationAccountName: null,
+      destinationAccountLogo: null,
+      transferLeg: null,
+      dueDate: item.dueDate,
+      originalDueDate: item.dueDate,
+      dueDateRuleExcluded: true,
+      dueDateAdjustment: null,
+      boletoPaymentDate: null,
+      installmentCount: isDownPayment ? null : item.installmentCount,
+      currentInstallment: isDownPayment ? null : item.number,
+      installmentEndPeriod: null,
+      recurrenceFrequency: null,
+      recurrenceAnchorDate: null,
+      recurrenceEndDate: null,
+      isSettled: false,
+      note: item.debtNote,
+      splitShares: [],
+      isDivided: false,
+      refundSourceId: null,
+      refundedAmount: 0,
+      refundableAmount: 0,
+      lateChargeAmount: 0,
+      lateChargeSource: null,
+      hasAttachments: false,
+      createdAt: toIsoString(item.debtCreatedAt),
+      updatedAt: toIsoString(item.debtUpdatedAt),
     };
   }
 
@@ -1703,43 +1814,72 @@ export function createTransactionsService(
       hasAttachments: query.hasAttachments,
       isDivided: query.isDivided,
     };
-    const [transactions, scheduledRecurringRules, paidBoletoOccurrences] = await Promise.all([
-      accountStatement
-        ? listAccountStatementTransactionsForUser(
-            userId,
-            period,
-            periodStart,
-            periodEnd,
-            Boolean(query.dateStart || query.dateEnd),
-            persistedFilters,
-          )
-        : query.dateStart || query.dateEnd
-          ? listTransactionsByPurchaseDateRange(
+    const [transactions, scheduledRecurringRules, paidBoletoOccurrences, pendingDebtInstallments] =
+      await Promise.all([
+        accountStatement
+          ? listAccountStatementTransactionsForUser(
               userId,
-              query.dateStart ? toDate(query.dateStart) : undefined,
-              query.dateEnd ? toDate(query.dateEnd) : undefined,
+              period,
+              periodStart,
+              periodEnd,
+              Boolean(query.dateStart || query.dateEnd),
               persistedFilters,
             )
-          : query.payables
-            ? listTransactionsByDueDateRange(
+          : query.dateStart || query.dateEnd
+            ? listTransactionsByPurchaseDateRange(
                 userId,
-                `${addMonthsToPeriod(period, -13)}-01`,
-                toDateString(getPeriodEndDate(addMonthsToPeriod(period, 13))),
+                query.dateStart ? toDate(query.dateStart) : undefined,
+                query.dateEnd ? toDate(query.dateEnd) : undefined,
+                persistedFilters,
               )
-            : listTransactionsByPeriod(userId, period, persistedFilters),
-      listRecurringRulesForPeriod(
-        userId,
-        query.payables ? getPeriodEndDate(addMonthsToPeriod(period, 13)) : periodEnd,
-      ),
-      accountStatement
-        ? listSettledRecurringBoletoOccurrencesByPaymentDateForUser(
-            userId,
-            query.accountIds[0] as string,
-            periodStart,
-            periodEnd,
-          )
-        : Promise.resolve([]),
-    ]);
+            : query.payables
+              ? listTransactionsByDueDateRange(
+                  userId,
+                  `${addMonthsToPeriod(period, -13)}-01`,
+                  toDateString(getPeriodEndDate(addMonthsToPeriod(period, 13))),
+                )
+              : listTransactionsByPeriod(userId, period, persistedFilters),
+        listRecurringRulesForPeriod(
+          userId,
+          query.payables ? getPeriodEndDate(addMonthsToPeriod(period, 13)) : periodEnd,
+        ),
+        accountStatement
+          ? listSettledRecurringBoletoOccurrencesByPaymentDateForUser(
+              userId,
+              query.accountIds[0] as string,
+              periodStart,
+              periodEnd,
+            )
+          : Promise.resolve([]),
+        !accountStatement
+          ? pendingDebtInstallmentsReader.listPending(
+              userId,
+              query.dateStart || query.dateEnd
+                ? {
+                    startDueDate: query.dateStart,
+                    endDueDate: query.dateEnd,
+                  }
+                : {
+                    startDueDate: `${period}-01`,
+                    endDueDate: toDateString(getPeriodEndDate(period)),
+                  },
+            )
+          : Promise.resolve([]),
+      ]);
+    const pendingDebtTransactions = pendingDebtInstallments.length
+      ? await (async () => {
+          const [owner, paymentsCategory] = await Promise.all([
+            findAdminPersonByUserId(userId),
+            pendingDebtInstallments.some((item) => item.recordedAsExpense)
+              ? findSystemCategoryByNameForUser(invoicePaymentCategoryName, userId)
+              : Promise.resolve(null),
+          ]);
+          if (!owner) return [];
+          return pendingDebtInstallments.map((item) =>
+            toPendingDebtInstallmentOutput(item, owner, paymentsCategory),
+          );
+        })()
+      : [];
     const scheduledRuleIds = new Set(scheduledRecurringRules.map((rule) => rule.id));
     const additionalRuleIds = [
       ...new Set(paidBoletoOccurrences.map((occurrence) => occurrence.recurringRuleId)),
@@ -1898,6 +2038,7 @@ export function createTransactionsService(
     const hydratedTransactions = [
       ...transactions.map(toTransactionOutput),
       ...recurringOccurrences,
+      ...pendingDebtTransactions,
     ].map((item) => {
       const occurrence =
         item.isRecurring && item.recurringRuleId
@@ -2093,8 +2234,17 @@ export function createTransactionsService(
     return periods;
   }
 
+  function isPendingDebtAgreementInstallment(item: TransactionOutput) {
+    return (
+      item.recordId === null &&
+      item.dueDate !== null &&
+      (item.origin === "debtPayment" || item.origin === "recordedDebtPayment")
+    );
+  }
+
   function matchesTransactionFilters(item: TransactionOutput, query: ListTransactionsQuery) {
-    if (query.payables && !isPayable(item)) return false;
+    if (query.payables && !isPayable(item) && !isPendingDebtAgreementInstallment(item))
+      return false;
     const normalizedSearch = query.q?.toLocaleLowerCase("pt-BR");
     const matchesSearch =
       !normalizedSearch ||

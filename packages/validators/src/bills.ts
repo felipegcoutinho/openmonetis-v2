@@ -1,5 +1,6 @@
 import { z } from "@hono/zod-openapi";
 import { billStatuses } from "@openmonetis/domain/bills";
+import { debtPaymentMethods } from "@openmonetis/domain/debts";
 import {
   paymentMethods,
   recurrenceFrequencies,
@@ -24,6 +25,8 @@ export const CreateBillPaymentInputSchema = z
     accountId: z.uuid(),
     paidAt: z.iso.date(),
     amount: z.number().positive().max(999_999_999.99).multipleOf(0.01).optional(),
+    paymentMethod: z.enum(debtPaymentMethods).optional(),
+    categoryId: z.uuid().nullable().optional(),
     lateCharge: LateChargeInputSchema.optional(),
   })
   .openapi("CreateBillPaymentInput");
@@ -40,6 +43,9 @@ export const DashboardBillSchema = z.object({
   recordId: z.uuid().nullable(),
   recurringRuleId: z.uuid().nullable(),
   recurringSeriesId: z.uuid().nullable().optional(),
+  debtId: z.uuid().nullable().optional(),
+  debtInstallmentNumber: z.number().int().nonnegative().nullable().optional(),
+  debtRecordedAsExpense: z.boolean().optional(),
   purchaseDate: z.iso.date(),
   period: periodSchema,
   name: z.string(),

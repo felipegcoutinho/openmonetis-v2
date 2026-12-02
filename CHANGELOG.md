@@ -9,6 +9,12 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Adicionado
 
+- Dívidas: acordos parcelados aceitam entrada opcional e edição individual de valor e vencimento
+  das parcelas em aberto (#11, @asventura96).
+- Dívidas: parcelas pendentes de acordos passam a integrar Lançamentos, Contas a pagar, Calendário,
+  Visão geral, Compromissos, Orçamentos e Distribuição (#11, @asventura96).
+- API: `PATCH /debts/{id}/agreement/installments`, entrada e parcelas em `POST /debts/{id}/agreement`,
+  `isDownPayment` e campos de dívida em `/bills`. Migration `0042_debt_agreement_installments`.
 - Despesas parceladas: a antecipação de parcelas no cartão passa a aceitar o valor final informado
   pelo banco, calculando automaticamente o desconto como ajuste na fatura.
 - Despesas parceladas: nova opção Ocultar quitadas na lista de compras parceladas.
@@ -34,11 +40,17 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Notas de atualização
 
-- API: `GET /reports/installments` inclui `originalEndPeriod` nos grupos e `originalPeriod` nas
-  parcelas; `POST /reports/installments/{seriesId}/anticipations` aceita `finalAmount` ou
-  `discount` (mutuamente exclusivos); e `POST /reports/installments/payoff-simulations` passa a
-  recusar parcelas vencidas ou do mês atual (`400 installment_payoff_invalid_selection`). Clientes
-  com validação estrita devem aceitar os novos campos e a elegibilidade somente de parcelas futuras.
+- Banco: a migration `0042_debt_agreement_installments` cria `debt_agreement_installments` e
+  preenche automaticamente as parcelas dos acordos já cadastrados. Faça backup do PostgreSQL antes
+  de atualizar e acompanhe `docker compose logs migrator`; desfazer a migration exige restaurar o
+  backup anterior.
+- API: `GET /reports/installments` inclui `originalEndPeriod` e `originalPeriod`,
+  `POST /reports/installments/{seriesId}/anticipations` aceita `finalAmount` ou `discount` e
+  `POST /reports/installments/payoff-simulations` recusa parcelas vencidas ou do mês atual
+  (`400 installment_payoff_invalid_selection`); `PATCH /debts/{id}/agreement/installments` edita
+  parcelas em aberto, `POST /debts/{id}/agreement` aceita `downPaymentAmount`, `downPaymentDueDate`
+  e `installments`, itens de acordo incluem `isDownPayment` e entrada `0`, e `/bills` inclui campos
+  opcionais de dívida. Clientes com validação estrita devem aceitar os novos campos e regras.
 
 ## [0.22.0] - 2026-11-29
 

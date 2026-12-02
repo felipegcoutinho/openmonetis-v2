@@ -22,14 +22,23 @@ import { showInvalidFormToast } from "@/lib/form-feedback";
 import { useRenegotiateDebtMutation } from "../debts.mutations";
 import { formatDebtDate, getDebtErrorMessage } from "../debts.presentation";
 
-const previewLimit = 4;
+const previewLimit = 5;
 
-function previewInstallments(totalAmount: string, installmentCount: string, firstDueDate: string) {
+function previewInstallments(
+  totalAmount: string,
+  installmentCount: string,
+  firstDueDate: string,
+  downPaymentAmount: string,
+  downPaymentDueDate: string,
+) {
   if (!firstDueDate) return null;
+  const parsedDownPayment = downPaymentAmount.trim() ? Number(downPaymentAmount) : undefined;
   return previewDebtAgreementInstallments({
     totalAmount: Number(totalAmount),
     installmentCount: Number(installmentCount),
     firstDueDate,
+    ...(parsedDownPayment !== undefined ? { downPaymentAmount: parsedDownPayment } : {}),
+    ...(parsedDownPayment !== undefined && downPaymentDueDate ? { downPaymentDueDate } : {}),
   });
 }
 
@@ -50,14 +59,21 @@ export function DebtAgreementDialog({
       totalAmount: String(debt.balance),
       installmentCount: "3",
       firstDueDate: "",
+      downPaymentAmount: "",
+      downPaymentDueDate: "",
     },
     onSubmitInvalid: showInvalidFormToast,
     onSubmit: async ({ value }) => {
       setSubmitError(null);
+      const hasDownPayment = value.downPaymentAmount.trim().length > 0;
       const parsed = DebtAgreementInputSchema.safeParse({
         totalAmount: Number(value.totalAmount),
         installmentCount: Number(value.installmentCount),
         firstDueDate: value.firstDueDate,
+        ...(hasDownPayment ? { downPaymentAmount: Number(value.downPaymentAmount) } : {}),
+        ...(hasDownPayment && value.downPaymentDueDate
+          ? { downPaymentDueDate: value.downPaymentDueDate }
+          : {}),
       });
       if (!parsed.success) return showInvalidFormToast();
       try {
@@ -77,7 +93,7 @@ export function DebtAgreementDialog({
           <DialogTitle>Renegociar dívida</DialogTitle>
           <DialogDescription>
             {debt.name} · saldo de <MoneyValue amount={debt.balance} />. O total do acordo passa a
-            ser o novo saldo, pago em parcelas mensais.
+            ser o novo saldo e entra nos lançamentos e previsões mensais.
           </DialogDescription>
         </DialogHeader>
         <form
@@ -151,48 +167,154 @@ export function DebtAgreementDialog({
               )}
             </form.Field>
           </div>
-          <form.Field
-            name="firstDueDate"
-            validators={{
-              onSubmit: ({ value }) => (value ? undefined : "Informe o vencimento da 1ª parcela."),
-            }}
+          <form.Subscribe
+            selector={(state) => ({
+              totalAmount: Number(state.values.totalAmount),
+              firstDueDate: state.values.firstDueDate,
+              hasDownPayment: state.values.downPaymentAmount.trim().length > 0,
+            })}
           >
-            {(field) => (
-              <div className="grid gap-1.5">
-                <Label htmlFor={`${id}-first`}>Vencimento da 1ª parcela</Label>
-                <DatePicker
-                  aria-invalid={field.state.meta.errors.length > 0}
-                  id={`${id}-first`}
-                  onChange={field.handleChange}
-                  value={field.state.value}
-                />
-                <FieldError errors={field.state.meta.errors} />
+            {({ totalAmount, firstDueDate, hasDownPayment }) => (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <form.Field
+                  name="firstDueDate"
+                  validators={{
+                    onSubmit: ({ value }) =>
+                      value ? undefined : "Informe o vencimento da 1ª parcela.",
+                  }}
+                >
+                  {(field) => (
+                    <div className="grid gap-1.5">
+                      <Label htmlFor={`${id}-first`}>Vencimento da 1ª parcela</Label>
+                      <DatePicker
+                        aria-invalid={field.state.meta.errors.length > 0}
+                        id={`${id}-first`}
+                        onChange={field.handleChange}
+                        value={field.state.value}
+                      />
+                      <FieldError errors={field.state.meta.errors} />
+                    </div>
+                  )}
+                </form.Field>
+                <form.Field
+                  name="downPaymentAmount"
+                  validators={{
+                    onSubmit: ({ value }) => {
+                      if (!value.trim()) return undefined;
+                      const amount = Number(value);
+                      if (!(amount > 0)) return "Informe uma entrada maior que zero.";
+                      if (totalAmount > 0 && amount >= totalAmount) {
+                        return "A entrada precisa ser menor que o total.";
+                      }
+                      return undefined;
+                    },
+                  }}
+                >
+                  {(field) => (
+                    <div className="grid gap-1.5">
+                      <Label htmlFor={`${id}-down-payment`}>
+                        Valor de entrada{" "}
+                        <span className="font-normal text-muted-foreground">(opcional)</span>
+                      </Label>
+                      <CurrencyInput
+                        aria-invalid={field.state.meta.errors.length > 0}
+                        id={`${id}-down-payment`}
+                        onBlur={field.handleBlur}
+                        onValueChange={field.handleChange}
+                        placeholder="Sem entrada"
+                        value={field.state.value}
+                      />
+                      <FieldError errors={field.state.meta.errors} />
+                    </div>
+                  )}
+                </form.Field>
+                {hasDownPayment ? (
+                  <form.Field
+                    name="downPaymentDueDate"
+                    validators={{
+                      onSubmit: ({ value }) =>
+                        value && firstDueDate && value > firstDueDate
+                          ? "A entrada deve vencer até a data da 1ª parcela."
+                          : undefined,
+                    }}
+                  >
+                    {(field) => (
+                      <div className="grid gap-1.5 sm:col-span-2">
+                        <Label htmlFor={`${id}-down-payment-due`}>
+                          Vencimento da entrada{" "}
+                          <span className="font-normal text-muted-foreground">(opcional)</span>
+                        </Label>
+                        <DatePicker
+                          aria-invalid={field.state.meta.errors.length > 0}
+                          id={`${id}-down-payment-due`}
+                          max={firstDueDate || undefined}
+                          onChange={field.handleChange}
+                          placeholder="Mesma data da 1ª parcela"
+                          value={field.state.value}
+                        />
+                        <FieldError errors={field.state.meta.errors} />
+                      </div>
+                    )}
+                  </form.Field>
+                ) : null}
               </div>
             )}
-          </form.Field>
+          </form.Subscribe>
           <form.Subscribe
             selector={(state) =>
               [
                 state.values.totalAmount,
                 state.values.installmentCount,
                 state.values.firstDueDate,
+                state.values.downPaymentAmount,
+                state.values.downPaymentDueDate,
               ] as const
             }
           >
-            {([totalAmount, installmentCount, firstDueDate]) => {
-              const installments = previewInstallments(totalAmount, installmentCount, firstDueDate);
+            {([
+              totalAmount,
+              installmentCount,
+              firstDueDate,
+              downPaymentAmount,
+              downPaymentDueDate,
+            ]) => {
+              const installments = previewInstallments(
+                totalAmount,
+                installmentCount,
+                firstDueDate,
+                downPaymentAmount,
+                downPaymentDueDate,
+              );
               return installments ? (
                 <section aria-label="Parcelas do acordo" className="grid gap-1.5">
-                  <ul className="divide-y rounded-lg border text-sm">
+                  <ul className="divide-y overflow-hidden rounded-xl border text-sm">
                     {installments.slice(0, previewLimit).map((installment) => (
                       <li
-                        className="flex items-center justify-between gap-3 px-3 py-2"
+                        className={
+                          installment.isDownPayment
+                            ? "flex items-center justify-between gap-3 bg-brand/5 px-3.5 py-2.5"
+                            : "flex items-center justify-between gap-3 px-3.5 py-2"
+                        }
                         key={installment.number}
                       >
-                        <span className="text-muted-foreground">
-                          {installment.number}ª · {formatDebtDate(installment.dueDate)}
+                        <span
+                          className={
+                            installment.isDownPayment
+                              ? "font-medium text-brand-strong"
+                              : "text-muted-foreground"
+                          }
+                        >
+                          {installment.isDownPayment ? "Entrada" : `${installment.number}ª`} ·{" "}
+                          {formatDebtDate(installment.dueDate)}
                         </span>
-                        <MoneyValue amount={installment.amount} className="font-medium" />
+                        <MoneyValue
+                          amount={installment.amount}
+                          className={
+                            installment.isDownPayment
+                              ? "font-medium text-brand-strong"
+                              : "font-medium"
+                          }
+                        />
                       </li>
                     ))}
                   </ul>

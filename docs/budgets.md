@@ -1,7 +1,8 @@
 # Orçamentos
 
 **Finanças → Orçamentos** define quanto se pretende gastar em cada categoria de despesa no mês e
-compara esse limite com o que já foi lançado e com as recorrências que ainda vão cair.
+compara esse limite com o que já foi lançado, com as recorrências previstas e com parcelas pendentes
+de acordos de dívidas ainda não registradas como despesa.
 
 ## Subcategorias e sublimites
 

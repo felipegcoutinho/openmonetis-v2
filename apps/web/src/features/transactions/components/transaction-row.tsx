@@ -5,6 +5,7 @@ import {
   yieldCategoryName,
 } from "@openmonetis/domain/categories";
 import { canDeleteTransactionOrigin } from "@openmonetis/domain/transactions";
+import { Link } from "@tanstack/react-router";
 import { Circle, CircleCheck, CreditCard, Loader2, Minus, Scale } from "lucide-react";
 import { useState } from "react";
 import { MoneyValue } from "@/components/money-value";
@@ -97,6 +98,9 @@ export function TransactionRow({
       : (transaction.accountName ?? transaction.cardName ?? "conta");
   const isRefund = transaction.origin === "refund";
   const isGenerated = transaction.origin !== "regular";
+  const isPendingDebtInstallment =
+    (transaction.origin === "debtPayment" || transaction.origin === "recordedDebtPayment") &&
+    transaction.recordId === null;
   const isLastInstallment =
     transaction.condition === "installment" &&
     transaction.currentInstallment !== null &&
@@ -238,6 +242,21 @@ export function TransactionRow({
               {settlementLabel}
             </TooltipTrigger>
             <TooltipContent>O pagamento é controlado pela fatura do cartão.</TooltipContent>
+          </Tooltip>
+        ) : isPendingDebtInstallment ? (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Link
+                  className="inline-flex items-center gap-2 rounded-sm text-muted-foreground text-sm hover:text-brand-strong hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                  to="/debts"
+                />
+              }
+            >
+              <Circle aria-hidden="true" className="size-4" />
+              {settlementLabel}
+            </TooltipTrigger>
+            <TooltipContent>Pague esta parcela em Dívidas ou em Contas a pagar.</TooltipContent>
           </Tooltip>
         ) : (
           <Tooltip>

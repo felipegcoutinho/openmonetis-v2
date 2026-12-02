@@ -50,11 +50,12 @@ export function TransactionDetailsActions({
               detail.origin === "regular" ? (
                 <DropdownMenuItem
                   disabled={
+                    mobileActions.pendingSettlementKey !== null &&
                     mobileActions.pendingSettlementKey ===
-                    (detail.recordId ??
-                      (detail.recurringRuleId
-                        ? `${detail.recurringRuleId}:${detail.purchaseDate}`
-                        : null))
+                      (detail.recordId ??
+                        (detail.recurringRuleId
+                          ? `${detail.recurringRuleId}:${detail.purchaseDate}`
+                          : null))
                   }
                   onClick={() => {
                     if (detail.recordId) {
@@ -68,7 +69,8 @@ export function TransactionDetailsActions({
                     }
                   }}
                 >
-                  {mobileActions.pendingSettlementKey === detail.recordId ? (
+                  {mobileActions.pendingSettlementKey !== null &&
+                  mobileActions.pendingSettlementKey === detail.recordId ? (
                     <Loader2 className="animate-spin" />
                   ) : (
                     <CircleCheck />

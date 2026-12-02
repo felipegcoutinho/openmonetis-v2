@@ -2410,6 +2410,7 @@ export const debtAgreements = pgTable(
   },
   (table) => [
     uniqueIndex("debt_agreements_debt_unique").on(table.debtId),
+    uniqueIndex("debt_agreements_debt_user_unique").on(table.debtId, table.userId),
     foreignKey({
       name: "debt_agreements_debt_user_fk",
       columns: [table.debtId, table.userId],
@@ -2420,6 +2421,31 @@ export const debtAgreements = pgTable(
       "debt_agreements_installment_count_check",
       sql`${table.installmentCount} BETWEEN 1 AND 120`,
     ),
+  ],
+);
+
+export const debtAgreementInstallments = pgTable(
+  "debt_agreement_installments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    debtId: uuid("debt_id").notNull(),
+    number: integer("number").notNull(),
+    amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+    dueDate: date("due_date", { mode: "string" }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("debt_agreement_installments_debt_number_unique").on(table.debtId, table.number),
+    index("debt_agreement_installments_user_due_date_idx").on(table.userId, table.dueDate),
+    foreignKey({
+      name: "debt_agreement_installments_agreement_user_fk",
+      columns: [table.debtId, table.userId],
+      foreignColumns: [debtAgreements.debtId, debtAgreements.userId],
+    }).onDelete("cascade"),
+    check("debt_agreement_installments_number_check", sql`${table.number} BETWEEN 0 AND 120`),
+    check("debt_agreement_installments_amount_positive_check", sql`${table.amount} > 0`),
   ],
 );
 

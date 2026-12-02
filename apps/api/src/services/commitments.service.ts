@@ -1,5 +1,6 @@
 import type { CategoryTrendRecurringRule } from "@openmonetis/domain/category-trends";
 import {
+  type CommitmentDebtAgreement,
   type CommitmentSingleEntry,
   calculateCommitments,
   countCommitmentMonths,
@@ -16,16 +17,18 @@ export type CommitmentsRepository = {
     startPeriod: string,
     endPeriod: string,
   ): Promise<CommitmentSingleEntry[]>;
+  listDebtAgreementsForUser?(userId: string): Promise<CommitmentDebtAgreement[]>;
 };
 
 export function createCommitmentsService(repository: CommitmentsRepository) {
   return {
     async list(userId: string, query: ListCommitmentsQuery): Promise<CommitmentsOutput> {
       const { startPeriod, endPeriod } = query;
-      const [installmentRows, recurringRules, singleEntries] = await Promise.all([
+      const [installmentRows, recurringRules, singleEntries, debtAgreements] = await Promise.all([
         repository.listInstallmentRowsForUser(userId),
         repository.listRecurringRulesForUser(userId, getPeriodEndDate(endPeriod)),
         repository.listSingleEntriesForUser(userId, startPeriod, endPeriod),
+        repository.listDebtAgreementsForUser?.(userId) ?? Promise.resolve([]),
       ]);
       return calculateCommitments({
         period: startPeriod,
@@ -33,6 +36,7 @@ export function createCommitmentsService(repository: CommitmentsRepository) {
         installmentRows,
         recurringRules,
         singleEntries,
+        debtAgreements,
       });
     },
   };

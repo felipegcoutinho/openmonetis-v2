@@ -5,8 +5,9 @@ despesa de um mês, agrupando subcategorias sem duplicar os valores. Usa o perí
 com valores efetivos quando houver baixa, e respeita a pessoa selecionada e seus rateios.
 
 - **Lançados:** lançamentos avulsos, parcelas e ocorrências recorrentes confirmadas.
-- **Com previsões:** inclui também as demais ocorrências de recorrências do mês. Confirmar uma
-  ocorrência substitui seu valor previsto pelo efetivo; não adiciona uma segunda despesa.
+- **Com previsões:** inclui também as demais ocorrências de recorrências do mês e parcelas
+  pendentes de acordos de dívidas ainda não registradas como despesa. Confirmar uma ocorrência ou
+  pagar uma parcela substitui o valor previsto pelo efetivo; não adiciona uma segunda despesa.
 - Transferências, pagamentos de fatura, ajustes de saldo e pagamentos de dívidas já registradas
   como despesa (`recordedDebtPayment`) não compõem receitas ou despesas.
 - Contas marcadas como **Fora do saldo total** são excluídas automaticamente das receitas,

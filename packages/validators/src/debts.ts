@@ -1,5 +1,6 @@
 import { z } from "@hono/zod-openapi";
 import {
+  debtAgreementDownPaymentNumber,
   debtEntryKinds,
   debtPaymentMethods,
   debtStatuses,
@@ -19,7 +20,7 @@ export const DebtInstallmentParamsSchema = DebtParamsSchema.extend({
   number: z.coerce
     .number()
     .int()
-    .min(minimumDebtAgreementInstallments)
+    .min(debtAgreementDownPaymentNumber)
     .max(maximumDebtAgreementInstallments)
     .openapi({ param: { name: "number", in: "path" } }),
 });
@@ -77,6 +78,18 @@ export const DebtInstallmentPaymentInputSchema = z
   .strict()
   .openapi("DebtInstallmentPaymentInput");
 
+export const DebtAgreementScheduleItemSchema = z
+  .object({
+    number: z
+      .number()
+      .int()
+      .min(debtAgreementDownPaymentNumber)
+      .max(maximumDebtAgreementInstallments),
+    amount: moneySchema,
+    dueDate: dateSchema,
+  })
+  .strict();
+
 export const DebtAgreementInputSchema = z
   .object({
     totalAmount: moneySchema,
@@ -86,12 +99,36 @@ export const DebtAgreementInputSchema = z
       .min(minimumDebtAgreementInstallments)
       .max(maximumDebtAgreementInstallments),
     firstDueDate: dateSchema,
+    downPaymentAmount: moneySchema.optional().openapi({
+      description:
+        "Optional down payment amount (separate from the monthly installments); the remaining balance is split evenly across installmentCount",
+    }),
+    downPaymentDueDate: dateSchema.optional().openapi({
+      description:
+        "Optional due date for the down payment; defaults to firstDueDate and must be on or before it",
+    }),
+    installments: z
+      .array(DebtAgreementScheduleItemSchema)
+      .min(minimumDebtAgreementInstallments)
+      .max(maximumDebtAgreementInstallments + 1)
+      .optional(),
   })
   .strict()
   .openapi("DebtAgreementInput");
 
+export const UpdateDebtAgreementInstallmentsInputSchema = z
+  .object({
+    installments: z
+      .array(DebtAgreementScheduleItemSchema)
+      .min(minimumDebtAgreementInstallments)
+      .max(maximumDebtAgreementInstallments + 1),
+  })
+  .strict()
+  .openapi("UpdateDebtAgreementInstallmentsInput");
+
 const DebtInstallmentOutputSchema = z.object({
-  number: z.number().int().positive(),
+  number: z.number().int().nonnegative(),
+  isDownPayment: z.boolean(),
   amount: z.number().positive(),
   dueDate: dateSchema,
   isPaid: z.boolean(),
@@ -104,7 +141,7 @@ export const DebtEntryOutputSchema = z
     kind: z.enum(debtEntryKinds),
     amount: z.number().openapi({ description: "Signed effect on the balance" }),
     date: dateSchema,
-    installmentNumber: z.number().int().positive().nullable(),
+    installmentNumber: z.number().int().nonnegative().nullable(),
     transactionId: z.uuid().nullable(),
     accountName: z.string().nullable(),
   })
@@ -161,6 +198,9 @@ export type DebtBalanceUpdateInput = z.infer<typeof DebtBalanceUpdateInputSchema
 export type DebtPaymentInput = z.infer<typeof DebtPaymentInputSchema>;
 export type DebtInstallmentPaymentInput = z.infer<typeof DebtInstallmentPaymentInputSchema>;
 export type DebtAgreementInput = z.infer<typeof DebtAgreementInputSchema>;
+export type UpdateDebtAgreementInstallmentsInput = z.infer<
+  typeof UpdateDebtAgreementInstallmentsInputSchema
+>;
 export type DebtEntryOutput = z.infer<typeof DebtEntryOutputSchema>;
 export type DebtOutput = z.infer<typeof DebtOutputSchema>;
 export type DebtsOutput = z.infer<typeof DebtsOutputSchema>;

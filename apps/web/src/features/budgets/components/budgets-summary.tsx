@@ -29,7 +29,7 @@ export function BudgetsSummary({ overview }: { overview: BudgetOverviewOutput })
       value: <MoneyValue amount={overview.actualSpentAmount} />,
     },
     {
-      description: "Recorrências que ainda vão cair",
+      description: "Recorrências e acordos previstos",
       icon: <CalendarClock aria-hidden="true" />,
       label: "Previsto",
       value: <MoneyValue amount={overview.projectedAmount} />,

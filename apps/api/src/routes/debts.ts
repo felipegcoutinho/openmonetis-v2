@@ -10,6 +10,7 @@ import {
   DebtParamsSchema,
   DebtPaymentInputSchema,
   DebtsOutputSchema,
+  UpdateDebtAgreementInstallmentsInputSchema,
   UpdateDebtInputSchema,
 } from "@openmonetis/validators/debts";
 import type { DebtsService } from "../services/debts.service";
@@ -208,6 +209,35 @@ export function createDebtsRoute(service: DebtsService) {
           ),
         ),
         201,
+      ),
+  );
+
+  route.openapi(
+    createRoute({
+      method: "patch",
+      path: "/{id}/agreement/installments",
+      tags: ["Debts"],
+      request: {
+        params: DebtParamsSchema,
+        ...jsonBody(UpdateDebtAgreementInstallmentsInputSchema),
+      },
+      responses: {
+        200: debtResponse("Updated unpaid installments of the agreement"),
+        400: errorResponse("Invalid installment schedule"),
+        401: unauthorized,
+        404: debtNotFound,
+      },
+    }),
+    async (context) =>
+      context.json(
+        ok(
+          await service.updateAgreementInstallments(
+            context.req.valid("param").id,
+            context.req.valid("json"),
+            context.get("userId"),
+          ),
+        ),
+        200,
       ),
   );
 

@@ -3,6 +3,7 @@ import type {
   DebtBalanceUpdateInput,
   DebtInstallmentPaymentInput,
   DebtPaymentInput,
+  UpdateDebtAgreementInstallmentsInput,
   UpdateDebtInput,
 } from "@openmonetis/validators/debts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -15,6 +16,7 @@ import {
   renegotiateDebt,
   undoDebtChange,
   updateDebt,
+  updateDebtAgreementInstallments,
   updateDebtBalance,
 } from "./debts.api";
 
@@ -53,6 +55,13 @@ export function usePayDebtMutation() {
 export function useRenegotiateDebtMutation() {
   return useDebtMutation(({ id, input }: { id: string; input: DebtAgreementInput }) =>
     renegotiateDebt(id, input),
+  );
+}
+
+export function useUpdateDebtAgreementInstallmentsMutation() {
+  return useDebtMutation(
+    ({ id, input }: { id: string; input: UpdateDebtAgreementInstallmentsInput }) =>
+      updateDebtAgreementInstallments(id, input),
   );
 }
 

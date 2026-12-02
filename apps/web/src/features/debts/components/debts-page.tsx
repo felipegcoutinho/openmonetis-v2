@@ -17,6 +17,7 @@ import { useDeleteDebtMutation } from "../debts.mutations";
 import { type DebtFilter, debtFilters, filterDebts } from "../debts.presentation";
 import { debtsQueryOptions } from "../debts.queries";
 import { DebtAgreementDialog } from "./debt-agreement-dialog";
+import { DebtAgreementInstallmentsDialog } from "./debt-agreement-installments-dialog";
 import { DebtBalanceDialog } from "./debt-balance-dialog";
 import { DebtCard } from "./debt-card";
 import { DebtDetailsSheet } from "./debt-details-sheet";
@@ -25,7 +26,7 @@ import { DebtPaymentDialog } from "./debt-payment-dialog";
 
 type DebtAction =
   | { kind: "pay"; debtId: string; installmentNumber: number | null }
-  | { kind: "balance" | "agreement" | "details"; debtId: string };
+  | { kind: "balance" | "agreement" | "editInstallments" | "details"; debtId: string };
 
 export function DebtsPage() {
   const debtsQuery = useQuery(debtsQueryOptions());
@@ -144,12 +145,29 @@ export function DebtsPage() {
                   <StatCard
                     icon={<Percent />}
                     label="Juros"
-                    value={<MoneyValue amount={totals.accruedAmount} />}
+                    value={
+                      <MoneyValue
+                        amount={totals.accruedAmount}
+                        className={
+                          totals.accruedAmount > 0
+                            ? "text-destructive"
+                            : totals.accruedAmount < 0
+                              ? "text-success"
+                              : undefined
+                        }
+                        showPositiveSign
+                      />
+                    }
                   />
                   <StatCard
                     icon={<Wallet />}
                     label="Já pago"
-                    value={<MoneyValue amount={totals.paidAmount} />}
+                    value={
+                      <MoneyValue
+                        amount={totals.paidAmount}
+                        className={totals.paidAmount > 0 ? "text-success" : undefined}
+                      />
+                    }
                   />
                 </section>
               ) : null}
@@ -237,7 +255,11 @@ export function DebtsPage() {
         />
         {detailsDebt ? (
           <DebtDetailsSheet
+            categories={categories}
             debt={detailsDebt}
+            onEditInstallments={() =>
+              setAction({ kind: "editInstallments", debtId: detailsDebt.id })
+            }
             onOpenChange={(open) => {
               if (!open) setDetails(null);
             }}
@@ -269,6 +291,14 @@ export function DebtsPage() {
           <DebtAgreementDialog
             debt={actionDebt}
             key={actionDebt.id}
+            onOpenChange={closeAction}
+            open
+          />
+        ) : null}
+        {actionDebt && action?.kind === "editInstallments" ? (
+          <DebtAgreementInstallmentsDialog
+            debt={actionDebt}
+            key={`${actionDebt.id}-installments`}
             onOpenChange={closeAction}
             open
           />

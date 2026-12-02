@@ -258,3 +258,40 @@ test("flows beyond the per-side limit are folded into one grouped flow that cons
     cents(report.expenseAmount),
   );
 });
+
+test("financial distribution includes pending unrecorded debt installments only in forecast mode", () => {
+  const pendingDebtInstallments = [
+    { categoryId: childId, recordedAsExpense: false, amount: "300.00", dueDate: "2026-10-15" },
+    { categoryId: expenseId, recordedAsExpense: true, amount: "999.00", dueDate: "2026-10-15" },
+    { categoryId: null, recordedAsExpense: false, amount: "50.00", dueDate: "2026-10-20" },
+    { categoryId: childId, recordedAsExpense: false, amount: "400.00", dueDate: "2026-11-15" },
+  ];
+
+  const actual = calculateFinancialDistribution({
+    period: "2026-10",
+    mode: "actual",
+    categories,
+    actualEntries: [entry(incomeId, 1000, "income")],
+    recurringRules: [],
+    pendingDebtInstallments,
+  });
+  assert.equal(actual.expenseAmount, 0);
+  assert.equal(actual.balanceAmount, 1000);
+  assertBalanced(actual);
+
+  const forecast = calculateFinancialDistribution({
+    period: "2026-10",
+    mode: "forecast",
+    categories,
+    actualEntries: [entry(incomeId, 1000, "income")],
+    recurringRules: [],
+    pendingDebtInstallments,
+  });
+  assert.equal(forecast.expenseAmount, 350);
+  assert.equal(forecast.balanceAmount, 650);
+  const parentCategory = forecast.categories.find((category) => category.key === expenseId);
+  assert.equal(parentCategory?.amount, 300);
+  assert.equal(parentCategory?.children[0]?.key, childId);
+  assert.equal(parentCategory?.children[0]?.amount, 300);
+  assertBalanced(forecast);
+});

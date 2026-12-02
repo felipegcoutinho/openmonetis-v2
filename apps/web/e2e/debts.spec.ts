@@ -122,3 +122,110 @@ test("a debt is registered, paid, renegotiated and paid by installment", async (
   await expect(sheet.getByText("Parcela 1 paga")).toHaveCount(0);
   expect(await balance()).toBe(-50);
 });
+
+test("an agreement with down payment can edit unpaid installments and be paid from dashboard bills", async ({
+  page,
+}) => {
+  await signUp(page);
+  const request = page.request;
+  const period = brazilToday().slice(0, 7);
+  const account = await data<{ id: string }>(request, "/accounts", {
+    name: "Conta principal",
+    type: "checking",
+  });
+  const categories = await data<Array<{ id: string; type: string; isSystem: boolean }>>(
+    request,
+    "/categories",
+  );
+  const expenseCategory = categories.find(
+    (category) => category.type === "expense" && !category.isSystem,
+  );
+  expect(expenseCategory).toBeTruthy();
+
+  await data(request, "/debts", {
+    name: "Banco Alfa",
+    originalAmount: 5000,
+    originalDueDate: "2024-06-10",
+    currentBalance: 5500,
+    recordedAsExpense: false,
+    paymentCategoryId: expenseCategory?.id,
+  });
+
+  await page.goto("/debts");
+  const card = page.locator("[data-mobile-entity-card]").filter({ hasText: "Banco Alfa" });
+  await expect(card).toBeVisible();
+
+  await card.getByRole("button", { name: /Mais ações/ }).click();
+  await page.getByRole("menuitem", { name: "Renegociar" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Total do acordo").fill("5.267,33");
+  await dialog.getByLabel("Parcelas").fill("2");
+  await dialog.getByLabel("Vencimento da 1ª parcela").click();
+  await page
+    .locator('[role="gridcell"]:not([data-outside="true"])')
+    .filter({ hasText: /^20$/ })
+    .getByRole("button")
+    .click();
+  await dialog.getByLabel(/Valor de entrada/).fill("1.787,83");
+  await dialog.getByLabel(/Vencimento da entrada/).click();
+  await page
+    .locator('[role="gridcell"]:not([data-outside="true"])')
+    .filter({ hasText: /^15$/ })
+    .getByRole("button")
+    .click();
+  const preview = dialog.getByRole("region", { name: "Parcelas do acordo" });
+  await expect(preview).toContainText("Entrada");
+  await expect(preview).toContainText("R$ 1.787,83");
+  await expect(preview).toContainText("1ª");
+  await expect(preview).toContainText("2ª");
+  await expect(preview).toContainText("R$ 1.739,75");
+  await dialog.getByRole("button", { name: "Registrar acordo" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(card).toContainText("Entrada pendente · 0 de 2 parcelas pagas");
+  await expect(card.getByRole("button", { name: "Pagar entrada" })).toBeVisible();
+
+  // Confirm pending down payment and installment appear in Transactions before payment.
+  await page.goto(`/transactions?period=${period}`);
+  const downPaymentRow = page.locator("tr", { hasText: "Entrada · Banco Alfa" });
+  await expect(downPaymentRow).toBeVisible();
+  await expect(downPaymentRow).toContainText("Definir no pagamento");
+  await expect(downPaymentRow).toContainText("Em aberto");
+  await expect(downPaymentRow.locator(".animate-spin")).toHaveCount(0);
+  await expect(page.getByText("Parcela 1/2 · Banco Alfa").first()).toBeVisible();
+
+  // Confirm the down payment appears in Dashboard Bills and can be paid there.
+  await page.goto(`/dashboard?period=${period}`);
+  await expect(page.getByText("Entrada · Acordo · Banco Alfa")).toBeVisible();
+  const billRow = page.locator("li").filter({ hasText: "Entrada · Acordo · Banco Alfa" }).first();
+  await billRow.getByRole("button", { name: "Registrar pagamento" }).click();
+  const payDialog = page.getByRole("dialog");
+  await expect(payDialog).toContainText("R$ 1.787,83");
+  await payDialog.getByRole("button", { name: "Registrar pagamento" }).click();
+  await expect(payDialog).toContainText("Pagamento registrado");
+
+  const accounts = await data<Array<{ id: string; summary: { balance: number } }>>(
+    request,
+    `/accounts?period=${period}`,
+  );
+  expect(accounts.find((item) => item.id === account.id)?.summary.balance).toBe(-1787.83);
+
+  // Edit the remaining pending installments while paid Entrada stays locked, distributing the difference to Parcela 2.
+  await page.goto("/debts");
+  const updatedCard = page.locator("[data-mobile-entity-card]").filter({ hasText: "Banco Alfa" });
+  await expect(updatedCard).toContainText("Entrada paga · 0 de 2 parcelas pagas");
+  await updatedCard.getByRole("button", { name: "Histórico" }).click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet).toContainText("Acordo · Entrada + 2x");
+  await sheet.getByRole("button", { name: "Editar parcelas" }).click();
+  const editDialog = page.getByRole("dialog", { name: "Editar parcelas do acordo" });
+  await expect(editDialog).toContainText("Entrada");
+  await expect(editDialog).toContainText("Paga");
+  const amountInputs = editDialog.getByLabel("Valor");
+  await amountInputs.first().fill("2.000,00");
+  await editDialog.getByRole("button", { name: "Distribuir diferença" }).click();
+  await expect(editDialog).toContainText("A soma bate exatamente com o total do acordo.");
+  await editDialog.getByRole("button", { name: "Salvar parcelas" }).click();
+  await expect(editDialog).toHaveCount(0);
+  await expect(sheet).toContainText("R$ 2.000,00");
+  await expect(sheet).toContainText("R$ 1.479,50");
+});

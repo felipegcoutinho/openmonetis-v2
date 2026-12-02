@@ -1,3 +1,4 @@
+import { type DebtPaymentMethod, debtPaymentMethods } from "@openmonetis/domain/debts";
 import { getCurrentDateInBrazil } from "@openmonetis/shared/date-time";
 import {
   CreateBillPaymentInputSchema,
@@ -22,11 +23,14 @@ import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/co
 import { Label } from "@/components/ui/label";
 import { SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { categoriesQueryOptions } from "@/features/categories/categories.queries";
+import { ExpenseCategorySelect } from "@/features/categories/components/expense-category-select";
+import { debtPaymentMethodLabels, getDebtErrorMessage } from "@/features/debts/debts.presentation";
 import { EstablishmentLogo } from "@/features/establishments/components/establishment-logo";
 import { LateChargeFields } from "@/features/transactions/components/late-charge-fields";
 import {
   getDefaultLateChargeCategoryId,
   getTransactionMutationErrorMessage,
+  paymentMethodIcons,
 } from "@/features/transactions/transactions.presentation";
 import { formatCurrency } from "@/lib/money-presentation";
 import { usePayBillMutation } from "../bills.mutations";
@@ -49,6 +53,10 @@ export function BillPaymentDialog({
   const payment = usePayBillMutation();
   const categories = useQuery({ ...categoriesQueryOptions(), enabled: open }).data ?? [];
   const [paymentCompleted, setPaymentCompleted] = useState(false);
+  const isDebtBill = Boolean(bill?.debtId);
+  const needsDebtCategory = Boolean(
+    isDebtBill && !bill?.debtRecordedAsExpense && !bill?.categoryName,
+  );
   const preferredAccount =
     accounts.find((account) => account.id === bill?.accountId) ?? accounts[0];
   const form = useForm({
@@ -56,18 +64,32 @@ export function BillPaymentDialog({
       accountId: preferredAccount?.id ?? "",
       paidAt: currentLocalDate(),
       amount: String(bill?.amount ?? ""),
+      paymentMethod: "pix" as DebtPaymentMethod,
+      categoryId: "",
       lateChargeAmount: "",
       lateChargeCategoryId: "",
     },
     onSubmit: async ({ value }) => {
       if (!bill) return;
-      const { lateChargeAmount, lateChargeCategoryId, ...paymentValues } = value;
+      if (needsDebtCategory && !value.categoryId) {
+        toast.error("Escolha a categoria do pagamento");
+        return;
+      }
+      const {
+        lateChargeAmount,
+        lateChargeCategoryId,
+        paymentMethod,
+        categoryId,
+        ...paymentValues
+      } = value;
       const parsed = CreateBillPaymentInputSchema.safeParse({
         ...paymentValues,
-        amount: Number(value.amount),
+        amount: isDebtBill ? bill.amount : Number(value.amount),
         billId: bill.id,
+        ...(isDebtBill ? { paymentMethod } : {}),
+        ...(needsDebtCategory ? { categoryId: categoryId || null } : {}),
         lateCharge:
-          Number(lateChargeAmount) > 0
+          !isDebtBill && Number(lateChargeAmount) > 0
             ? {
                 amount: Number(lateChargeAmount),
                 categoryId: lateChargeCategoryId || getDefaultLateChargeCategoryId(categories),
@@ -85,7 +107,9 @@ export function BillPaymentDialog({
         setPaymentCompleted(true);
       } catch (error) {
         toast.error("Não foi possível registrar o pagamento", {
-          description: getTransactionMutationErrorMessage(error),
+          description: isDebtBill
+            ? getDebtErrorMessage(error)
+            : getTransactionMutationErrorMessage(error),
         });
       }
     },
@@ -194,23 +218,69 @@ export function BillPaymentDialog({
                 )}
               </form.Field>
 
-              <form.Field name="amount">
-                {(field) => (
-                  <div className="grid gap-2">
-                    <Label htmlFor={`${id}-amount`}>Valor da conta</Label>
-                    <CurrencyInput
-                      id={`${id}-amount`}
-                      value={field.state.value}
-                      onValueChange={field.handleChange}
-                    />
-                    {bill && bill.people.length > 1 ? (
-                      <p className="text-muted-foreground text-xs">
-                        Diferenças serão distribuídas proporcionalmente entre as pessoas.
-                      </p>
-                    ) : null}
-                  </div>
-                )}
-              </form.Field>
+              {isDebtBill ? (
+                <form.Field name="paymentMethod">
+                  {(field) => (
+                    <div className="grid gap-2">
+                      <Label htmlFor={`${id}-method`}>Forma de pagamento</Label>
+                      <Select
+                        disabled={payment.isPending}
+                        items={debtPaymentMethods.map((method) => ({
+                          value: method,
+                          label: <DebtPaymentMethodOption method={method} />,
+                        }))}
+                        onValueChange={(value) => value && field.handleChange(value)}
+                        value={field.state.value}
+                      >
+                        <SelectTrigger className="w-full" id={`${id}-method`}>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {debtPaymentMethods.map((method) => (
+                            <SelectItem key={method} value={method}>
+                              <DebtPaymentMethodOption method={method} />
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+                </form.Field>
+              ) : (
+                <form.Field name="amount">
+                  {(field) => (
+                    <div className="grid gap-2">
+                      <Label htmlFor={`${id}-amount`}>Valor da conta</Label>
+                      <CurrencyInput
+                        id={`${id}-amount`}
+                        value={field.state.value}
+                        onValueChange={field.handleChange}
+                      />
+                      {bill && bill.people.length > 1 ? (
+                        <p className="text-muted-foreground text-xs">
+                          Diferenças serão distribuídas proporcionalmente entre as pessoas.
+                        </p>
+                      ) : null}
+                    </div>
+                  )}
+                </form.Field>
+              )}
+              {needsDebtCategory ? (
+                <form.Field name="categoryId">
+                  {(field) => (
+                    <div className="grid gap-2">
+                      <Label htmlFor={`${id}-category`}>Categoria</Label>
+                      <ExpenseCategorySelect
+                        categories={categories}
+                        id={`${id}-category`}
+                        invalid={!field.state.value}
+                        onChange={field.handleChange}
+                        value={field.state.value}
+                      />
+                    </div>
+                  )}
+                </form.Field>
+              ) : null}
               <form.Field name="paidAt">
                 {(field) => (
                   <div className="grid gap-2">
@@ -232,7 +302,7 @@ export function BillPaymentDialog({
                 )}
               </form.Field>
 
-              {bill ? (
+              {bill && !isDebtBill ? (
                 <form.Subscribe
                   selector={(state) => ({
                     amount: state.values.amount,
@@ -295,6 +365,16 @@ export function BillPaymentDialog({
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+function DebtPaymentMethodOption({ method }: { method: DebtPaymentMethod }) {
+  const Icon = paymentMethodIcons[method];
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+      <span className="truncate">{debtPaymentMethodLabels[method]}</span>
+    </span>
   );
 }
 

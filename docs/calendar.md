@@ -6,7 +6,8 @@ dados próprios: reúne o que já existe em contas a pagar, faturas de cartão e
 ## O que aparece
 
 - **Contas a pagar:** as mesmas de **Contas a pagar** na Visão geral, incluindo ocorrências de
-  despesas recorrentes, na data de vencimento já ajustada pelas regras de dia útil.
+  despesas recorrentes (na data de vencimento já ajustada pelas regras de dia útil) e parcelas de
+  acordos de dívidas.
 - **Faturas de cartão:** o fechamento (informativo) e o vencimento de cada fatura com saldo. Uma
   fatura de outro mês de referência aparece quando fecha ou vence no mês consultado.
 - **Tarefas:** anotações do tipo tarefa com prazo no mês, concluídas ou não. Tarefas arquivadas

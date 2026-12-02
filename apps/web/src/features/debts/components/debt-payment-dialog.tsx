@@ -26,6 +26,7 @@ import { Label } from "@/components/ui/label";
 import { SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { accountsQueryOptions } from "@/features/accounts/accounts.queries";
 import { ExpenseCategorySelect } from "@/features/categories/components/expense-category-select";
+import { paymentMethodIcons } from "@/features/transactions/transactions.presentation";
 import { showInvalidFormToast } from "@/lib/form-feedback";
 import { usePayDebtInstallmentMutation, usePayDebtMutation } from "../debts.mutations";
 import {
@@ -83,7 +84,9 @@ export function DebtPaymentDialog({
             installmentNumber: installment.number,
             input: parsed.data,
           });
-          toast.success(`Parcela ${installment.number} paga`);
+          toast.success(
+            installment.isDownPayment ? "Entrada paga" : `Parcela ${installment.number} paga`,
+          );
         } else {
           const parsed = DebtPaymentInputSchema.safeParse({
             ...fields,
@@ -106,7 +109,9 @@ export function DebtPaymentDialog({
         <DialogHeader>
           <DialogTitle>
             {installment
-              ? `Pagar parcela ${installment.number} de ${debt.agreement?.installmentCount ?? installment.number}`
+              ? installment.isDownPayment
+                ? "Pagar entrada"
+                : `Pagar parcela ${installment.number} de ${debt.agreement?.installmentCount ?? installment.number}`
               : "Registrar pagamento"}
           </DialogTitle>
           <DialogDescription>
@@ -199,7 +204,7 @@ export function DebtPaymentDialog({
                   <Select
                     items={debtPaymentMethods.map((method) => ({
                       value: method,
-                      label: debtPaymentMethodLabels[method],
+                      label: <DebtPaymentMethodOption method={method} />,
                     }))}
                     onValueChange={(value) => value && field.handleChange(value)}
                     value={field.state.value}
@@ -210,7 +215,7 @@ export function DebtPaymentDialog({
                     <SelectContent>
                       {debtPaymentMethods.map((method) => (
                         <SelectItem key={method} value={method}>
-                          {debtPaymentMethodLabels[method]}
+                          <DebtPaymentMethodOption method={method} />
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -316,6 +321,16 @@ export function DebtPaymentDialog({
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function DebtPaymentMethodOption({ method }: { method: DebtPaymentMethod }) {
+  const Icon = paymentMethodIcons[method];
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+      <span className="truncate">{debtPaymentMethodLabels[method]}</span>
+    </span>
   );
 }
 

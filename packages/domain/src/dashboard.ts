@@ -207,6 +207,8 @@ export type DashboardMetricEntry = {
   excludeFromBalance: boolean;
   forecastAmount: number;
   forecastPeriod: string | null;
+  /** True for pending cash obligations not yet bound to an account (e.g. debt agreement installments). */
+  impactsProjectedCash?: boolean;
   origin: DashboardTransactionOrigin;
   period: string;
   personRole: "admin" | "external";
@@ -378,6 +380,11 @@ export function applyInvoicePaymentsToDashboardForecast(
 }
 
 function contributesToProjected(entry: DashboardMetricEntry) {
+  if (entry.impactsProjectedCash) {
+    return (
+      entry.personRole === "admin" && !entry.excludeFromBalance && entry.forecastPeriod !== null
+    );
+  }
   return (
     entry.personRole === "admin" &&
     entry.accountId !== null &&

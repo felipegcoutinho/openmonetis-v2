@@ -3,6 +3,8 @@ import {
   getBillStatus,
   listRecurringBillOccurrences,
 } from "@openmonetis/domain/bills";
+import { invoicePaymentCategoryName } from "@openmonetis/domain/categories";
+import type { DebtPaymentMethod } from "@openmonetis/domain/debts";
 import {
   type DueDateRulesReader,
   emptyDueDateRulesReader,
@@ -93,9 +95,48 @@ type BillOccurrenceStateRecord = {
 
 type BillAccountRecord = { id: string; name: string; logo: string | null };
 
+export type DebtAgreementBillRecord = {
+  debtId: string;
+  debtName: string;
+  recordedAsExpense: boolean;
+  installmentCount: number;
+  number: number;
+  amount: string;
+  dueDate: string;
+  isPaid: boolean;
+  paidDate: string | null;
+  paymentMethod: DebtPaymentMethod | null;
+  accountId: string | null;
+  accountName: string | null;
+  accountLogo: string | null;
+  categoryName: string | null;
+  categoryIcon: string | null;
+  personId: string;
+  personName: string;
+  personAvatarUrl: string | null;
+};
+
+export type DebtInstallmentPayer = {
+  payInstallment(
+    id: string,
+    installmentNumber: number,
+    input: {
+      date: string;
+      accountId: string;
+      paymentMethod: DebtPaymentMethod;
+      categoryId?: string | null;
+    },
+    userId: string,
+  ): Promise<unknown>;
+};
+
 export type BillsRepository = {
   listPersisted(userId: string, period: string): Promise<PersistedBillRecord[]>;
   listRecurring(userId: string, periodEnd: Date): Promise<RecurringBillRecord[]>;
+  listDebtAgreementInstallments?(
+    userId: string,
+    period: string,
+  ): Promise<DebtAgreementBillRecord[]>;
   listOccurrenceStates(
     userId: string,
     seriesIds: string[],
@@ -126,6 +167,7 @@ export function createBillsService(
   repository: BillsRepository,
   today = getCurrentDateInBrazil,
   dueDateRules: DueDateRulesReader = emptyDueDateRulesReader,
+  debtInstallmentPayer?: DebtInstallmentPayer,
 ) {
   async function get(
     period: string,
@@ -133,13 +175,14 @@ export function createBillsService(
     byOriginalDueDate = false,
   ): Promise<DashboardBillsOutput> {
     const dueDateVersions = await dueDateRules.listVersions(userId);
-    const [persisted, recurring, accounts] = await Promise.all([
+    const [persisted, recurring, accounts, debtInstallments] = await Promise.all([
       repository.listPersisted(userId, period),
       repository.listRecurring(
         userId,
         new Date(`${getPeriodEndDateString(addMonthsToPeriod(period, 13))}T23:59:59.999Z`),
       ),
       repository.listAccounts(userId),
+      repository.listDebtAgreementInstallments?.(userId, period) ?? Promise.resolve([]),
     ]);
     const occurrenceStates = await repository.listOccurrenceStates(
       userId,
@@ -235,7 +278,45 @@ export function createBillsService(
         });
       }),
     );
-    const items = [...persistedItems, ...recurringItems]
+    const debtItems: DashboardBill[] = debtInstallments.map((item) => {
+      const isDownPayment = item.number === 0;
+      return buildBill({
+        id: `debt:${item.debtId}:${item.number}`,
+        recordId: null,
+        recurringRuleId: null,
+        debtId: item.debtId,
+        debtInstallmentNumber: item.number,
+        debtRecordedAsExpense: item.recordedAsExpense,
+        purchaseDate: item.dueDate,
+        period,
+        name: isDownPayment ? `Entrada · Acordo · ${item.debtName}` : `Acordo · ${item.debtName}`,
+        paymentMethod: item.paymentMethod ?? "boleto",
+        amount: item.amount,
+        dueDate: item.dueDate,
+        originalDueDate: item.dueDate,
+        dueDateRuleExcluded: true,
+        dueDateExceptionEditable: false,
+        boletoPaymentDate: item.paymentMethod === "boleto" ? item.paidDate : null,
+        settledDate: item.paidDate,
+        isSettled: item.isPaid,
+        condition: "installment",
+        currentInstallment: isDownPayment ? null : item.number,
+        installmentCount: isDownPayment ? null : item.installmentCount,
+        recurrenceFrequency: null,
+        accountId: item.accountId,
+        accountName: item.accountName,
+        accountLogo: item.accountLogo,
+        categoryName:
+          item.categoryName ?? (item.recordedAsExpense ? invoicePaymentCategoryName : null),
+        categoryIcon: item.categoryIcon,
+        personId: item.personId,
+        personName: item.personName,
+        personAvatarUrl: item.personAvatarUrl,
+        splits: [],
+        today: today(),
+      });
+    });
+    const items = [...persistedItems, ...recurringItems, ...debtItems]
       .filter(
         (item) => (byOriginalDueDate ? item.originalDueDate : item.dueDate)?.slice(0, 7) === period,
       )
@@ -260,6 +341,30 @@ export function createBillsService(
       if (!bill) throw notFound("Bill not found", "bill_not_found");
       if (!snapshot.accounts.some((account) => account.id === input.accountId)) {
         throw notFound("Account not found", "account_not_found");
+      }
+      if (bill.debtId && bill.debtInstallmentNumber != null) {
+        if (!debtInstallmentPayer) throw notFound("Bill not found", "bill_not_found");
+        if (
+          input.amount !== undefined &&
+          Math.round(input.amount * 100) !== Math.round(bill.amount * 100)
+        ) {
+          throw badRequest(
+            "Debt installment must be paid for its exact scheduled amount",
+            "debt_invalid_amount",
+          );
+        }
+        await debtInstallmentPayer.payInstallment(
+          bill.debtId,
+          bill.debtInstallmentNumber,
+          {
+            date: input.paidAt,
+            accountId: input.accountId,
+            paymentMethod: input.paymentMethod ?? "pix",
+            categoryId: input.categoryId,
+          },
+          userId,
+        );
+        return { id: bill.id, accountId: input.accountId, paidAt: input.paidAt };
       }
       let paid: boolean;
       try {
@@ -298,6 +403,9 @@ function buildBill(
     id: string;
     recordId: string | null;
     recurringRuleId: string | null;
+    debtId?: string | null;
+    debtInstallmentNumber?: number | null;
+    debtRecordedAsExpense?: boolean;
     purchaseDate: string;
     period: string;
     name: string;
@@ -321,6 +429,13 @@ function buildBill(
     id: bill.id,
     recordId: bill.recordId,
     recurringRuleId: bill.recurringRuleId,
+    ...(bill.debtId !== undefined ? { debtId: bill.debtId } : {}),
+    ...(bill.debtInstallmentNumber !== undefined
+      ? { debtInstallmentNumber: bill.debtInstallmentNumber }
+      : {}),
+    ...(bill.debtRecordedAsExpense !== undefined
+      ? { debtRecordedAsExpense: bill.debtRecordedAsExpense }
+      : {}),
     purchaseDate: bill.purchaseDate,
     period: bill.period,
     name: bill.name,

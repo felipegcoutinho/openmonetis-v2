@@ -8,7 +8,8 @@ fechar o seletor mantém o intervalo anterior.
 
 Cada mês soma três camadas, sempre na parte da pessoa titular (`admin`):
 
-- **Parcelas:** todas as parcelas rastreadas de séries parceladas no mês, pagas ou pendentes.
+- **Parcelas:** todas as parcelas rastreadas de séries parceladas e parcelas de acordos de dívidas
+  no mês, pagas ou pendentes.
 - **Recorrentes:** ocorrências de despesas recorrentes ativas, expandidas por período e contadas
   no mês de vencimento (ou da fatura, quando no cartão).
 - **Contas avulsas:** despesas únicas já lançadas no mês, de qualquer forma de pagamento; compras

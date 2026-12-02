@@ -3568,3 +3568,170 @@ test("transaction entries merge both transfer legs while internal listings keep 
     [[100, "destination"]],
   );
 });
+
+test("projects pending debt agreement down payment and installments in transactions and payables, excluding account statement", async () => {
+  const debtId = "c0000000-0000-4000-8000-00000000000c";
+  const recordedDebtId = "d0000000-0000-4000-8000-00000000000d";
+  const categoryId = "60000000-0000-4000-8000-000000000006";
+  const systemPaymentsCategoryId = "60000000-0000-4000-8000-000000000099";
+  const accountId = "50000000-0000-4000-8000-000000000005";
+  const recordedQueryRanges: Array<{ startDueDate?: string; endDueDate?: string } | undefined> = [];
+
+  const dependencies = new Proxy(
+    {
+      listTransactionsByPeriod: async () => [],
+      listTransactionsByDueDateRange: async () => [],
+      listAccountStatementTransactionsForUser: async () => [],
+      listSettledRecurringBoletoOccurrencesByPaymentDateForUser: async () => [],
+      listRecurringRulesForPeriod: async () => [],
+      listTransactionSplitsForUser: async () => [],
+      listRecurringSplitsForUser: async () => [],
+      listRecurringOccurrencesForUser: async () => [],
+      listTransactionIdsWithAttachmentsForUser: async () => [],
+      listCategoryFamilyIdsForUser: async (ids: string[]) => ids,
+      findAdminPersonByUserId: async () => ({
+        id: firstPersonId,
+        name: "Felipe",
+        avatarUrl: null,
+        role: "admin",
+        status: "active",
+      }),
+      findSystemCategoryByNameForUser: async () => ({
+        id: systemPaymentsCategoryId,
+        name: "Pagamentos",
+        icon: "receipt",
+        type: "expense",
+      }),
+    },
+    {
+      get(target, property) {
+        if (property in target) return target[property as keyof typeof target];
+        return async () => {
+          throw new Error(`Unexpected dependency call: ${String(property)}`);
+        };
+      },
+    },
+  ) as unknown as TransactionsServiceDependencies;
+
+  const service = createTransactionsService(
+    dependencies,
+    {
+      async cleanupOrphans() {
+        return { deletedCount: 0 };
+      },
+    },
+    undefined,
+    {
+      async listPending(_ownerUserId, options) {
+        recordedQueryRanges.push(options);
+        return [
+          {
+            debtId,
+            debtName: "Acordo Cartão",
+            debtNote: "Renegociação 1+2",
+            debtCreatedAt: new Date("2026-06-01T00:00:00.000Z"),
+            debtUpdatedAt: new Date("2026-06-01T00:00:00.000Z"),
+            recordedAsExpense: false,
+            paymentCategoryId: categoryId,
+            paymentCategoryLabel: "Dívidas > Cartão",
+            paymentCategoryIcon: "credit-card",
+            installmentCount: 2,
+            number: 0,
+            amount: "1787.83",
+            dueDate: "2026-06-05",
+          },
+          {
+            debtId,
+            debtName: "Acordo Cartão",
+            debtNote: "Renegociação 1+2",
+            debtCreatedAt: new Date("2026-06-01T00:00:00.000Z"),
+            debtUpdatedAt: new Date("2026-06-01T00:00:00.000Z"),
+            recordedAsExpense: false,
+            paymentCategoryId: categoryId,
+            paymentCategoryLabel: "Dívidas > Cartão",
+            paymentCategoryIcon: "credit-card",
+            installmentCount: 2,
+            number: 1,
+            amount: "1739.75",
+            dueDate: "2026-06-20",
+          },
+          {
+            debtId: recordedDebtId,
+            debtName: "Fatura Parcelada",
+            debtNote: null,
+            debtCreatedAt: new Date("2026-06-01T00:00:00.000Z"),
+            debtUpdatedAt: new Date("2026-06-01T00:00:00.000Z"),
+            recordedAsExpense: true,
+            paymentCategoryId: null,
+            paymentCategoryLabel: null,
+            paymentCategoryIcon: null,
+            installmentCount: 3,
+            number: 1,
+            amount: "300.00",
+            dueDate: "2026-06-25",
+          },
+        ];
+      },
+    },
+  );
+
+  const regularListing = await service.listTransactionEntries(
+    userId,
+    ListTransactionsQuerySchema.parse({ period: "2026-06" }),
+  );
+  assert.equal(regularListing.total, 3);
+  const downPayment = regularListing.items.find((item) => item.name === "Entrada · Acordo Cartão");
+  const installmentOne = regularListing.items.find(
+    (item) => item.name === "Parcela 1/2 · Acordo Cartão",
+  );
+  const recordedItem = regularListing.items.find(
+    (item) => item.name === "Parcela 1/3 · Fatura Parcelada",
+  );
+  assert.ok(downPayment);
+  assert.equal(downPayment.recordId, null);
+  assert.equal(downPayment.origin, "debtPayment");
+  assert.equal(downPayment.condition, "single");
+  assert.equal(downPayment.currentInstallment, null);
+  assert.equal(downPayment.installmentCount, null);
+  assert.equal(downPayment.amount, -1787.83);
+  assert.equal(downPayment.isSettled, false);
+  assert.equal(downPayment.dueDate, "2026-06-05");
+  assert.equal(downPayment.categoryId, categoryId);
+
+  assert.ok(installmentOne);
+  assert.equal(installmentOne.condition, "installment");
+  assert.equal(installmentOne.currentInstallment, 1);
+  assert.equal(installmentOne.installmentCount, 2);
+  assert.equal(installmentOne.amount, -1739.75);
+
+  assert.ok(recordedItem);
+  assert.equal(recordedItem.origin, "recordedDebtPayment");
+  assert.equal(recordedItem.categoryId, systemPaymentsCategoryId);
+
+  const payablesListing = await service.listTransactionEntries(
+    userId,
+    ListTransactionsQuerySchema.parse({ period: "2026-06", payables: "true" }),
+  );
+  assert.equal(payablesListing.total, 3);
+
+  const categoryFiltered = await service.listTransactionEntries(
+    userId,
+    ListTransactionsQuerySchema.parse({ period: "2026-06", categoryIds: categoryId }),
+  );
+  assert.equal(categoryFiltered.total, 2);
+
+  const statementListing = await service.listTransactionEntries(
+    userId,
+    ListTransactionsQuerySchema.parse({
+      period: "2026-06",
+      view: "accountStatement",
+      accountIds: accountId,
+    }),
+  );
+  assert.equal(statementListing.total, 0);
+  assert.deepEqual(recordedQueryRanges, [
+    { startDueDate: "2026-06-01", endDueDate: "2026-06-30" },
+    { startDueDate: "2026-06-01", endDueDate: "2026-06-30" },
+    { startDueDate: "2026-06-01", endDueDate: "2026-06-30" },
+  ]);
+});

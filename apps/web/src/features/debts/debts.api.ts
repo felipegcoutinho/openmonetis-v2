@@ -6,6 +6,7 @@ import type {
   DebtOutput,
   DebtPaymentInput,
   DebtsOutput,
+  UpdateDebtAgreementInstallmentsInput,
   UpdateDebtInput,
 } from "@openmonetis/validators/debts";
 import { requestApiWithResponseMessage as request } from "@/lib/api-client";
@@ -43,6 +44,16 @@ export function payDebt(id: string, input: DebtPaymentInput) {
 
 export function renegotiateDebt(id: string, input: DebtAgreementInput) {
   return post<DebtOutput>(`/debts/${id}/agreement`, input);
+}
+
+export function updateDebtAgreementInstallments(
+  id: string,
+  input: UpdateDebtAgreementInstallmentsInput,
+) {
+  return request<DebtOutput>(`/debts/${id}/agreement/installments`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
 }
 
 export function payDebtInstallment(

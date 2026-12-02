@@ -37,13 +37,38 @@ export const maxDistributionFlowsPerSide = 12;
 export const otherIncomeKey = "other-income";
 export const otherExpenseKey = "other-expense";
 
+export type FinancialDistributionPendingDebtInstallment = {
+  categoryId: string | null;
+  recordedAsExpense: boolean;
+  amount: string | number;
+  dueDate: string;
+};
+
 export function calculateFinancialDistribution(input: {
   period: string;
   mode: "actual" | "forecast";
   categories: readonly CategoryTrendCategory[];
   actualEntries: readonly CategoryTrendActualEntry[];
   recurringRules: readonly CategoryTrendRecurringRule[];
+  pendingDebtInstallments?: readonly FinancialDistributionPendingDebtInstallment[];
 }) {
+  const forecastDebtEntries: CategoryTrendActualEntry[] =
+    input.mode === "forecast"
+      ? (input.pendingDebtInstallments ?? [])
+          .filter(
+            (installment) =>
+              !installment.recordedAsExpense && installment.dueDate.slice(0, 7) === input.period,
+          )
+          .map((installment) => ({
+            categoryId: installment.categoryId ?? uncategorizedExpenseKey,
+            origin: "debtPayment" as const,
+            transactionType: "expense" as const,
+            type: "expense" as const,
+            period: input.period,
+            amount: -Math.abs(Number(installment.amount)),
+          }))
+      : [];
+
   const report = calculateCategoryTrends({
     startPeriod: input.period,
     endPeriod: input.period,
@@ -52,7 +77,7 @@ export function calculateFinancialDistribution(input: {
       { categoryId: uncategorizedIncomeKey, name: "", icon: null, type: "income" },
       { categoryId: uncategorizedExpenseKey, name: "", icon: null, type: "expense" },
     ],
-    actualEntries: input.actualEntries,
+    actualEntries: [...input.actualEntries, ...forecastDebtEntries],
     recurringRules: input.recurringRules,
     recurringOccurrenceScope: input.mode === "actual" ? "settled" : "all",
     excludeHiddenAccounts: true,

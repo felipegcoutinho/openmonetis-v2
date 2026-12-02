@@ -1,8 +1,11 @@
+import { db, financialAccounts, people } from "@openmonetis/db";
 import { isPayable } from "@openmonetis/domain/bills";
 import type { PaymentMethod } from "@openmonetis/domain/transactions";
 import { addMonthsToPeriod } from "@openmonetis/domain/transactions";
 import { getPeriodEndDateString } from "@openmonetis/shared/date-time";
+import { and, asc, eq } from "drizzle-orm";
 import type { BillsRepository } from "../services/bills.service";
+import { listDebtAgreementInstallmentsForUser } from "./debts.repository";
 import { settlePersistedTransactions } from "./settlements.repository";
 import {
   listRecurringOccurrencesForUser,
@@ -116,6 +119,44 @@ export const billsRepository: BillsRepository = {
       settledDate: row.settledDate ? date(row.settledDate) : null,
     }));
   },
+  async listDebtAgreementInstallments(userId, period) {
+    const [installments, [owner]] = await Promise.all([
+      listDebtAgreementInstallmentsForUser(userId, {
+        startDueDate: `${period}-01`,
+        endDueDate: getPeriodEndDateString(period),
+      }),
+      db
+        .select({
+          id: people.id,
+          name: people.name,
+          avatarUrl: people.avatarUrl,
+        })
+        .from(people)
+        .where(and(eq(people.userId, userId), eq(people.role, "admin")))
+        .limit(1),
+    ]);
+    if (!owner || installments.length === 0) return [];
+    return installments.map((item) => ({
+      debtId: item.debtId,
+      debtName: item.debtName,
+      recordedAsExpense: item.recordedAsExpense,
+      installmentCount: item.installmentCount,
+      number: item.number,
+      amount: item.amount,
+      dueDate: item.dueDate,
+      isPaid: item.isPaid,
+      paidDate: item.paidDate,
+      paymentMethod: item.paymentMethod,
+      accountId: item.accountId,
+      accountName: item.accountName,
+      accountLogo: item.accountLogo,
+      categoryName: item.paymentCategoryLabel,
+      categoryIcon: item.paymentCategoryIcon,
+      personId: owner.id,
+      personName: owner.name,
+      personAvatarUrl: owner.avatarUrl,
+    }));
+  },
   listAccounts(userId) {
     return db
       .select({
@@ -158,6 +199,3 @@ export const billsRepository: BillsRepository = {
     );
   },
 };
-
-import { db, financialAccounts } from "@openmonetis/db";
-import { and, asc, eq } from "drizzle-orm";

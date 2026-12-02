@@ -33,6 +33,13 @@ export type BudgetSpendingEntry = {
   amount: string | number;
 };
 
+export type BudgetPendingDebtInstallment = {
+  categoryId: string | null;
+  recordedAsExpense: boolean;
+  amount: string | number;
+  dueDate: string;
+};
+
 export type BudgetRecurringRule = SettlementAwareRule & {
   categoryId: string | null;
   type: TransactionType;
@@ -123,6 +130,7 @@ export function calculateBudgetSpending(
   entries: BudgetSpendingEntry[],
   recurringRules: BudgetRecurringRule[],
   period: string,
+  pendingDebtInstallments: readonly BudgetPendingDebtInstallment[] = [],
 ): BudgetSpending {
   const actualByCategory = new Map<string, number>();
   const projectedByCategory = new Map<string, number>();
@@ -183,6 +191,15 @@ export function calculateBudgetSpending(
             );
         }
       }
+    }
+  }
+
+  for (const installment of pendingDebtInstallments) {
+    if (installment.recordedAsExpense || installment.dueDate.slice(0, 7) !== period) continue;
+    if (installment.categoryId) {
+      addAmount(projectedByCategory, installment.categoryId, installment.amount);
+    } else {
+      uncategorizedProjectedAmount += normalizedAmount(installment.amount);
     }
   }
 

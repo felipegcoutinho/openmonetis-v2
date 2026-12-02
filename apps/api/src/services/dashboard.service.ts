@@ -23,6 +23,7 @@ import {
   getDashboardAttentionDueThroughDate,
   normalizeDashboardWidgetPreferences,
 } from "@openmonetis/domain/dashboard";
+import { getDebtPaymentOrigin } from "@openmonetis/domain/debts";
 import { getRecurringDueDate } from "@openmonetis/domain/recurring-expenses";
 import { getOccurrenceAmount, type SettlementAwareRule } from "@openmonetis/domain/settlements";
 import {
@@ -119,9 +120,25 @@ export type DashboardRecurringRuleRecord = SettlementAwareRule & {
   type: TransactionType;
 };
 
+export type DashboardPendingDebtInstallmentRecord = {
+  amount: string;
+  dueDate: string;
+  recordedAsExpense: boolean;
+  paymentCategoryId: string | null;
+  paymentCategoryName: string | null;
+  paymentCategoryIcon: string | null;
+  paymentCategoryParentId: string | null;
+  paymentCategoryParentName: string | null;
+  paymentCategoryParentIcon: string | null;
+};
+
 export type DashboardRepository = {
   deleteWidgetPreferences(userId: string): Promise<void>;
   findWidgetPreferences(userId: string): Promise<{ hidden: string[]; order: string[] } | null>;
+  listPendingDebtAgreementInstallments?(
+    userId: string,
+    throughPeriod: string,
+  ): Promise<DashboardPendingDebtInstallmentRecord[]>;
   listInvoiceStatuses(
     userId: string,
     period: string,
@@ -614,11 +631,20 @@ export function createDashboardService(
         | undefined;
       let transactionSplitsPromise: Promise<DashboardTransactionPersonSplitRecord[]> | undefined;
       let recurringSplitsPromise: Promise<DashboardRecurringPersonSplitRecord[]> | undefined;
+      let pendingDebtInstallmentsPromise:
+        | Promise<DashboardPendingDebtInstallmentRecord[]>
+        | undefined;
       const accountPromises = new Map<string, Promise<AccountOutput[]>>();
       const end = getPeriodEndDate(period);
 
       const sharedRepository: DashboardRepository = {
         ...repository,
+        listPendingDebtAgreementInstallments() {
+          pendingDebtInstallmentsPromise ??=
+            repository.listPendingDebtAgreementInstallments?.(userId, period) ??
+            Promise.resolve([]);
+          return pendingDebtInstallmentsPromise;
+        },
         listTransactionsThroughPeriod(_requestedUserId, requestedPeriod, startPeriod) {
           const key = `${requestedPeriod}:${startPeriod ?? ""}`;
           const cached = transactionPromises.get(key);
@@ -707,6 +733,7 @@ export function createDashboardService(
         occurrenceStates,
         invoiceStatuses,
         adminInvoicePayments,
+        pendingDebtInstallments,
         currentAccounts,
         previousAccounts,
       ] = await Promise.all([
@@ -715,22 +742,43 @@ export function createDashboardService(
         repository.listRecurringOccurrenceStates(userId, getPeriodEndDate(period)),
         repository.listInvoiceStatuses(userId, period),
         repository.listAdminInvoicePaymentAllocations(userId, period),
+        repository.listPendingDebtAgreementInstallments?.(userId, period) ?? Promise.resolve([]),
         accountsReader.list(userId, period),
         accountsReader.list(userId, previousPeriod),
       ]);
-      const entries = applyInvoicePaymentsToDashboardForecast(
-        buildPrimaryPersonMetricEntries([
-          ...transactions,
-          ...expandRecurringRules(
-            recurringRules,
-            period,
-            undefined,
-            occurrenceStates,
-            invoiceStatuses,
-          ),
-        ]),
-        adminInvoicePayments.map((payment) => ({ ...payment, amount: Number(payment.amount) })),
-      );
+      const debtMetricEntries: DashboardMetricEntry[] = pendingDebtInstallments.map((item) => {
+        const installmentPeriod = item.dueDate.slice(0, 7);
+        const amount = -Math.abs(Number(item.amount));
+        return {
+          accountId: null,
+          amount,
+          cardId: null,
+          excludeFromBalance: false,
+          forecastAmount: amount,
+          forecastPeriod: installmentPeriod,
+          impactsProjectedCash: true,
+          origin: getDebtPaymentOrigin(item.recordedAsExpense),
+          period: installmentPeriod,
+          personRole: "admin" as const,
+          type: "expense" as const,
+        };
+      });
+      const entries = [
+        ...applyInvoicePaymentsToDashboardForecast(
+          buildPrimaryPersonMetricEntries([
+            ...transactions,
+            ...expandRecurringRules(
+              recurringRules,
+              period,
+              undefined,
+              occurrenceStates,
+              invoiceStatuses,
+            ),
+          ]),
+          adminInvoicePayments.map((payment) => ({ ...payment, amount: Number(payment.amount) })),
+        ),
+        ...debtMetricEntries,
+      ];
 
       return {
         period,
@@ -778,11 +826,18 @@ export function createDashboardService(
 
     async getPaymentStatus(period: string, userId: string): Promise<DashboardPaymentStatusOutput> {
       const end = getPeriodEndDate(period);
-      const [transactions, recurringRules, occurrenceStates, invoiceStatuses] = await Promise.all([
+      const [
+        transactions,
+        recurringRules,
+        occurrenceStates,
+        invoiceStatuses,
+        pendingDebtInstallments,
+      ] = await Promise.all([
         repository.listTransactionsThroughPeriod(userId, period, period),
         repository.listRecurringRules(userId, end),
         repository.listRecurringOccurrenceStates(userId, end),
         repository.listInvoiceStatuses(userId, period),
+        repository.listPendingDebtAgreementInstallments?.(userId, period) ?? Promise.resolve([]),
       ]);
       const entries: DashboardPaymentStatusEntry[] = [
         ...transactions.map((transaction) => ({
@@ -798,6 +853,15 @@ export function createDashboardService(
           period,
           rules: recurringRules,
         }),
+        ...pendingDebtInstallments
+          .filter((item) => item.dueDate.slice(0, 7) === period)
+          .map((item) => ({
+            adminAmount: -Math.abs(Number(item.amount)),
+            isSettled: false,
+            origin: getDebtPaymentOrigin(item.recordedAsExpense),
+            period,
+            type: "expense" as const,
+          })),
       ];
 
       return { period, ...calculateDashboardPaymentStatus(entries, period) };
@@ -807,9 +871,10 @@ export function createDashboardService(
       period: string,
       userId: string,
     ): Promise<DashboardExpenseDistributionOutput> {
-      const [transactions, recurringRules] = await Promise.all([
+      const [transactions, recurringRules, pendingDebtInstallments] = await Promise.all([
         repository.listTransactionsThroughPeriod(userId, period, period),
         repository.listRecurringRules(userId, getPeriodEndDate(period)),
+        repository.listPendingDebtAgreementInstallments?.(userId, period) ?? Promise.resolve([]),
       ]);
       const entries: DashboardExpenseDistributionEntry[] = [
         ...transactions.flatMap((transaction) =>
@@ -832,6 +897,17 @@ export function createDashboardService(
               ],
         ),
         ...expandRecurringExpenseDistributionEntries(recurringRules, period),
+        ...pendingDebtInstallments
+          .filter((item) => !item.recordedAsExpense && item.dueDate.slice(0, 7) === period)
+          .map((item) => ({
+            amount: -Math.abs(Number(item.amount)),
+            condition: "installment" as const,
+            origin: "debtPayment" as const,
+            paymentMethod: "boleto" as const,
+            period,
+            personRole: "admin" as const,
+            type: "expense" as const,
+          })),
       ];
 
       return { period, ...calculateDashboardExpenseDistribution(entries, period) };
@@ -842,9 +918,10 @@ export function createDashboardService(
       userId: string,
     ): Promise<DashboardCategoryBreakdownOutput> {
       const previousPeriod = addMonthsToPeriod(period, -1);
-      const [transactions, recurringRules] = await Promise.all([
+      const [transactions, recurringRules, pendingDebtInstallments] = await Promise.all([
         repository.listTransactionsThroughPeriod(userId, period, previousPeriod),
         repository.listRecurringRules(userId, getPeriodEndDate(period)),
+        repository.listPendingDebtAgreementInstallments?.(userId, period) ?? Promise.resolve([]),
       ]);
       const recurringTransactions = expandRecurringRules(
         recurringRules,
@@ -852,37 +929,62 @@ export function createDashboardService(
         addMonthsToPeriod(previousPeriod, -1),
       );
       const entries: DashboardCategoryBreakdownEntry[] = [
-        ...transactions,
-        ...recurringTransactions,
-      ].flatMap((transaction) => {
-        if (
-          transaction.adminAmount === null ||
-          transaction.categoryId === null ||
-          transaction.categoryName === null
-        ) {
-          return [];
-        }
+        ...[...transactions, ...recurringTransactions].flatMap((transaction) => {
+          if (
+            transaction.adminAmount === null ||
+            transaction.categoryId === null ||
+            transaction.categoryName === null
+          ) {
+            return [];
+          }
 
-        return [
-          {
-            amount: Number(transaction.adminAmount),
-            categoryId: transaction.categoryId,
-            categoryIcon: transaction.categoryIcon,
-            categoryName: transaction.categoryName,
-            categoryParentId: transaction.categoryParentId,
-            categoryParentName: transaction.categoryParentName,
-            categoryParentIcon: transaction.categoryParentIcon,
-            origin: transaction.origin,
-            period: deriveTransactionCompetencePeriod({
-              paymentMethod: transaction.paymentMethod,
-              period: transaction.period,
-              purchaseDate: transaction.purchaseDate,
-            }),
-            personRole: "admin" as const,
-            type: transaction.type,
-          },
-        ];
-      });
+          return [
+            {
+              amount: Number(transaction.adminAmount),
+              categoryId: transaction.categoryId,
+              categoryIcon: transaction.categoryIcon,
+              categoryName: transaction.categoryName,
+              categoryParentId: transaction.categoryParentId,
+              categoryParentName: transaction.categoryParentName,
+              categoryParentIcon: transaction.categoryParentIcon,
+              origin: transaction.origin,
+              period: deriveTransactionCompetencePeriod({
+                paymentMethod: transaction.paymentMethod,
+                period: transaction.period,
+                purchaseDate: transaction.purchaseDate,
+              }),
+              personRole: "admin" as const,
+              type: transaction.type,
+            },
+          ];
+        }),
+        ...pendingDebtInstallments.flatMap((item) => {
+          const itemPeriod = item.dueDate.slice(0, 7);
+          if (
+            item.recordedAsExpense ||
+            !item.paymentCategoryId ||
+            !item.paymentCategoryName ||
+            (itemPeriod !== period && itemPeriod !== previousPeriod)
+          ) {
+            return [];
+          }
+          return [
+            {
+              amount: -Math.abs(Number(item.amount)),
+              categoryId: item.paymentCategoryId,
+              categoryIcon: item.paymentCategoryIcon,
+              categoryName: item.paymentCategoryName,
+              categoryParentId: item.paymentCategoryParentId,
+              categoryParentName: item.paymentCategoryParentName,
+              categoryParentIcon: item.paymentCategoryParentIcon,
+              origin: "debtPayment" as const,
+              period: itemPeriod,
+              personRole: "admin" as const,
+              type: "expense" as const,
+            },
+          ];
+        }),
+      ];
 
       return {
         period,

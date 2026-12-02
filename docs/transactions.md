@@ -39,6 +39,13 @@ A lógica central fica em `packages/domain/src/transactions.ts`:
 | `debtPayment` | Pagamento de dívida não registrada como despesa | Não | Não (desfazer na dívida) | Sim |
 | `recordedDebtPayment` | Pagamento de dívida já registrada como despesa | Não | Não (desfazer na dívida) | Não (`settlesCountedSpending`) |
 
+Parcelas e entradas pendentes de acordos ativos em [Dívidas](debts.md) também são projetadas na
+listagem `GET /transactions` (inclusive com `payables=true`) como lançamentos pendentes
+(`isSettled: false`, `recordId: null`, imutáveis no módulo de lançamentos) usando a origem
+correspondente (`debtPayment` ou `recordedDebtPayment`). Elas não entram no extrato de conta
+(`view=accountStatement`) até serem pagas, quando passam a aparecer apenas pelo lançamento efetivo
+criado na baixa da parcela.
+
 Outras proteções na edição/exclusão:
 
 - Alterar campos financeiros de um lançamento já baixado exige desfazer a baixa antes

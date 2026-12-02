@@ -20,10 +20,11 @@ import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdow
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import {
-  countPaidInstallments,
   debtStatusLabels,
+  describeDebtAgreementProgress,
   describeDebtSituation,
   formatDebtDate,
+  getDebtStatusBadgeClassName,
   isDebtLate,
 } from "../debts.presentation";
 
@@ -53,7 +54,7 @@ export function DebtCard({
   const paid = debt.status === "paid";
   const open = debt.status === "open";
   const agreement = debt.agreement;
-  const paidInstallments = countPaidInstallments(debt);
+  const agreementProgress = describeDebtAgreementProgress(debt);
 
   return (
     <Card className="h-full gap-5 border" data-mobile-entity-card>
@@ -80,7 +81,10 @@ export function DebtCard({
               </p>
             </div>
           </div>
-          <Badge className="shrink-0 font-mono" variant="secondary">
+          <Badge
+            className={cn("shrink-0 font-mono", getDebtStatusBadgeClassName(debt))}
+            variant="secondary"
+          >
             {debtStatusLabels[debt.status]}
           </Badge>
         </div>
@@ -90,27 +94,30 @@ export function DebtCard({
           <p className="font-mono text-muted-foreground text-xs">
             {paid ? "Total pago" : "Saldo devedor"}
           </p>
-          <p className="mt-1 text-2xl font-medium">
-            <MoneyValue amount={paid ? debt.paidAmount : debt.balance} />
+          <p className="mt-1 font-medium text-2xl">
+            <MoneyValue
+              amount={paid ? debt.paidAmount : debt.balance}
+              className={paid ? "text-success" : late ? "text-destructive" : undefined}
+            />
           </p>
           <p className="mt-2 flex flex-wrap gap-x-1 text-muted-foreground text-xs">
             <span>
               Original <MoneyValue amount={debt.originalAmount} />
             </span>
             {debt.accruedAmount !== 0 ? (
-              <span>
+              <span className={debt.accruedAmount > 0 ? "text-destructive" : "text-success"}>
                 · {debt.accruedAmount > 0 ? "juros" : "desconto"}{" "}
                 <MoneyValue amount={Math.abs(debt.accruedAmount)} />
               </span>
             ) : null}
             {debt.agreementAdjustment !== 0 ? (
-              <span>
+              <span className={debt.agreementAdjustment > 0 ? "text-destructive" : "text-success"}>
                 · acordo {debt.agreementAdjustment > 0 ? "+" : "−"}
                 <MoneyValue amount={Math.abs(debt.agreementAdjustment)} />
               </span>
             ) : null}
             {debt.paidAmount > 0 && !paid ? (
-              <span>
+              <span className="text-success">
                 · pago <MoneyValue amount={debt.paidAmount} />
               </span>
             ) : null}
@@ -118,24 +125,40 @@ export function DebtCard({
         </div>
         {agreement ? (
           <div className="grid gap-2">
-            <div className="flex justify-between text-xs">
-              <span className="font-medium tabular-nums">
-                {paidInstallments} de {agreement.installmentCount} parcelas pagas
-              </span>
+            <div className="flex flex-wrap justify-between gap-2 text-xs">
+              <span className="font-medium tabular-nums">{agreementProgress.label}</span>
               {debt.nextInstallment ? (
-                <span className="text-muted-foreground">
-                  Parcela de <MoneyValue amount={debt.nextInstallment.amount} />
+                <span
+                  className={
+                    debt.nextInstallment.isDownPayment
+                      ? "font-medium text-brand-strong"
+                      : "text-muted-foreground"
+                  }
+                >
+                  {debt.nextInstallment.isDownPayment ? "Entrada de " : "Parcela de "}
+                  <MoneyValue amount={debt.nextInstallment.amount} />
                 </span>
               ) : null}
             </div>
             <Progress
-              aria-label={`${paidInstallments} de ${agreement.installmentCount} parcelas pagas`}
+              aria-label={agreementProgress.label}
               indicatorClassName={late ? "bg-warning" : "bg-brand"}
-              value={(paidInstallments / agreement.installmentCount) * 100}
+              value={agreementProgress.percentage}
             />
           </div>
         ) : null}
-        <p className={cn("text-sm", late ? "text-destructive" : "text-muted-foreground")}>
+        <p
+          className={cn(
+            "text-pretty text-sm",
+            paid
+              ? "text-success"
+              : late
+                ? "text-destructive"
+                : debt.nextInstallment?.isDownPayment
+                  ? "font-medium text-brand-strong"
+                  : "text-muted-foreground",
+          )}
+        >
           {describeDebtSituation(debt)}
         </p>
       </CardContent>
@@ -148,7 +171,11 @@ export function DebtCard({
             type="button"
           >
             <Wallet aria-hidden="true" className="size-3.5 shrink-0" />
-            {debt.nextInstallment ? `Pagar parcela ${debt.nextInstallment.number}` : "Pagar"}
+            {debt.nextInstallment
+              ? debt.nextInstallment.isDownPayment
+                ? "Pagar entrada"
+                : `Pagar parcela ${debt.nextInstallment.number}`
+              : "Pagar"}
           </button>
         )}
         {open ? (

@@ -22,7 +22,7 @@ import {
   paymentMethodLabels,
 } from "@/features/transactions/transactions.presentation";
 import { cn } from "@/lib/utils";
-import { billDueLabel, billPaidLabel } from "../bills.presentation";
+import { billCompactDueLabel, billPaidLabel } from "../bills.presentation";
 import { billsQueryOptions } from "../bills.queries";
 import { BillPaymentDialog } from "./bill-payment-dialog";
 
@@ -176,7 +176,7 @@ function BillRow({ bill, onSettle }: { bill: DashboardBill; onSettle: () => void
                     : undefined
               }
             >
-              {billDueLabel(bill.dueDate)}
+              {billCompactDueLabel(bill.dueDate)}
             </DueDateIndicator>
           )}
           {bill.currentInstallment && bill.installmentCount
@@ -232,16 +232,23 @@ function BillName({ bill }: { bill: DashboardBill }) {
       <HoverCard>
         <HoverCardTrigger
           render={
-            <Link
-              to="/transactions"
-              search={{
-                period: bill.period,
-                payables: true,
-                paymentMethod: bill.paymentMethod,
-                q: bill.name,
-              }}
-              className="group inline-flex min-w-0 items-center gap-1 rounded-sm font-medium text-sm transition-transform duration-200 ease-out hover:translate-x-1 focus-visible:translate-x-1 focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:transition-none"
-            />
+            bill.debtId ? (
+              <Link
+                to="/debts"
+                className="group inline-flex min-w-0 items-center gap-1 rounded-sm font-medium text-sm transition-transform duration-200 ease-out hover:translate-x-1 focus-visible:translate-x-1 focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:transition-none"
+              />
+            ) : (
+              <Link
+                to="/transactions"
+                search={{
+                  period: bill.period,
+                  payables: true,
+                  paymentMethod: bill.paymentMethod,
+                  q: bill.name,
+                }}
+                className="group inline-flex min-w-0 items-center gap-1 rounded-sm font-medium text-sm transition-transform duration-200 ease-out hover:translate-x-1 focus-visible:translate-x-1 focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:transition-none"
+              />
+            )
           }
         >
           <span className="truncate">{bill.name}</span>

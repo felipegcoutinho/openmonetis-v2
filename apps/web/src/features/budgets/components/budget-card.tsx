@@ -164,7 +164,7 @@ export function BudgetCard({
             {budget.projectedAmount > 0 ? (
               <>
                 {" "}
-                + <MoneyValue amount={budget.projectedAmount} /> previsto em recorrências
+                + <MoneyValue amount={budget.projectedAmount} /> previsto
               </>
             ) : null}
             {hierarchyHint ? <> · {hierarchyHint}</> : null}

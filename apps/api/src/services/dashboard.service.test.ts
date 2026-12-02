@@ -654,3 +654,96 @@ test("dashboard keeps the attention band first and lets it be hidden", () => {
   assert.equal(normalized.order.filter((id) => id === "attention").length, 1);
   assert.deepEqual(normalized.hidden, ["attention"]);
 });
+
+test("pending debt agreement installments reduce projected balance and respect recordedAsExpense", async () => {
+  const pendingUnrecorded = {
+    amount: "1787.83",
+    dueDate: "2026-12-05",
+    recordedAsExpense: false,
+    paymentCategoryId: "wellness",
+    paymentCategoryName: "Bem-estar",
+    paymentCategoryIcon: "heart",
+    paymentCategoryParentId: "health",
+    paymentCategoryParentName: "Saúde",
+    paymentCategoryParentIcon: "heart-pulse",
+  };
+  const pendingRecorded = {
+    amount: "500.00",
+    dueDate: "2026-12-10",
+    recordedAsExpense: true,
+    paymentCategoryId: null,
+    paymentCategoryName: null,
+    paymentCategoryIcon: null,
+    paymentCategoryParentId: null,
+    paymentCategoryParentName: null,
+    paymentCategoryParentIcon: null,
+  };
+
+  // Before payment: account has 5000; both installments deduct from projected, only unrecorded counts as expense.
+  const beforeService = createDashboardService(
+    {
+      ...scenarioRepository(),
+      listPendingDebtAgreementInstallments: async () => [pendingUnrecorded, pendingRecorded],
+    },
+    { list: async (_userId, period) => [accountBalance(period, 5000)] },
+  );
+  const before = await beforeService.getSnapshot("2026-12", userId);
+
+  assert.equal(before.metrics.projected.current, 2712.17);
+  assert.equal(before.metrics.expenses.current, 1787.83);
+  assert.equal(before.metrics.balance.current, -1787.83);
+  assert.deepEqual(before.paymentStatus.expenses, {
+    confirmed: 0,
+    pending: 1787.83,
+    total: 1787.83,
+  });
+  assert.equal(before.categoryBreakdown.expensesTotal, 1787.83);
+  assert.equal(before.categoryBreakdown.expenses[0]?.categoryId, "health");
+  assert.equal(before.categoryBreakdown.expenses[0]?.amount, 1787.83);
+  assert.equal(before.expenseDistribution.totalAmount, 1787.83);
+
+  // After paying both installments: account drops to 2712.17, settled transactions appear, pending installments disappear.
+  const settledUnrecorded = {
+    ...boletoRecord(true),
+    id: "e0000000-0000-4000-8000-000000000001",
+    origin: "debtPayment" as const,
+    amount: "-1787.83",
+    adminAmount: "-1787.83",
+    period: "2026-12",
+    purchaseDate: "2026-12-05",
+    dueDate: null,
+    categoryId: "wellness",
+    categoryName: "Bem-estar",
+    categoryParentId: "health",
+    categoryParentName: "Saúde",
+    categoryParentIcon: "heart-pulse",
+  };
+  const settledRecorded = {
+    ...boletoRecord(true),
+    id: "e0000000-0000-4000-8000-000000000002",
+    origin: "recordedDebtPayment" as const,
+    amount: "-500.00",
+    adminAmount: "-500.00",
+    period: "2026-12",
+    purchaseDate: "2026-12-10",
+    dueDate: null,
+  };
+  const afterService = createDashboardService(
+    {
+      ...scenarioRepository(settledUnrecorded, settledRecorded),
+      listPendingDebtAgreementInstallments: async () => [],
+    },
+    { list: async (_userId, period) => [accountBalance(period, 2712.17)] },
+  );
+  const after = await afterService.getSnapshot("2026-12", userId);
+
+  // Exact continuity: projected balance and counted expenses do not jump when installments are paid.
+  assert.equal(after.metrics.projected.current, 2712.17);
+  assert.equal(after.metrics.expenses.current, 1787.83);
+  assert.deepEqual(after.paymentStatus.expenses, {
+    confirmed: 1787.83,
+    pending: 0,
+    total: 1787.83,
+  });
+  assert.equal(after.categoryBreakdown.expensesTotal, 1787.83);
+});

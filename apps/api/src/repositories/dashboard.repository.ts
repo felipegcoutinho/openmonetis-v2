@@ -16,9 +16,11 @@ import {
 } from "@openmonetis/db";
 import { resolveCardClosingRule } from "@openmonetis/domain/cards";
 import { getPeriodEndDate } from "@openmonetis/domain/transactions";
+import { getPeriodEndDateString } from "@openmonetis/shared/date-time";
 import { and, eq, gte, lte, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { DashboardRepository } from "../services/dashboard.service";
+import { listDebtAgreementInstallmentsForUser } from "./debts.repository";
 import { effectiveRecurringEndDateSql } from "./recurring-transactions.repository";
 import {
   effectiveSplitAmountSql,
@@ -522,5 +524,23 @@ export const dashboardRepository = {
       .where(
         and(eq(invoicePaymentAllocations.userId, userId), lte(invoicePayments.period, period)),
       );
+  },
+
+  async listPendingDebtAgreementInstallments(userId, throughPeriod) {
+    const items = await listDebtAgreementInstallmentsForUser(userId, {
+      endDueDate: getPeriodEndDateString(throughPeriod),
+      pendingOnly: true,
+    });
+    return items.map((item) => ({
+      amount: item.amount,
+      dueDate: item.dueDate,
+      recordedAsExpense: item.recordedAsExpense,
+      paymentCategoryId: item.paymentCategoryId,
+      paymentCategoryName: item.paymentCategoryName,
+      paymentCategoryIcon: item.paymentCategoryIcon,
+      paymentCategoryParentId: item.paymentCategoryParentId,
+      paymentCategoryParentName: item.paymentCategoryParentName,
+      paymentCategoryParentIcon: item.paymentCategoryParentIcon,
+    }));
   },
 } satisfies DashboardRepository;

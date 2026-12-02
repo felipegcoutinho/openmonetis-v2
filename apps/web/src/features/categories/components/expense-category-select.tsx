@@ -5,6 +5,15 @@ import { SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getUserExpenseCategoryOptions } from "../categories.presentation";
 import { CategoryIcon } from "../category-icons";
 
+function CategoryOption({ icon, label }: { icon: string | null; label: string }) {
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      <CategoryIcon className="size-4 shrink-0 text-muted-foreground" name={icon} />
+      <span className="truncate">{label}</span>
+    </span>
+  );
+}
+
 /** Picks one of the user's expense categories; system categories belong to generated flows. */
 export function ExpenseCategorySelect({
   categories,
@@ -23,19 +32,22 @@ export function ExpenseCategorySelect({
 }) {
   const options = getUserExpenseCategoryOptions(categories);
   return (
-    <Select disabled={disabled} value={value} onValueChange={(next) => next && onChange(next)}>
+    <Select
+      disabled={disabled}
+      items={options.map((option) => ({
+        value: option.id,
+        label: <CategoryOption icon={option.icon} label={option.label} />,
+      }))}
+      value={value}
+      onValueChange={(next) => next && onChange(next)}
+    >
       <SelectTrigger aria-invalid={invalid} className="w-full" id={id}>
-        <SelectValue placeholder="Selecione a categoria">
-          {options.find((option) => option.id === value)?.label}
-        </SelectValue>
+        <SelectValue placeholder="Selecione a categoria" />
       </SelectTrigger>
       <SelectContent>
         {options.map((option) => (
           <SelectItem key={option.id} value={option.id}>
-            <span className="flex min-w-0 items-center gap-2">
-              <CategoryIcon className="size-4 shrink-0" name={option.icon} />
-              <span className="truncate">{option.label}</span>
-            </span>
+            <CategoryOption icon={option.icon} label={option.label} />
           </SelectItem>
         ))}
       </SelectContent>

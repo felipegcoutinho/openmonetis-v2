@@ -44,7 +44,7 @@ export function BudgetsWidget({ period }: { period: string }) {
   return (
     <>
       <DashboardWidget
-        description="Realizado mais recorrências previstas"
+        description="Realizado mais recorrências e acordos previstos"
         footer={
           items.length > 0 ? (
             <div className="flex items-center justify-between gap-3">

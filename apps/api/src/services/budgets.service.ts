@@ -1,6 +1,7 @@
 import {
   assertBudgetRuleFits,
   type BudgetCreateDraft,
+  type BudgetPendingDebtInstallment,
   type BudgetRecurringRule,
   type BudgetRuleChange,
   BudgetRuleError,
@@ -84,6 +85,10 @@ export type BudgetsRepository = {
   deleteForUser(id: string, userId: string): Promise<BudgetRecord | null>;
   listSpendingEntries(userId: string, period: string): Promise<BudgetSpendingEntry[]>;
   listRecurringRules(userId: string, periodEnd: Date): Promise<BudgetRecurringRule[]>;
+  listPendingDebtAgreementInstallments?(
+    userId: string,
+    period: string,
+  ): Promise<BudgetPendingDebtInstallment[]>;
   insertCopies(data: BudgetCreateDraft[]): Promise<BudgetRecord[]>;
   listRulesForPeriod(userId: string, period: string): Promise<BudgetRuleWithCategoryRecord[]>;
   findRuleForUser(id: string, userId: string): Promise<BudgetRuleRecord | null>;
@@ -147,16 +152,29 @@ export function createBudgetsService(
 
   async function list(userId: string, query: ListBudgetsQuery) {
     const periodEnd = getPeriodEndDate(query.period);
-    const [budgetRows, budgetRules, spendingEntries, recurringRules, userCategories] =
-      await Promise.all([
-        repository.listByUserAndPeriod(userId, query.period),
-        repository.listRulesForPeriod(userId, query.period),
-        repository.listSpendingEntries(userId, query.period),
-        repository.listRecurringRules(userId, periodEnd),
-        categoriesRepository.listByUser(userId),
-      ]);
+    const [
+      budgetRows,
+      budgetRules,
+      spendingEntries,
+      recurringRules,
+      pendingDebtInstallments,
+      userCategories,
+    ] = await Promise.all([
+      repository.listByUserAndPeriod(userId, query.period),
+      repository.listRulesForPeriod(userId, query.period),
+      repository.listSpendingEntries(userId, query.period),
+      repository.listRecurringRules(userId, periodEnd),
+      repository.listPendingDebtAgreementInstallments?.(userId, query.period) ??
+        Promise.resolve([]),
+      categoriesRepository.listByUser(userId),
+    ]);
     const limits = resolveBudgetLimits(query.period, budgetRules, budgetRows);
-    const spending = calculateBudgetSpending(spendingEntries, recurringRules, query.period);
+    const spending = calculateBudgetSpending(
+      spendingEntries,
+      recurringRules,
+      query.period,
+      pendingDebtInstallments,
+    );
     const overview = calculateBudgetOverview(limits, spending, userCategories);
     const items = limits
       .map((limit) =>

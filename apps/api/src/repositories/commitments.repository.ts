@@ -6,9 +6,11 @@ import {
   transactionSplits,
   transactions,
 } from "@openmonetis/db";
+import type { CommitmentDebtAgreement } from "@openmonetis/domain/commitments";
 import { and, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { CommitmentsRepository } from "../services/commitments.service";
+import { listDebtAgreementInstallmentsForUser } from "./debts.repository";
 import { financialDistributionRepository } from "./financial-distribution.repository";
 import { installmentsRepository } from "./installments.repository";
 import { effectiveSplitAmountSql, effectiveTransactionAmountSql } from "./settlements.repository";
@@ -105,5 +107,32 @@ export const commitmentsRepository = {
         ),
       );
     return rows;
+  },
+
+  async listDebtAgreementsForUser(userId) {
+    const items = await listDebtAgreementInstallmentsForUser(userId);
+    const byDebtId = new Map<
+      string,
+      {
+        debtId: string;
+        name: string;
+        installments: Array<{ number: number; amount: string; dueDate: string; isPaid: boolean }>;
+      }
+    >();
+    for (const item of items) {
+      const current = byDebtId.get(item.debtId) ?? {
+        debtId: item.debtId,
+        name: item.debtName,
+        installments: [],
+      };
+      current.installments.push({
+        number: item.number,
+        amount: item.amount,
+        dueDate: item.dueDate,
+        isPaid: item.isPaid,
+      });
+      byDebtId.set(item.debtId, current);
+    }
+    return [...byDebtId.values()] satisfies CommitmentDebtAgreement[];
   },
 } satisfies CommitmentsRepository;

@@ -37,8 +37,9 @@ As regras puras ficam em `packages/domain/src/dashboard.ts`:
   - `accounts` opera em regime de caixa (`accountingBasis: "cash"`, sem pendentes); `totalBalance`
     desconsidera contas marcadas como `excludeFromBalance`.
   - `metrics.projected` parte do saldo atual das contas incluídas no saldo total e soma movimentos
-    ainda pendentes da pessoa administradora até o período consultado, descontando alocações já
-    pagas de faturas (`invoice_payment_allocations`) para não subtrair uma fatura duas vezes.
+    ainda pendentes da pessoa administradora até o período consultado (incluindo parcelas pendentes
+    de acordos de dívidas), descontando alocações já pagas de faturas
+    (`invoice_payment_allocations`) para não subtrair uma fatura duas vezes.
   - `paymentStatus` separa receitas e despesas do período entre `confirmed` (no cartão, fatura
     `paid`) e `pending`.
 - **Origens excluídas e reduções:**
