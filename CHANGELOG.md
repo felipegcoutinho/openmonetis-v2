@@ -27,6 +27,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 - Novidades: instalações no canal beta passam a avisar apenas sobre pré-releases beta posteriores,
   ignorando versões estáveis.
+- Novidades: botão Ver notas completas no aviso de atualização agora fica alinhado à direita do
+  card.
 
 ### Notas de atualização
 

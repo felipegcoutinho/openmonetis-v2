@@ -53,9 +53,11 @@ export function ChangelogPage() {
             <Card>
               <CardContent>
                 <div className="flex w-full max-w-4xl flex-col items-start gap-4">
-                  <p className="text-muted-foreground text-sm">{releaseErrorMessage()}</p>
+                  <p className="text-muted-foreground text-pretty text-sm">
+                    {releaseErrorMessage()}
+                  </p>
                   <Button onClick={() => releasesQuery.refetch()} type="button" variant="outline">
-                    <RefreshCw aria-hidden="true" className="size-4" />
+                    <RefreshCw aria-hidden="true" className="size-4" data-icon="inline-start" />
                     Tentar novamente
                   </Button>
                 </div>
@@ -71,11 +73,11 @@ export function ChangelogPage() {
                     <div className="flex w-full max-w-4xl flex-col gap-1.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <Badge variant="secondary">Canal beta</Badge>
-                        <p className="font-medium text-sm">
+                        <p className="font-medium text-pretty text-sm">
                           Esta instalação está executando uma versão de testes
                         </p>
                       </div>
-                      <p className="text-muted-foreground text-sm">
+                      <p className="text-muted-foreground text-pretty text-sm">
                         Versões beta servem para validar novidades antes do lançamento estável.
                         Mantenha um backup do banco de dados antes de atualizar ou retornar para uma
                         versão estável anterior.
@@ -90,23 +92,27 @@ export function ChangelogPage() {
               releasesQuery.data.latestReleaseUrl ? (
                 <Card className="border-brand/30 bg-brand/5">
                   <CardContent>
-                    <div className="flex w-full max-w-4xl flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                      <div>
-                        <p className="font-medium">
+                    <div className="flex w-full flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="min-w-0 max-w-2xl space-y-0.5">
+                        <p className="font-medium text-pretty">
                           Versão {releasesQuery.data.latestVersion} disponível
                         </p>
-                        <p className="text-muted-foreground text-sm">
+                        <p className="text-muted-foreground text-pretty text-sm">
                           Esta instalação está na versão {releasesQuery.data.currentVersion}.
                         </p>
                       </div>
-                      <Button asChild variant="outline">
+                      <Button asChild className="w-full shrink-0 sm:w-auto" variant="outline">
                         <a
                           href={releasesQuery.data.latestReleaseUrl}
-                          rel="noreferrer"
+                          rel="noopener noreferrer"
                           target="_blank"
                         >
                           Ver notas completas
-                          <ExternalLink aria-hidden="true" className="size-4" />
+                          <ExternalLink
+                            aria-hidden="true"
+                            className="size-4"
+                            data-icon="inline-end"
+                          />
                         </a>
                       </Button>
                     </div>
@@ -130,7 +136,7 @@ export function ChangelogPage() {
                             {formatReleaseDate(release.date)}
                           </time>
                         </div>
-                        <p className="text-muted-foreground text-sm leading-relaxed">
+                        <p className="text-muted-foreground text-pretty text-sm leading-relaxed">
                           {release.summary}
                         </p>
                       </CardHeader>
@@ -142,7 +148,7 @@ export function ChangelogPage() {
                               aria-label={`Notas de atualização da versão ${release.version}`}
                             >
                               <h2 className="font-medium text-sm">Notas de atualização</h2>
-                              <ul className="grid gap-2 pl-5 text-muted-foreground text-sm leading-relaxed">
+                              <ul className="grid gap-2 pl-5 text-muted-foreground text-pretty text-sm leading-relaxed">
                                 {release.upgradeNotes.map((note) => (
                                   <li className="list-disc" key={note}>
                                     {note}
@@ -152,16 +158,16 @@ export function ChangelogPage() {
                             </section>
                           ) : null}
                           <details>
-                            <summary className="cursor-pointer py-3 font-medium text-sm md:py-0">
+                            <summary className="cursor-pointer py-3 font-medium text-sm md:py-2.5">
                               Ver todas as mudanças desta versão
                             </summary>
-                            <div className="mt-4 grid gap-5">
+                            <div className="mt-3 grid gap-5">
                               {release.sections.map((section) => (
                                 <section className="grid gap-2" key={section.type}>
                                   <h2 className="font-medium text-sm">
                                     {releaseSectionLabels[section.type]}
                                   </h2>
-                                  <ul className="grid gap-2 pl-5 text-muted-foreground text-sm leading-relaxed">
+                                  <ul className="grid gap-2 pl-5 text-muted-foreground text-pretty text-sm leading-relaxed">
                                     {section.items.map((item) => (
                                       <li className="list-disc" key={item}>
                                         {item}
