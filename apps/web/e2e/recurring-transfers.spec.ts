@@ -116,7 +116,9 @@ test("a biweekly transfer created in the form repeats every 14 days and moves mo
       request,
       `/transactions?period=${of}&pageSize=100`,
     );
-    return listing.items.filter((item) => item.name === "Aporte na reserva");
+    return listing.items
+      .filter((item) => item.name === "Aporte na reserva")
+      .sort((left, right) => left.purchaseDate.localeCompare(right.purchaseDate));
   }
   const thisMonth = await occurrences(period);
   const following = await occurrences(nextPeriod(period));
@@ -131,7 +133,9 @@ test("a biweekly transfer created in the form repeats every 14 days and moves mo
       isSettled: false,
     });
   expect(thisMonth[0]?.purchaseDate).toBe(today);
-  const dates = all.map((item) => Date.parse(`${item.purchaseDate}T12:00:00Z`)).sort();
+  const dates = all
+    .map((item) => Date.parse(`${item.purchaseDate}T12:00:00Z`))
+    .sort((left, right) => left - right);
   for (let index = 1; index < dates.length; index++)
     expect((dates[index] - dates[index - 1]) / 86_400_000).toBe(14);
 
@@ -145,15 +149,15 @@ test("a biweekly transfer created in the form repeats every 14 days and moves mo
   expect(await balances(), "a pending occurrence does not move money").toEqual([1000, 0]);
 
   await page.reload();
-  const row = page.getByRole("row").filter({ hasText: "Aporte na reserva" }).first();
+  // The table sorts most recent first, so the last matching row is today's earliest occurrence.
+  const row = page.getByRole("row").filter({ hasText: "Aporte na reserva" }).last();
   // The list marks the occurrence as recurring; a transfer settles in one click, without a dialog.
   await expect(row.getByText("Recorrente")).toBeVisible();
   await row.getByRole("button", { name: /Em aberto/ }).click();
   await expect(row.getByText("Realizada")).toBeVisible();
   await expect.poll(balances, { message: "settling moves the amount once" }).toEqual([750, 250]);
-  const [settled, ...rest] = (await occurrences(period)).sort((left, right) =>
-    left.purchaseDate.localeCompare(right.purchaseDate),
-  );
+  const [settled, ...rest] = await occurrences(period);
+  expect(settled?.purchaseDate).toBe(today);
   expect(settled?.isSettled).toBe(true);
   expect(rest.every((item) => !item.isSettled)).toBe(true);
 });
