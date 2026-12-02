@@ -147,10 +147,18 @@ function fixture() {
       return created;
     },
   };
+  const categoryRows: Array<{ id: string; parentId: string | null; type: "income" | "expense" }> =
+    [];
   const service = createBudgetsService(repository, {
     async findByIdForUser(id, user) {
       assert.equal(user, userId);
+      const custom = categoryRows.find((category) => category.id === id);
+      if (custom) return custom;
       return id === "foreign" ? null : { id, type: id === "salary" ? "income" : "expense" };
+    },
+    async listByUser(user) {
+      assert.equal(user, userId);
+      return categoryRows;
     },
   });
   return {
@@ -159,6 +167,7 @@ function fixture() {
     spending,
     rules,
     budgetRules,
+    categoryRows,
     repository,
     service,
     writes: () => writes,
@@ -380,4 +389,58 @@ test("stopping a recurring budget ends it from the month on and a one-off can be
   await assert.rejects(f.service.stopRule("missing", f.userId, { period: "2020-02" }), {
     code: "budget_rule_not_found",
   });
+});
+
+test("parent category budget rolls up subcategory transactions and recurring rules without double counting", async () => {
+  const f = fixture();
+  f.categoryRows.push(
+    { id: "health", parentId: null, type: "expense" },
+    { id: "wellness", parentId: "health", type: "expense" },
+    { id: "pharmacy", parentId: "health", type: "expense" },
+  );
+  await f.service.create({ categoryId: "health", period: "2020-05", amount: 500 }, f.userId);
+  await f.service.create({ categoryId: "wellness", period: "2020-05", amount: 200 }, f.userId);
+  f.spending.push(
+    { categoryId: "health", type: "expense", origin: "regular", amount: "-50" },
+    { categoryId: "wellness", type: "expense", origin: "regular", amount: "-150" },
+    { categoryId: "pharmacy", type: "expense", origin: "regular", amount: "-75" },
+  );
+  f.rules.push({
+    categoryId: "wellness",
+    type: "expense",
+    amount: "-80",
+    anchorDate: "2020-05-10",
+    startDate: "2020-05-10",
+    frequency: "monthly",
+    paymentMethod: "pix",
+    dueDate: null,
+    card: null,
+    status: "active",
+  });
+
+  const overview = await f.service.list(f.userId, { period: "2020-05" });
+  const health = overview.items.find((item) => item.categoryId === "health");
+  const wellness = overview.items.find((item) => item.categoryId === "wellness");
+
+  assert.equal(health?.actualSpentAmount, 275);
+  assert.equal(health?.projectedAmount, 80);
+  assert.equal(health?.committedAmount, 355);
+  assert.equal(health?.remainingAmount, 145);
+  assert.equal(health?.status, "onTrack");
+
+  assert.equal(wellness?.actualSpentAmount, 150);
+  assert.equal(wellness?.projectedAmount, 80);
+  assert.equal(wellness?.committedAmount, 230);
+  assert.equal(wellness?.exceededAmount, 30);
+  assert.equal(wellness?.status, "exceeded");
+
+  assert.equal(overview.allocatedAmount, 500);
+  assert.equal(overview.actualSpentAmount, 275);
+  assert.equal(overview.projectedAmount, 80);
+  assert.equal(overview.committedAmount, 355);
+  assert.equal(overview.availableAmount, 145);
+  assert.equal(overview.exceededAmount, 0);
+  assert.equal(overview.warningCount, 1);
+  assert.equal(overview.unbudgetedCommittedAmount, 0);
+  assert.deepEqual(overview.unbudgetedItems, []);
 });

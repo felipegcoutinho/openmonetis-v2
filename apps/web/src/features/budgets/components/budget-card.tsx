@@ -43,6 +43,7 @@ import {
 type BudgetCardProps = {
   budget: BudgetOutput;
   categorySlug?: string;
+  hierarchyHint?: string;
   onEdit: (budget: BudgetOutput) => void;
   /** Removes a one-off budget, or ends a recurring one from the card's month on. */
   onRemove: (budget: BudgetOutput) => Promise<void>;
@@ -54,6 +55,7 @@ type BudgetCardProps = {
 export function BudgetCard({
   budget,
   categorySlug,
+  hierarchyHint,
   onEdit,
   onRemove,
   onRepeat,
@@ -165,6 +167,7 @@ export function BudgetCard({
                 + <MoneyValue amount={budget.projectedAmount} /> previsto em recorrências
               </>
             ) : null}
+            {hierarchyHint ? <> · {hierarchyHint}</> : null}
           </p>
         ) : null}
       </CardContent>

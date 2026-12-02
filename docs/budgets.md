@@ -3,6 +3,17 @@
 **Finanças → Orçamentos** define quanto se pretende gastar em cada categoria de despesa no mês e
 compara esse limite com o que já foi lançado e com as recorrências que ainda vão cair.
 
+## Subcategorias e sublimites
+
+- Um orçamento definido em uma **categoria principal** considera automaticamente os gastos diretos
+  dela e os gastos (lançados e previstos) de todas as suas **subcategorias**.
+- Subcategorias cobertas pelo orçamento da categoria principal deixam de aparecer em **Categorias
+  sem limite**.
+- É possível manter um limite na categoria principal e também um **sublimite** opcional em uma
+  subcategoria no mesmo mês: o card da categoria principal acompanha o total consolidado, o card da
+  subcategoria acompanha apenas os gastos dela, e o resumo geral deduplica os sublimites para não
+  somar nem o limite nem os gastos duas vezes.
+
 ## Limite do mês e orçamento recorrente
 
 Um orçamento pode valer só para um mês ou repetir todo mês. **Repetir todo mês** vem ligado ao

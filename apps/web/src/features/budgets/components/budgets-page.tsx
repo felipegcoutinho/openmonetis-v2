@@ -58,6 +58,14 @@ export function BudgetsPage({ onPeriodChange, period }: BudgetsPageProps) {
     (category) => category.type === "expense",
   );
   const budgetedCategoryIds = new Set(overview?.items.map((budget) => budget.categoryId));
+  const categoriesById = new Map(
+    (categoriesQuery.data ?? []).map((category) => [category.id, category]),
+  );
+  const parentIdsWithChildren = new Set(
+    expenseCategories
+      .map((category) => category.parentId)
+      .filter((parentId): parentId is string => Boolean(parentId)),
+  );
   const availableCategories = expenseCategories.filter(
     (category) => !budgetedCategoryIds.has(category.id),
   );
@@ -240,21 +248,34 @@ export function BudgetsPage({ onPeriodChange, period }: BudgetsPageProps) {
                 />
                 {overview.items.length > 0 ? (
                   <div className="stagger-children grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                    {getBudgetWidgetItems(overview.items).map((budget) => (
-                      <BudgetCard
-                        budget={budget}
-                        categorySlug={categorySlugs.idToSlug.get(budget.categoryId)}
-                        key={budget.id}
-                        onEdit={(item) => {
-                          setEditingBudget(item);
-                          setDialogOpen(true);
-                        }}
-                        onRemove={removeBudget}
-                        onRepeat={repeatBudget}
-                        onResetAdjustment={resetAdjustment}
-                        pending={pendingBudgetId === budget.id}
-                      />
-                    ))}
+                    {getBudgetWidgetItems(overview.items).map((budget) => {
+                      const category = categoriesById.get(budget.categoryId);
+                      const parentCategory = category?.parentId
+                        ? categoriesById.get(category.parentId)
+                        : undefined;
+                      const hierarchyHint =
+                        parentCategory && budgetedCategoryIds.has(parentCategory.id)
+                          ? `Sublimite de ${parentCategory.name}`
+                          : parentIdsWithChildren.has(budget.categoryId)
+                            ? "Inclui subcategorias"
+                            : undefined;
+                      return (
+                        <BudgetCard
+                          budget={budget}
+                          categorySlug={categorySlugs.idToSlug.get(budget.categoryId)}
+                          hierarchyHint={hierarchyHint}
+                          key={budget.id}
+                          onEdit={(item) => {
+                            setEditingBudget(item);
+                            setDialogOpen(true);
+                          }}
+                          onRemove={removeBudget}
+                          onRepeat={repeatBudget}
+                          onResetAdjustment={resetAdjustment}
+                          pending={pendingBudgetId === budget.id}
+                        />
+                      );
+                    })}
                   </div>
                 ) : (
                   <BudgetsEmptyState expenseCategories={expenseCategories} onCreate={openCreate} />

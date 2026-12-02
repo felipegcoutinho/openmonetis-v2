@@ -702,6 +702,152 @@ test("financial mutations preserve cents, occurrence history and ownership", {
     );
 
     await t.test(
+      "parent category budgets include subcategory actual and recurring spending and deduplicate sub-limits",
+      async () => {
+        const budgetOwner = await api.register();
+        const account = await api.account(budgetOwner);
+        const parent = await api.data<{ id: string }>(
+          await api.request("/categories", budgetOwner, "POST", {
+            name: "Saúde Integrada",
+            type: "expense",
+            icon: "heart-pulse",
+          }),
+          201,
+        );
+        const wellness = await api.data<{ id: string }>(
+          await api.request("/categories", budgetOwner, "POST", {
+            name: "Bem-estar Integrado",
+            type: "expense",
+            icon: "heart",
+            parentId: parent.id,
+          }),
+          201,
+        );
+        const pharmacy = await api.data<{ id: string }>(
+          await api.request("/categories", budgetOwner, "POST", {
+            name: "Farmácia Integrada",
+            type: "expense",
+            icon: "pill",
+            parentId: parent.id,
+          }),
+          201,
+        );
+
+        await api.data(
+          await api.request("/budgets", budgetOwner, "POST", {
+            categoryId: parent.id,
+            period: "2020-08",
+            amount: 500,
+          }),
+          201,
+        );
+        await api.data(
+          await api.request("/budgets", budgetOwner, "POST", {
+            categoryId: wellness.id,
+            period: "2020-08",
+            amount: 180,
+          }),
+          201,
+        );
+
+        for (const [name, categoryId, amount] of [
+          ["Consulta", parent.id, 50],
+          ["Pilates", wellness.id, 150],
+          ["Remédios", pharmacy.id, 75],
+        ] as const) {
+          await api.data(
+            await api.request("/transactions", budgetOwner, "POST", {
+              type: "expense",
+              paymentMethod: "pix",
+              name,
+              amount,
+              purchaseDate: "2020-08-10",
+              personId: budgetOwner.personId,
+              categoryId,
+              accountId: account.id,
+              isSettled: true,
+              settledDate: "2020-08-10",
+            }),
+            201,
+          );
+        }
+
+        await api.data(
+          await api.request("/transactions", budgetOwner, "POST", {
+            type: "expense",
+            condition: "recurring",
+            recurrenceFrequency: "monthly",
+            paymentMethod: "pix",
+            name: "Academia mensal",
+            amount: 50,
+            purchaseDate: "2020-08-15",
+            personId: budgetOwner.personId,
+            categoryId: wellness.id,
+            accountId: account.id,
+          }),
+          201,
+        );
+
+        const overview = await api.data<{
+          allocatedAmount: number;
+          actualSpentAmount: number;
+          projectedAmount: number;
+          committedAmount: number;
+          availableAmount: number;
+          exceededAmount: number;
+          warningCount: number;
+          unbudgetedCommittedAmount: number;
+          unbudgetedItems: Array<{ categoryId: string | null; committedAmount: number }>;
+          items: Array<{
+            categoryId: string;
+            actualSpentAmount: number;
+            projectedAmount: number;
+            committedAmount: number;
+            exceededAmount: number;
+            status: string;
+          }>;
+        }>(await api.request("/budgets?period=2020-08", budgetOwner));
+
+        const parentBudget = overview.items.find((item) => item.categoryId === parent.id);
+        const wellnessBudget = overview.items.find((item) => item.categoryId === wellness.id);
+
+        assert.deepEqual(
+          [
+            parentBudget?.actualSpentAmount,
+            parentBudget?.projectedAmount,
+            parentBudget?.committedAmount,
+            parentBudget?.status,
+          ],
+          [275, 50, 325, "onTrack"],
+        );
+        assert.deepEqual(
+          [
+            wellnessBudget?.actualSpentAmount,
+            wellnessBudget?.projectedAmount,
+            wellnessBudget?.committedAmount,
+            wellnessBudget?.exceededAmount,
+            wellnessBudget?.status,
+          ],
+          [150, 50, 200, 20, "exceeded"],
+        );
+        assert.deepEqual(
+          [
+            overview.allocatedAmount,
+            overview.actualSpentAmount,
+            overview.projectedAmount,
+            overview.committedAmount,
+            overview.availableAmount,
+            overview.exceededAmount,
+            overview.warningCount,
+            overview.unbudgetedCommittedAmount,
+          ],
+          [500, 275, 50, 325, 175, 0, 1, 0],
+        );
+        assert.deepEqual(overview.unbudgetedItems, []);
+      },
+    );
+
+    await t.test(
       "a recurring transfer moves money only when each occurrence is settled",
       async () => {
         const source = await api.account(owner);

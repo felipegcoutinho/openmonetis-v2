@@ -130,6 +130,7 @@ type BudgetCategoriesRepository = {
     id: string,
     userId: string,
   ): Promise<{ id: string; type: "income" | "expense" } | null>;
+  listByUser(userId: string): Promise<Array<{ id: string; parentId?: string | null }>>;
 };
 
 export function createBudgetsService(
@@ -146,15 +147,17 @@ export function createBudgetsService(
 
   async function list(userId: string, query: ListBudgetsQuery) {
     const periodEnd = getPeriodEndDate(query.period);
-    const [budgetRows, budgetRules, spendingEntries, recurringRules] = await Promise.all([
-      repository.listByUserAndPeriod(userId, query.period),
-      repository.listRulesForPeriod(userId, query.period),
-      repository.listSpendingEntries(userId, query.period),
-      repository.listRecurringRules(userId, periodEnd),
-    ]);
+    const [budgetRows, budgetRules, spendingEntries, recurringRules, userCategories] =
+      await Promise.all([
+        repository.listByUserAndPeriod(userId, query.period),
+        repository.listRulesForPeriod(userId, query.period),
+        repository.listSpendingEntries(userId, query.period),
+        repository.listRecurringRules(userId, periodEnd),
+        categoriesRepository.listByUser(userId),
+      ]);
     const limits = resolveBudgetLimits(query.period, budgetRules, budgetRows);
     const spending = calculateBudgetSpending(spendingEntries, recurringRules, query.period);
-    const overview = calculateBudgetOverview(limits, spending);
+    const overview = calculateBudgetOverview(limits, spending, userCategories);
     const items = limits
       .map((limit) =>
         toOutput(

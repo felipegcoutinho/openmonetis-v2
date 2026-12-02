@@ -7,6 +7,7 @@ import { MoneyValue } from "@/components/money-value";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { getCategoryLabel } from "@/features/categories/categories.presentation";
 
 type UnbudgetedExpensesProps = {
   overview: BudgetOverviewOutput;
@@ -56,8 +57,11 @@ export function UnbudgetedExpenses({ overview, categories, onCreate }: Unbudgete
                   >
                     <div>
                       <p className="text-sm font-medium">
-                        {category?.name ??
-                          (item.categoryId ? "Categoria indisponível" : "Sem categoria")}
+                        {category
+                          ? getCategoryLabel(category)
+                          : item.categoryId
+                            ? "Categoria indisponível"
+                            : "Sem categoria"}
                       </p>
                       <MoneyValue
                         amount={item.committedAmount}

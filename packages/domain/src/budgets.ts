@@ -1,5 +1,5 @@
 import type { CardClosingRule } from "./cards";
-import { roundToTwoDecimals } from "./money";
+import { fromCents, roundToTwoDecimals, toCents } from "./money";
 import { getRecurringDueDate } from "./recurring-expenses";
 import { getOccurrenceAmount, type SettlementAwareRule } from "./settlements";
 import {
@@ -194,41 +194,82 @@ export function calculateBudgetSpending(
   };
 }
 
+export type BudgetCategoryNode = {
+  id: string;
+  parentId?: string | null;
+};
+
 export function calculateBudgetOverview(
   budgetLimits: Array<{ categoryId: string; amount: string | number }>,
   spending: BudgetSpending,
+  categories: readonly BudgetCategoryNode[] = [],
 ): BudgetOverviewCalculation {
   const progressByCategory = new Map<string, BudgetProgress>();
   const budgetedCategoryIds = new Set(budgetLimits.map((budget) => budget.categoryId));
-  let allocatedAmount = 0;
-  let actualSpentAmount = 0;
-  let projectedAmount = 0;
-  let committedAmount = 0;
-  let availableAmount = 0;
-  let exceededAmount = 0;
+  const parentByCategoryId = new Map<string, string>();
+  const childrenByParentId = new Map<string, string[]>();
+
+  for (const category of categories) {
+    if (!category.parentId) continue;
+    parentByCategoryId.set(category.id, category.parentId);
+    const children = childrenByParentId.get(category.parentId) ?? [];
+    children.push(category.id);
+    childrenByParentId.set(category.parentId, children);
+  }
+
+  let allocatedCents = 0;
+  let actualSpentCents = 0;
+  let projectedCents = 0;
+  let committedCents = 0;
+  let availableCents = 0;
+  let exceededCents = 0;
   let warningCount = 0;
 
   for (const budget of budgetLimits) {
     const amount = Math.abs(Number(budget.amount));
+    const coveredCategoryIds = [
+      budget.categoryId,
+      ...(childrenByParentId.get(budget.categoryId) ?? []),
+    ];
+    const categoryActualCents = coveredCategoryIds.reduce(
+      (total, categoryId) => total + toCents(spending.actualByCategory.get(categoryId) ?? 0),
+      0,
+    );
+    const categoryProjectedCents = coveredCategoryIds.reduce(
+      (total, categoryId) => total + toCents(spending.projectedByCategory.get(categoryId) ?? 0),
+      0,
+    );
     const progress = calculateBudgetProgress(
       amount,
-      spending.actualByCategory.get(budget.categoryId) ?? 0,
-      spending.projectedByCategory.get(budget.categoryId) ?? 0,
+      fromCents(categoryActualCents),
+      fromCents(categoryProjectedCents),
     );
     progressByCategory.set(budget.categoryId, progress);
-    allocatedAmount += amount;
-    actualSpentAmount += progress.actualSpentAmount;
-    projectedAmount += progress.projectedAmount;
-    committedAmount += progress.committedAmount;
-    availableAmount += progress.remainingAmount;
-    exceededAmount += progress.exceededAmount;
     if (progress.status !== "onTrack") warningCount += 1;
+
+    // A subcategory budget whose parent also has a budget acts as a sub-limit inside the parent's
+    // ceiling; omitting it from the summary totals avoids double-counting both limit and spending.
+    const parentId = parentByCategoryId.get(budget.categoryId);
+    if (parentId && budgetedCategoryIds.has(parentId)) continue;
+
+    allocatedCents += toCents(amount);
+    actualSpentCents += toCents(progress.actualSpentAmount);
+    projectedCents += toCents(progress.projectedAmount);
+    committedCents += toCents(progress.committedAmount);
+    availableCents += toCents(progress.remainingAmount);
+    exceededCents += toCents(progress.exceededAmount);
   }
+
+  const isCoveredByBudget = (categoryId: string) => {
+    if (budgetedCategoryIds.has(categoryId)) return true;
+    const parentId = parentByCategoryId.get(categoryId);
+    return parentId !== undefined && budgetedCategoryIds.has(parentId);
+  };
 
   const unbudgetedItems = [
     ...new Set([...spending.actualByCategory.keys(), ...spending.projectedByCategory.keys()]),
   ]
-    .filter((categoryId) => !budgetedCategoryIds.has(categoryId))
+    .filter((categoryId) => !isCoveredByBudget(categoryId))
     .map((categoryId) => ({
       categoryId: categoryId as string | null,
       committedAmount: roundToTwoDecimals(
@@ -248,21 +289,21 @@ export function calculateBudgetOverview(
   const positiveUnbudgetedItems = unbudgetedItems
     .filter((item) => item.committedAmount > 0)
     .sort((left, right) => right.committedAmount - left.committedAmount);
-  const unbudgetedCommittedAmount = roundToTwoDecimals(
-    positiveUnbudgetedItems.reduce((total, item) => total + item.committedAmount, 0),
+  const unbudgetedCommittedAmount = fromCents(
+    positiveUnbudgetedItems.reduce((total, item) => total + toCents(item.committedAmount), 0),
   );
 
-  allocatedAmount = roundToTwoDecimals(allocatedAmount);
-  committedAmount = roundToTwoDecimals(committedAmount);
+  const allocatedAmount = fromCents(allocatedCents);
+  const committedAmount = fromCents(committedCents);
 
   return {
     progressByCategory,
     allocatedAmount,
-    actualSpentAmount: roundToTwoDecimals(actualSpentAmount),
-    projectedAmount: roundToTwoDecimals(projectedAmount),
+    actualSpentAmount: fromCents(actualSpentCents),
+    projectedAmount: fromCents(projectedCents),
     committedAmount,
-    availableAmount: roundToTwoDecimals(availableAmount),
-    exceededAmount: roundToTwoDecimals(exceededAmount),
+    availableAmount: fromCents(availableCents),
+    exceededAmount: fromCents(exceededCents),
     usagePercentage:
       allocatedAmount > 0 ? roundToOneDecimal((committedAmount / allocatedAmount) * 100) : 0,
     unbudgetedCommittedAmount: Math.max(0, unbudgetedCommittedAmount),

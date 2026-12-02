@@ -187,3 +187,172 @@ test("stopping ends the rule before the month, or removes it when it starts ther
   });
   assert.equal(planBudgetRuleStop(mercadoRule, "2026-01").deleteRuleId, "rule-1");
 });
+
+test("parent category budget includes direct and subcategory actual and projected spending", () => {
+  const categories = [
+    { id: "health", parentId: null },
+    { id: "wellness", parentId: "health" },
+    { id: "pharmacy", parentId: "health" },
+    { id: "leisure", parentId: null },
+  ];
+  const result = calculateBudgetOverview(
+    [{ categoryId: "health", amount: 500 }],
+    {
+      actualByCategory: new Map([
+        ["health", 100.1],
+        ["wellness", 150.2],
+        ["pharmacy", 49.7],
+        ["leisure", 80],
+      ]),
+      projectedByCategory: new Map([["wellness", 50]]),
+      uncategorizedActualAmount: 0,
+      uncategorizedProjectedAmount: 0,
+    },
+    categories,
+  );
+
+  const health = result.progressByCategory.get("health");
+  assert.deepEqual(health, {
+    actualSpentAmount: 300,
+    projectedAmount: 50,
+    committedAmount: 350,
+    remainingAmount: 150,
+    exceededAmount: 0,
+    usagePercentage: 70,
+    status: "onTrack",
+  });
+  assert.equal(result.allocatedAmount, 500);
+  assert.equal(result.actualSpentAmount, 300);
+  assert.equal(result.projectedAmount, 50);
+  assert.equal(result.committedAmount, 350);
+  assert.equal(result.availableAmount, 150);
+  assert.equal(result.exceededAmount, 0);
+  assert.equal(result.usagePercentage, 70);
+  // Subcategories covered by the parent budget do not appear as unbudgeted.
+  assert.deepEqual(result.unbudgetedItems, [{ categoryId: "leisure", committedAmount: 80 }]);
+  assert.equal(result.unbudgetedCommittedAmount, 80);
+});
+
+test("parent and subcategory budgets coexist without double-counting summary totals", () => {
+  const categories = [
+    { id: "health", parentId: null },
+    { id: "wellness", parentId: "health" },
+    { id: "pharmacy", parentId: "health" },
+  ];
+  const result = calculateBudgetOverview(
+    [
+      { categoryId: "health", amount: 500 },
+      { categoryId: "wellness", amount: 180 },
+    ],
+    {
+      actualByCategory: new Map([
+        ["health", 100],
+        ["wellness", 150],
+        ["pharmacy", 50],
+      ]),
+      projectedByCategory: new Map([["wellness", 50]]),
+      uncategorizedActualAmount: 0,
+      uncategorizedProjectedAmount: 0,
+    },
+    categories,
+  );
+
+  assert.deepEqual(result.progressByCategory.get("health"), {
+    actualSpentAmount: 300,
+    projectedAmount: 50,
+    committedAmount: 350,
+    remainingAmount: 150,
+    exceededAmount: 0,
+    usagePercentage: 70,
+    status: "onTrack",
+  });
+  assert.deepEqual(result.progressByCategory.get("wellness"), {
+    actualSpentAmount: 150,
+    projectedAmount: 50,
+    committedAmount: 200,
+    remainingAmount: 0,
+    exceededAmount: 20,
+    usagePercentage: 111.1,
+    status: "exceeded",
+  });
+  // Summary totals count only top-level budgeted categories so neither limit nor spending doubles.
+  assert.equal(result.allocatedAmount, 500);
+  assert.equal(result.actualSpentAmount, 300);
+  assert.equal(result.projectedAmount, 50);
+  assert.equal(result.committedAmount, 350);
+  assert.equal(result.availableAmount, 150);
+  assert.equal(result.exceededAmount, 0);
+  assert.equal(result.usagePercentage, 70);
+  // Exceeded sub-limit still triggers warning count.
+  assert.equal(result.warningCount, 1);
+  assert.deepEqual(result.unbudgetedItems, []);
+  assert.equal(result.unbudgetedCommittedAmount, 0);
+});
+
+test("subcategory-only budget counts in totals and leaves parent and sibling spending unbudgeted", () => {
+  const categories = [
+    { id: "health", parentId: null },
+    { id: "wellness", parentId: "health" },
+    { id: "pharmacy", parentId: "health" },
+  ];
+  const result = calculateBudgetOverview(
+    [{ categoryId: "wellness", amount: 200 }],
+    {
+      actualByCategory: new Map([
+        ["health", 80],
+        ["wellness", 120],
+        ["pharmacy", 40],
+      ]),
+      projectedByCategory: new Map(),
+      uncategorizedActualAmount: 0,
+      uncategorizedProjectedAmount: 0,
+    },
+    categories,
+  );
+
+  assert.equal(result.allocatedAmount, 200);
+  assert.equal(result.committedAmount, 120);
+  assert.equal(result.availableAmount, 80);
+  assert.deepEqual(result.unbudgetedItems, [
+    { categoryId: "health", committedAmount: 80 },
+    { categoryId: "pharmacy", committedAmount: 40 },
+  ]);
+  assert.equal(result.unbudgetedCommittedAmount, 120);
+});
+
+test("parent budget nets refunds across parent and subcategories and clamps below zero", () => {
+  const categories = [
+    { id: "health", parentId: null },
+    { id: "wellness", parentId: "health" },
+  ];
+  const netted = calculateBudgetOverview(
+    [{ categoryId: "health", amount: 200 }],
+    {
+      actualByCategory: new Map([
+        ["health", -30],
+        ["wellness", 100],
+      ]),
+      projectedByCategory: new Map(),
+      uncategorizedActualAmount: 0,
+      uncategorizedProjectedAmount: 0,
+    },
+    categories,
+  );
+  assert.equal(netted.progressByCategory.get("health")?.actualSpentAmount, 70);
+  assert.equal(netted.committedAmount, 70);
+
+  const clamped = calculateBudgetOverview(
+    [{ categoryId: "health", amount: 200 }],
+    {
+      actualByCategory: new Map([
+        ["health", -150],
+        ["wellness", 100],
+      ]),
+      projectedByCategory: new Map(),
+      uncategorizedActualAmount: 0,
+      uncategorizedProjectedAmount: 0,
+    },
+    categories,
+  );
+  assert.equal(clamped.progressByCategory.get("health")?.actualSpentAmount, 0);
+});
