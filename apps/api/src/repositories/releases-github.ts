@@ -1,6 +1,7 @@
 import {
   isPrereleaseVersion,
   isSemanticVersion,
+  type ReleaseChannel,
   selectLatestPublishedRelease,
 } from "@openmonetis/domain/releases";
 import type { PublishedRelease } from "../services/releases.service";
@@ -33,7 +34,7 @@ export function parseLatestRedirectLocation(
 export function parseGitHubReleasesPayload(
   payload: unknown,
   releasesUrl: string,
-  includePrereleases: boolean,
+  channel: ReleaseChannel,
 ): PublishedRelease | null {
   if (!Array.isArray(payload)) return null;
 
@@ -44,7 +45,7 @@ export function parseGitHubReleasesPayload(
     const record = entry as { draft?: unknown; prerelease?: unknown; tag_name?: unknown };
     if (
       record.draft === true ||
-      (!includePrereleases && record.prerelease === true) ||
+      (channel === "stable" && record.prerelease === true) ||
       typeof record.tag_name !== "string"
     ) {
       continue;
@@ -59,5 +60,5 @@ export function parseGitHubReleasesPayload(
     });
   }
 
-  return selectLatestPublishedRelease(candidates, { includePrereleases });
+  return selectLatestPublishedRelease(candidates, { channel });
 }

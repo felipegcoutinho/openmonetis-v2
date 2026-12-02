@@ -9,6 +9,10 @@ export const releaseSectionTypes = [
 
 export type ReleaseSectionType = (typeof releaseSectionTypes)[number];
 
+export const releaseChannels = ["stable", "beta"] as const;
+
+export type ReleaseChannel = (typeof releaseChannels)[number];
+
 const semanticVersionPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-beta\.([1-9]\d*))?$/;
 
 export type ReleaseChannelCandidate = {
@@ -21,6 +25,11 @@ export function isSemanticVersion(value: string): boolean {
 
 export function isPrereleaseVersion(value: string): boolean {
   return semanticVersionPattern.exec(value)?.[4] !== undefined;
+}
+
+export function getReleaseChannel(version: string): ReleaseChannel {
+  if (!isSemanticVersion(version)) throw new Error("Invalid semantic version");
+  return isPrereleaseVersion(version) ? "beta" : "stable";
 }
 
 export function compareSemanticVersions(first: string, second: string): number {
@@ -41,19 +50,25 @@ export function compareSemanticVersions(first: string, second: string): number {
 
 export function selectLatestPublishedRelease<T extends ReleaseChannelCandidate>(
   releases: readonly T[],
-  options: { includePrereleases: boolean },
+  options: { channel: ReleaseChannel },
 ): T | null {
   let latest: T | null = null;
 
   for (const release of releases) {
     if (!isSemanticVersion(release.version)) continue;
-    if (!options.includePrereleases && isPrereleaseVersion(release.version)) continue;
+    if (getReleaseChannel(release.version) !== options.channel) continue;
     if (!latest || compareSemanticVersions(release.version, latest.version) > 0) {
       latest = release;
     }
   }
 
   return latest;
+}
+
+export function isUpdateAvailable(currentVersion: string, latestVersion: string | null): boolean {
+  if (!latestVersion || !isSemanticVersion(latestVersion)) return false;
+  if (getReleaseChannel(currentVersion) !== getReleaseChannel(latestVersion)) return false;
+  return compareSemanticVersions(latestVersion, currentVersion) > 0;
 }
 
 export function getReleaseNotificationKey(version: string): string {

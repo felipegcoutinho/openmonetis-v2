@@ -25,7 +25,7 @@ test("parseLatestRedirectLocation accepts only stable tags from the expected Git
   assert.equal(parseLatestRedirectLocation(null, releasesUrl, slug), null);
 });
 
-test("parseGitHubReleasesPayload selects latest release for beta and stable channels", () => {
+test("parseGitHubReleasesPayload isolates beta and stable channels", () => {
   const payload = [
     { tag_name: "v0.23.0-beta.1", draft: true },
     { tag_name: "v0.22.0-beta.2", draft: false },
@@ -34,17 +34,21 @@ test("parseGitHubReleasesPayload selects latest release for beta and stable chan
     { tag_name: "v0.22.0-rc.1", draft: false },
   ];
 
-  assert.deepEqual(parseGitHubReleasesPayload(payload, releasesUrl, true), {
+  assert.deepEqual(parseGitHubReleasesPayload(payload, releasesUrl, "beta"), {
     version: "0.22.0-beta.10",
     url: `${releasesUrl}/tag/v0.22.0-beta.10`,
   });
-  assert.deepEqual(parseGitHubReleasesPayload(payload, releasesUrl, false), {
+  assert.deepEqual(parseGitHubReleasesPayload(payload, releasesUrl, "stable"), {
     version: "0.21.0",
     url: `${releasesUrl}/tag/v0.21.0`,
   });
 
   const withStablePromotion = [...payload, { tag_name: "v0.22.0", draft: false }];
-  assert.deepEqual(parseGitHubReleasesPayload(withStablePromotion, releasesUrl, true), {
+  assert.deepEqual(parseGitHubReleasesPayload(withStablePromotion, releasesUrl, "beta"), {
+    version: "0.22.0-beta.10",
+    url: `${releasesUrl}/tag/v0.22.0-beta.10`,
+  });
+  assert.deepEqual(parseGitHubReleasesPayload(withStablePromotion, releasesUrl, "stable"), {
     version: "0.22.0",
     url: `${releasesUrl}/tag/v0.22.0`,
   });
@@ -53,14 +57,11 @@ test("parseGitHubReleasesPayload selects latest release for beta and stable chan
     { tag_name: "v0.22.0", draft: false, prerelease: true },
     { tag_name: "v0.21.0", draft: false, prerelease: false },
   ];
-  assert.deepEqual(parseGitHubReleasesPayload(flaggedPrerelease, releasesUrl, false), {
+  assert.deepEqual(parseGitHubReleasesPayload(flaggedPrerelease, releasesUrl, "stable"), {
     version: "0.21.0",
     url: `${releasesUrl}/tag/v0.21.0`,
   });
-  assert.deepEqual(parseGitHubReleasesPayload(flaggedPrerelease, releasesUrl, true), {
-    version: "0.22.0",
-    url: `${releasesUrl}/tag/v0.22.0`,
-  });
+  assert.equal(parseGitHubReleasesPayload(flaggedPrerelease, releasesUrl, "beta"), null);
 
-  assert.equal(parseGitHubReleasesPayload({ invalid: true }, releasesUrl, true), null);
+  assert.equal(parseGitHubReleasesPayload({ invalid: true }, releasesUrl, "beta"), null);
 });

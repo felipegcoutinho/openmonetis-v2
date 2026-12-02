@@ -1,6 +1,9 @@
 import {
   compareSemanticVersions,
+  getReleaseChannel,
   isPrereleaseVersion,
+  isSemanticVersion,
+  isUpdateAvailable,
   type ReleaseSectionType,
 } from "@openmonetis/domain/releases";
 import type {
@@ -58,15 +61,24 @@ export function createReleasesService(
         isPrerelease: isPrereleaseVersion(release.version),
       }));
 
+    const currentChannel = getReleaseChannel(repository.currentVersion);
+    const latestInChannel =
+      latestPublished &&
+      isSemanticVersion(latestPublished.version) &&
+      getReleaseChannel(latestPublished.version) === currentChannel
+        ? latestPublished
+        : null;
+
     return {
       currentVersion: repository.currentVersion,
-      latestVersion: latestPublished?.version ?? null,
-      updateAvailable: latestPublished
-        ? compareSemanticVersions(latestPublished.version, repository.currentVersion) > 0
-        : false,
+      latestVersion: latestInChannel?.version ?? null,
+      updateAvailable: isUpdateAvailable(
+        repository.currentVersion,
+        latestInChannel?.version ?? null,
+      ),
       hasUnseenCurrentRelease: !hasSeenCurrentRelease,
       releasesUrl: repository.releasesUrl,
-      latestReleaseUrl: latestPublished?.url ?? null,
+      latestReleaseUrl: latestInChannel?.url ?? null,
       releases,
     };
   }

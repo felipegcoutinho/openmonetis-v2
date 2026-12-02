@@ -155,7 +155,6 @@ O estado de leitura do aviso da versão atual é salvo por usuário pela API.
 
 Instâncias em versão estável consultam apenas a última release estável no GitHub (`/releases/latest`)
 e nunca recebem aviso para atualizar para uma pré-release. Instâncias rodando uma versão beta
-consultam as releases publicadas no canal para avisar tanto sobre novas betas (`0.22.0-beta.2`)
-quanto sobre a promoção para a estável (`0.22.0`), com fallback para `/releases/latest`. Todas as
-consultas possuem timeout, cache e fallback, por isso uma instalação sem acesso à internet continua
-funcional.
+consultam as pré-releases publicadas no canal beta para avisar apenas sobre versões beta posteriores
+(`0.22.0-beta.2`, `0.23.0-beta.1`), ignorando versões estáveis. Todas as consultas possuem timeout,
+cache e fallback seguro, por isso uma instalação sem acesso à internet continua funcional.

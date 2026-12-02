@@ -23,6 +23,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Despesas parceladas: a simulação de quitação considera apenas parcelas futuras e o selo Quitada
   ganha destaque visual.
 
+### Corrigido
+
+- Novidades: instalações no canal beta passam a avisar apenas sobre pré-releases beta posteriores,
+  ignorando versões estáveis.
+
 ### Notas de atualização
 
 - API: `GET /reports/installments` inclui `originalEndPeriod` nos grupos e `originalPeriod` nas

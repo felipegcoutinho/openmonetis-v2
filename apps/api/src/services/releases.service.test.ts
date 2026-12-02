@@ -118,7 +118,7 @@ for (const method of ["listCatalog", "findLatestPublished", "hasSeen", "markSeen
     );
   });
 
-test("beta releases sort with pre-release precedence, expose isPrerelease and detect newer betas or stable", async () => {
+test("beta releases sort with pre-release precedence, expose isPrerelease and only detect newer betas", async () => {
   const catalog: ReleaseCatalogEntry[] = ["0.21.0", "0.22.0-beta.1", "0.22.0-beta.2"].map(
     (version) => ({
       version,
@@ -156,9 +156,15 @@ test("beta releases sort with pre-release precedence, expose isPrerelease and de
   assert.equal(betaUpdate.latestVersion, "0.22.0-beta.2");
 
   latest = { version: "0.22.0", url: "https://example.test/v0.22.0" };
-  const stableUpdate = await service.list("owner");
-  assert.equal(stableUpdate.updateAvailable, true);
-  assert.equal(stableUpdate.latestVersion, "0.22.0");
+  const stableReleaseIgnored = await service.list("owner");
+  assert.equal(stableReleaseIgnored.updateAvailable, false);
+  assert.equal(stableReleaseIgnored.latestVersion, null);
+  assert.equal(stableReleaseIgnored.latestReleaseUrl, null);
+
+  latest = { version: "0.23.0-beta.1", url: "https://example.test/v0.23.0-beta.1" };
+  const nextCycleBeta = await service.list("owner");
+  assert.equal(nextCycleBeta.updateAvailable, true);
+  assert.equal(nextCycleBeta.latestVersion, "0.23.0-beta.1");
 
   await service.markSeen("0.22.0-beta.1", { seen: true }, "owner");
   assert.equal((await service.list("owner")).hasUnseenCurrentRelease, false);

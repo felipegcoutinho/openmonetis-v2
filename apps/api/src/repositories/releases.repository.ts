@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { db, notificationStates } from "@openmonetis/db";
 import {
+  getReleaseChannel,
   getReleaseNotificationKey,
-  isPrereleaseVersion,
   isSemanticVersion,
 } from "@openmonetis/domain/releases";
 import { and, eq } from "drizzle-orm";
@@ -17,7 +17,7 @@ import { parseGitHubReleasesPayload, parseLatestRedirectLocation } from "./relea
 const apiPackageUrl = new URL("../../package.json", import.meta.url);
 const repositorySlug = getRepositorySlug(process.env.RELEASE_REPOSITORY);
 const releasesUrl = `https://github.com/${repositorySlug}/releases`;
-const releasesApiUrl = `https://api.github.com/repos/${repositorySlug}/releases?per_page=20`;
+const releasesApiUrl = `https://api.github.com/repos/${repositorySlug}/releases?per_page=50`;
 const currentVersion = readCurrentVersion();
 let catalogCache: ReleaseCatalogEntry[] | null = null;
 let publishedReleaseCache: { expiresAt: number; value: PublishedRelease | null } | undefined;
@@ -101,17 +101,16 @@ async function fetchLatestPublishedRelease(): Promise<{
   value: PublishedRelease | null;
   degraded: boolean;
 }> {
-  if (isPrereleaseVersion(currentVersion)) {
-    const channelRelease = await fetchLatestChannelRelease();
-    if (channelRelease) return { value: channelRelease, degraded: false };
-    return { value: await fetchLatestStableRelease(), degraded: true };
+  if (getReleaseChannel(currentVersion) === "beta") {
+    const betaRelease = await fetchLatestBetaRelease();
+    return { value: betaRelease, degraded: betaRelease === null };
   }
 
   const stableRelease = await fetchLatestStableRelease();
   return { value: stableRelease, degraded: stableRelease === null };
 }
 
-async function fetchLatestChannelRelease(): Promise<PublishedRelease | null> {
+async function fetchLatestBetaRelease(): Promise<PublishedRelease | null> {
   try {
     const response = await fetch(releasesApiUrl, {
       headers: {
@@ -123,7 +122,7 @@ async function fetchLatestChannelRelease(): Promise<PublishedRelease | null> {
     if (!response.ok) return null;
 
     const payload: unknown = await response.json();
-    return parseGitHubReleasesPayload(payload, releasesUrl, true);
+    return parseGitHubReleasesPayload(payload, releasesUrl, "beta");
   } catch {
     return null;
   }
