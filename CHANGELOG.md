@@ -13,6 +13,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   com legenda e detalhamento no tooltip.
 - API: cada item de `history` em `GET /people/{id}/summary` passa a incluir `paymentMethods` com o
   valor por forma de pagamento no mês.
+- Visão geral: os cartões de métricas ganharam comparação com o mês anterior alinhada nas pontas e
+  área de clique ampliada no atalho de lançamentos.
 
 ### Notas de atualização
 

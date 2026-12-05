@@ -52,7 +52,7 @@ export function StatCard({
             {typeof label === "string" ? (
               <span className="min-w-0 truncate">{label}</span>
             ) : (
-              <span className="flex min-w-0 items-center gap-2">{label}</span>
+              <span className="flex min-w-0 items-center gap-1.5">{label}</span>
             )}
           </p>
           {action}
@@ -60,12 +60,14 @@ export function StatCard({
         {caption ? <p className="truncate text-muted-foreground text-xs">{caption}</p> : null}
       </div>
       {subject ? <div className="min-w-0 font-medium text-sm leading-snug">{subject}</div> : null}
-      <div className="mt-auto grid min-w-0 gap-3">
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
         <div className={cn("kpi-value min-w-0 text-2xl md:text-[1.875rem]", valueClassName)}>
           {value}
         </div>
         {children}
-        {description ? <p className="text-muted-foreground text-xs">{description}</p> : null}
+        {description ? (
+          <p className="text-pretty text-muted-foreground text-xs">{description}</p>
+        ) : null}
       </div>
     </Card>
   );

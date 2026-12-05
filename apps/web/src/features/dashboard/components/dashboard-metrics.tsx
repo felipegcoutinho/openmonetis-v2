@@ -156,7 +156,7 @@ export function DashboardMetrics({ metrics }: { metrics: DashboardMetricsOutput 
                 card.transactionType && primarySlug ? (
                   <Link
                     aria-label={`Ver lançamentos de ${card.label.toLocaleLowerCase("pt-BR")}`}
-                    className="group/metric-link -my-1 -mr-1.5 grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                    className="group/metric-link relative -my-1 -mr-1.5 grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground transition-[color,background-color,scale] duration-150 ease-out after:absolute after:top-1/2 after:left-1/2 after:size-10 after:-translate-1/2 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.96] motion-reduce:transition-none"
                     search={{
                       period: metrics.period,
                       type: card.transactionType,
@@ -166,7 +166,7 @@ export function DashboardMetrics({ metrics }: { metrics: DashboardMetricsOutput 
                   >
                     <ArrowRight
                       aria-hidden="true"
-                      className="size-4 transition-transform duration-200 ease-out group-hover/metric-link:translate-x-0.5 group-focus-visible/metric-link:translate-x-0.5 motion-reduce:transition-none"
+                      className="size-4 transition-transform duration-150 ease-out group-hover/metric-link:translate-x-0.5 group-focus-visible/metric-link:translate-x-0.5 motion-reduce:transition-none"
                     />
                   </Link>
                 ) : null
@@ -248,33 +248,64 @@ function MetricComparison({
   const TrendIcon = trend === "up" ? TrendingUp : trend === "down" ? TrendingDown : Minus;
   const isPositive = invertTrend ? trend === "down" : trend === "up";
   const isNegative = invertTrend ? trend === "up" : trend === "down";
+  const showDelta = change.kind === "percent" || change.value !== 0;
+
+  if (subtle) {
+    if (!hasPreviousData) {
+      return (
+        <div className="flex min-h-5 items-center text-muted-foreground text-xs">
+          Sem dados do mês anterior
+        </div>
+      );
+    }
+
+    return (
+      <div className="flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground text-xs">
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+          <span>Mês anterior ·</span>
+          <MoneyValue amount={previous} className="text-xs" />
+        </span>
+        {showDelta ? (
+          <span className="inline-flex items-center gap-1 whitespace-nowrap tabular-nums">
+            <TrendIcon aria-hidden="true" className="size-3.5 shrink-0" />
+            {change.kind === "percent" ? (
+              formatMetricChangePercent(change.value)
+            ) : (
+              <MoneyValue amount={change.value} className="text-xs" showPositiveSign />
+            )}
+          </span>
+        ) : null}
+      </div>
+    );
+  }
 
   if (!hasPreviousData) {
     return (
-      <div className="flex min-h-5 items-center text-muted-foreground text-xs">
+      <div className="mt-auto flex min-h-5 items-center text-2xs text-muted-foreground">
         Sem dados do mês anterior
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-5 flex-wrap items-center gap-1.5 text-muted-foreground text-xs">
-      <span>{subtle ? "Mês anterior ·" : "Mês anterior:"}</span>
-      <MoneyValue amount={previous} className="text-xs" />
-      {change.kind === "percent" || change.value !== 0 ? (
+    <div className="mt-auto flex min-h-5 flex-wrap items-center justify-between gap-x-2 gap-y-1 text-2xs text-muted-foreground">
+      <span className="inline-flex items-center gap-1 whitespace-nowrap">
+        <span>Anterior:</span>
+        <MoneyValue amount={previous} className="text-2xs" />
+      </span>
+      {showDelta ? (
         <span
           className={cn(
-            "inline-flex items-center gap-1 tabular-nums",
-            !subtle && "font-medium",
-            !subtle && isPositive && "text-success",
-            !subtle && isNegative && "text-destructive",
+            "inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-medium tabular-nums",
+            isPositive && "text-success",
+            isNegative && "text-destructive",
           )}
         >
-          <TrendIcon aria-hidden="true" className="size-3" />
+          <TrendIcon aria-hidden="true" className="size-3 shrink-0" />
           {change.kind === "percent" ? (
             formatMetricChangePercent(change.value)
           ) : (
-            <MoneyValue amount={change.value} className="text-xs" showPositiveSign />
+            <MoneyValue amount={change.value} className="text-2xs" showPositiveSign />
           )}
         </span>
       ) : null}
@@ -304,15 +335,18 @@ export function DashboardMetricsSkeleton() {
       </Card>
       <div className="hidden gap-4 md:grid md:grid-cols-2 xl:grid-cols-4">
         {cards.map((card) => (
-          <Card className="gap-5 py-5" key={card.key}>
-            <CardHeader className="px-5">
-              <Skeleton className="h-4 w-24" />
-              <Skeleton className="h-3 w-36" />
-            </CardHeader>
-            <CardContent className="grid gap-3 px-5">
-              <Skeleton className="h-8 w-40" />
-              <Skeleton className="h-4 w-44" />
-            </CardContent>
+          <Card className="gap-4 px-5 py-5" key={card.key}>
+            <div className="grid gap-1">
+              <Skeleton className="h-5 w-28" />
+              <Skeleton className="h-4 w-40" />
+            </div>
+            <div className="grid gap-3">
+              <Skeleton className="h-8 w-36" />
+              <div className="flex items-center justify-between gap-2">
+                <Skeleton className="h-4 w-28" />
+                <Skeleton className="h-4 w-12" />
+              </div>
+            </div>
           </Card>
         ))}
       </div>
@@ -325,8 +359,8 @@ export function DashboardMetricsError({ onRetry }: { onRetry: () => void }) {
   return (
     <Card className="grid min-h-48 place-items-center p-6 text-center">
       <div>
-        <p className="font-medium">Não foi possível carregar as métricas</p>
-        <p className="mt-1 text-muted-foreground text-sm">
+        <p className="text-balance font-medium">Não foi possível carregar as métricas</p>
+        <p className="mt-1 text-pretty text-muted-foreground text-sm">
           Verifique sua conexão e tente novamente.
         </p>
         <Button className="mt-4" onClick={onRetry} size="sm" type="button" variant="outline">
