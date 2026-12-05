@@ -71,7 +71,9 @@ const goalContributionErrorMessages: Record<string, string> = {
 
 export function getGoalContributionErrorMessage(error: unknown) {
   return (
-    (error instanceof ApiClientError && error.code
+    (error instanceof ApiClientError &&
+    error.code &&
+    Object.hasOwn(goalContributionErrorMessages, error.code)
       ? goalContributionErrorMessages[error.code]
       : undefined) ?? "Não foi possível salvar. Tente novamente."
   );

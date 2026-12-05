@@ -11,12 +11,36 @@ import { DueDateAdjustmentDetailsSchema } from "./due-date-rules";
 
 const AmountSchema = z.number().finite().multipleOf(0.01).positive().max(9999999999.99);
 const DayOfMonthSchema = z.number().int().min(1).max(31);
+const CalendarPeriodSchema = z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/);
+
+function hasControlCharacter(value: string) {
+  return Array.from(value).some((character) => {
+    const codePoint = character.codePointAt(0) as number;
+    return codePoint <= 0x1f || codePoint === 0x7f;
+  });
+}
+
+function isAcceptedLogo(value: string) {
+  if (value.startsWith("/logos/")) {
+    return (
+      value.length > "/logos/".length &&
+      !value.includes("..") &&
+      !value.includes("\\") &&
+      !hasControlCharacter(value)
+    );
+  }
+  const parsedUrl = z.url().safeParse(value);
+  if (!parsedUrl.success) return false;
+  const protocol = new URL(value).protocol;
+  return protocol === "http:" || protocol === "https:";
+}
+
 const LogoSchema = z
   .string()
   .trim()
   .max(255)
-  .refine((value) => value.startsWith("/logos/") || z.url().safeParse(value).success, {
-    message: "Use um caminho local /logos/ ou uma URL válida",
+  .refine(isAcceptedLogo, {
+    message: "Use a local /logos/ path or an HTTP(S) URL",
   })
   .nullable()
   .optional();
@@ -84,7 +108,10 @@ export const UpdateCardInputSchema = CardInputSchema.partial()
       });
     }
   })
-  .refine((input) => Object.keys(input).length > 0, "Informe ao menos um campo para atualizar")
+  .refine(
+    (input) => Object.values(input).some((value) => value !== undefined),
+    "Provide at least one field to update",
+  )
   .openapi("UpdateCardInput");
 
 export const CardParamsSchema = z
@@ -93,11 +120,10 @@ export const CardParamsSchema = z
 
 export const CardPeriodQuerySchema = z
   .object({
-    period: z
-      .string()
-      .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
-      .optional()
-      .openapi({ param: { name: "period", in: "query" }, example: "2026-07" }),
+    period: CalendarPeriodSchema.optional().openapi({
+      param: { name: "period", in: "query" },
+      example: "2026-07",
+    }),
   })
   .openapi("CardPeriodQuery");
 
@@ -111,12 +137,12 @@ export const CardInvoicePeriodQuerySchema = z
   .openapi("CardInvoicePeriodQuery");
 
 export const CardInvoicePeriodOutputSchema = z
-  .object({ period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/) })
+  .object({ period: CalendarPeriodSchema })
   .openapi("CardInvoicePeriodOutput");
 
 export const CardInvoiceSummarySchema = z
   .object({
-    period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+    period: CalendarPeriodSchema,
     amount: z.number().nonnegative(),
     paidAmount: z.number().nonnegative(),
     remainingAmount: z.number().nonnegative(),
@@ -142,7 +168,7 @@ export const CardInvoiceHistoryOutputSchema = z
   .object({
     items: z.array(
       z.object({
-        period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+        period: CalendarPeriodSchema,
         amount: z.number().nonnegative(),
       }),
     ),

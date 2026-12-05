@@ -12,7 +12,10 @@ export const CreateCategoryInputSchema = z
 
 export const ReplaceCategoryInputSchema = CreateCategoryInputSchema.openapi("ReplaceCategoryInput");
 export const UpdateCategoryInputSchema = CreateCategoryInputSchema.partial()
-  .refine((input) => Object.keys(input).length > 0, "Provide at least one field to update")
+  .refine(
+    (input) => Object.values(input).some((value) => value !== undefined),
+    "Provide at least one field to update",
+  )
   .openapi("UpdateCategoryInput");
 export const CategoryParamsSchema = z
   .object({ id: z.uuid().openapi({ param: { name: "id", in: "path" } }) })

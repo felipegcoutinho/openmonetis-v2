@@ -58,16 +58,17 @@ const partialAliasPattern = /\bC(?:a(?:t(?:e(?:g(?:o(?:r(?:i(?:a(?: \d{0,4})?)?)
  * OpenMonetis, and puts the real names back into the text the provider writes.
  */
 export function createCategoryAliases(revealNames: boolean) {
-  const aliasById = new Map<string, string>();
+  const aliasByKey = new Map<string, string>();
   const nameByAlias = new Map<string, string>();
 
   return {
     name(categoryId: string | null, realName: string | null) {
-      if (revealNames || !categoryId || realName === null) return realName;
-      const existing = aliasById.get(categoryId);
+      if (revealNames || realName === null) return realName;
+      const key = categoryId ? `id:${categoryId}` : `name:${realName}`;
+      const existing = aliasByKey.get(key);
       if (existing) return existing;
-      const alias = `${aliasPrefix} ${aliasById.size + 1}`;
-      aliasById.set(categoryId, alias);
+      const alias = `${aliasPrefix} ${aliasByKey.size + 1}`;
+      aliasByKey.set(key, alias);
       nameByAlias.set(alias, realName);
       return alias;
     },
@@ -78,6 +79,7 @@ export function createCategoryAliases(revealNames: boolean) {
      */
     createStream() {
       let pending = "";
+      let endedWithWordChar = false;
       return {
         push(chunk: string) {
           pending += chunk;
@@ -86,14 +88,21 @@ export function createCategoryAliases(revealNames: boolean) {
             pending = "";
             return ready;
           }
-          const cut = pending.search(partialAliasPattern);
+          const prefix = endedWithWordChar ? "a" : "";
+          const combined = prefix + pending;
+          const rawCut = combined.search(partialAliasPattern);
+          const cut = rawCut < 0 ? -1 : rawCut - prefix.length;
           const ready = cut < 0 ? pending : pending.slice(0, cut);
           pending = pending.slice(ready.length);
-          return restore(ready);
+          const output = restore(prefix + ready).slice(prefix.length);
+          if (ready.length > 0) endedWithWordChar = /\w$/.test(ready);
+          return output;
         },
         flush() {
-          const ready = restore(pending);
+          const prefix = endedWithWordChar ? "a" : "";
+          const ready = restore(prefix + pending).slice(prefix.length);
           pending = "";
+          endedWithWordChar = false;
           return ready;
         },
       };

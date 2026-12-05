@@ -147,6 +147,7 @@ export function calculateFinancialDistribution(input: {
     .filter((category) => category.type === "expense" && category.amount > 0)
     .slice(0, 2);
   const leadingCents = leadingExpenses.reduce((sum, category) => sum + cents(category.amount), 0);
+  const positiveExpenseCents = expenseCents + refundCents;
   return {
     period: input.period,
     mode: input.mode,
@@ -158,7 +159,7 @@ export function calculateFinancialDistribution(input: {
     sources: chartSources,
     destinations: chartDestinations,
     leadingExpensesAmount: leadingCents / 100,
-    leadingExpensesPercentage: percentage(leadingCents, expenseCents),
+    leadingExpensesPercentage: percentage(leadingCents, positiveExpenseCents),
   };
 }
 

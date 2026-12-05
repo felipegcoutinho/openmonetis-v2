@@ -177,13 +177,14 @@ export function resolveInboxRules(
 
 function normalizeCondition(condition: InboxRuleCondition): InboxRuleCondition {
   if (condition.field === "parsedAmount") {
-    if (!Number.isFinite(condition.value) || condition.value <= 0) {
+    const rounded = Math.round(condition.value * 100) / 100;
+    if (!Number.isFinite(condition.value) || rounded <= 0) {
       throw new InboxRuleError(
         "inbox_rule_invalid_condition",
         "Inbox rule amount condition is invalid",
       );
     }
-    return { ...condition, value: Math.round(condition.value * 100) / 100 };
+    return { ...condition, value: rounded };
   }
 
   const value = normalizeInboxSingleLine(condition.value);

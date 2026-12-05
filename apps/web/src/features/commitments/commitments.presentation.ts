@@ -27,13 +27,23 @@ export function validateCommitmentsSearch(search: Record<string, unknown>) {
   };
 }
 
+function clampCalendarPeriod(period: string) {
+  const [year, month] = period.split("-").map(Number);
+  if (year < 1000) return "1000-01";
+  if (year > 9999) return "9999-12";
+  return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}`;
+}
+
 export function resolveCommitmentsSearch(
   search: ReturnType<typeof validateCommitmentsSearch>,
 ): ListCommitmentsQuery {
   const range = ListCommitmentsQuerySchema.safeParse(search);
   if (range.success) return range.data;
   const startPeriod = search.startPeriod ?? search.period ?? getCurrentPeriodInBrazil();
-  return { startPeriod, endPeriod: addMonthsToPeriod(startPeriod, defaultCommitmentMonths - 1) };
+  return {
+    startPeriod,
+    endPeriod: clampCalendarPeriod(addMonthsToPeriod(startPeriod, defaultCommitmentMonths - 1)),
+  };
 }
 
 function capitalize(label: string) {

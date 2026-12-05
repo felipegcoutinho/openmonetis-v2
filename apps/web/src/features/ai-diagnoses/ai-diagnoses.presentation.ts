@@ -121,8 +121,9 @@ export const aiDiagnosisExpectedDurations: Record<
 };
 
 export function formatElapsedTime(seconds: number) {
-  const minutes = Math.floor(seconds / 60);
-  return `${minutes}:${String(seconds % 60).padStart(2, "0")}`;
+  const safeSeconds = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0;
+  const minutes = Math.floor(safeSeconds / 60);
+  return `${minutes}:${String(safeSeconds % 60).padStart(2, "0")}`;
 }
 
 export function aiDiagnosisStatusLabel(
@@ -180,8 +181,10 @@ export function formatDiagnosisDate(value: string) {
 
 export function formatPercentIndicator(value: number | null, signed = false) {
   if (value === null) return "—";
-  const formatted = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).format(value);
-  return `${signed && value > 0 ? "+" : ""}${formatted}%`;
+  const rounded = Math.round(value * 10) / 10;
+  if (!Number.isFinite(rounded) || rounded === 0) return "0%";
+  const formatted = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).format(rounded);
+  return `${signed && rounded > 0 ? "+" : ""}${formatted}%`;
 }
 
 export function formatMonthsIndicator(value: number | null) {

@@ -14,13 +14,20 @@ export const InvoicePaymentParamsSchema = InvoiceParamsSchema.extend({
   paymentId: z.uuid().openapi({ param: { name: "paymentId", in: "path" } }),
 });
 export const UpdateInvoiceDatesInputSchema = z
-  .object({ closingDate: z.iso.date(), dueDate: z.iso.date() })
+  .object({
+    closingDate: z.iso.date().regex(/^[1-9]\d{3}-/),
+    dueDate: z.iso.date().regex(/^[1-9]\d{3}-/),
+  })
   .strict()
+  .refine((input) => input.closingDate < input.dueDate, {
+    path: ["dueDate"],
+    message: "dueDate must be after closingDate",
+  })
   .openapi("UpdateInvoiceDatesInput");
 export const CreateInvoicePaymentInputSchema = z
   .object({
     accountId: z.uuid().nullable().optional(),
-    paidAt: z.iso.date(),
+    paidAt: z.iso.date().regex(/^[1-9]\d{3}-/),
     allocations: z
       .array(
         z.object({
@@ -29,13 +36,18 @@ export const CreateInvoicePaymentInputSchema = z
         }),
       )
       .min(1)
-      .max(100),
+      .max(100)
+      .refine(
+        (allocations) =>
+          new Set(allocations.map((allocation) => allocation.personId)).size === allocations.length,
+        "Duplicate people are not allowed in payment allocations",
+      ),
   })
   .openapi("CreateInvoicePaymentInput");
 export const AdjustInvoiceInputSchema = z
   .object({
     amount: z.number().nonnegative().multipleOf(0.01).max(9999999999.99),
-    date: z.iso.date(),
+    date: z.iso.date().regex(/^[1-9]\d{3}-/),
     personId: z.uuid(),
   })
   .openapi("AdjustInvoiceInput");

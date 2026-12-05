@@ -37,7 +37,10 @@ export const DueDateRuleSchema = z
 export const SaveDueDateRulesInputSchema = z
   .object({
     revision: z.number().int().nonnegative(),
-    effectiveFrom: z.iso.date().optional(),
+    effectiveFrom: z.iso
+      .date()
+      .regex(/^[1-9]\d{3}-/)
+      .optional(),
     calendar: BusinessCalendarSchema.refine(
       (calendar) => calendar.workingWeekdays.join(",") === "1,2,3,4,5",
     ),
@@ -107,7 +110,7 @@ export const SetDueDateExceptionInputSchema = z.discriminatedUnion("target", [
     .object({
       target: z.literal("recurring"),
       recurringRuleId: z.uuid(),
-      occurrenceDate: z.iso.date(),
+      occurrenceDate: z.iso.date().regex(/^[1-9]\d{3}-/),
       excluded: z.boolean(),
     })
     .strict(),

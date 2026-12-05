@@ -1,5 +1,5 @@
 import type { AiChatFailureCode } from "@openmonetis/domain/ai-chats";
-import { formatDateInBrazil } from "@openmonetis/shared/date-time";
+import { formatDateInBrazil, getCurrentDateInBrazil } from "@openmonetis/shared/date-time";
 import { CalendarClock, ChartPie, type LucideIcon, PiggyBank, Scissors } from "lucide-react";
 import { AiChatsApiError } from "./ai-chats.api";
 
@@ -50,7 +50,7 @@ export function aiChatErrorMessage(error: unknown) {
 
 export function formatChatUpdatedAt(value: string, today = new Date()) {
   const date = new Date(value);
-  const sameDay = date.toDateString() === today.toDateString();
+  const sameDay = getCurrentDateInBrazil(date) === getCurrentDateInBrazil(today);
   return formatDateInBrazil(
     date,
     sameDay ? { hour: "2-digit", minute: "2-digit" } : { day: "2-digit", month: "short" },

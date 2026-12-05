@@ -87,11 +87,12 @@ export function getInboxItemTitle(item: InboxItemSummaryOutput) {
 }
 
 export function getInboxSourceInitials(value: string | null) {
-  if (!value) return "APP";
-  return value
+  const trimmed = value?.trim();
+  if (!trimmed) return "APP";
+  return trimmed
     .split(/\s+/)
     .slice(0, 2)
-    .map((part) => part[0])
+    .map((part) => Array.from(part)[0] ?? "")
     .join("")
     .toLocaleUpperCase("pt-BR");
 }

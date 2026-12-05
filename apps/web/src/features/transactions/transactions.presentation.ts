@@ -85,9 +85,22 @@ export type TransactionsSearch = {
   pageSize?: 5 | 10 | 20 | 30 | 40 | 50 | 100;
 };
 
-const datePattern = /^\d{4}-(0[1-9]|1[0-2])-([0-2]\d|3[01])$/;
+const datePattern = /^[1-9]\d{3}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+const periodPattern = /^[1-9]\d{3}-(0[1-9]|1[0-2])$/;
 const slugListPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*(?:,[a-z0-9]+(?:-[a-z0-9]+)*)*$/;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const validSorts = new Set<NonNullable<TransactionsSearch["sort"]>>([
+  "recent",
+  "oldest",
+  "dueDate",
+  "amount",
+]);
+
+function isValidIsoDate(value: string) {
+  if (!datePattern.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
 
 function tagIdList(value: unknown) {
   if (typeof value !== "string" || !value.split(",").every((id) => uuidPattern.test(id)))
@@ -103,6 +116,24 @@ function slugList(value: unknown) {
 
 export function validateTransactionsSearch(search: Record<string, unknown>): TransactionsSearch {
   const withoutTags = search.withoutTags === true || search.withoutTags === "true";
+  const rawMinAmount = numberSearchValue(search.minAmount);
+  const rawMaxAmount = numberSearchValue(search.maxAmount);
+  const minAmount = rawMinAmount;
+  const maxAmount =
+    rawMinAmount !== undefined && rawMaxAmount !== undefined && rawMinAmount > rawMaxAmount
+      ? undefined
+      : rawMaxAmount;
+  const rawDateStart =
+    typeof search.dateStart === "string" && isValidIsoDate(search.dateStart)
+      ? search.dateStart
+      : undefined;
+  const rawDateEnd =
+    typeof search.dateEnd === "string" && isValidIsoDate(search.dateEnd)
+      ? search.dateEnd
+      : undefined;
+  const dateStart = rawDateStart;
+  const dateEnd = rawDateStart && rawDateEnd && rawDateStart > rawDateEnd ? undefined : rawDateEnd;
+
   return {
     edit:
       typeof search.edit === "string" &&
@@ -110,7 +141,7 @@ export function validateTransactionsSearch(search: Record<string, unknown>): Tra
         ? search.edit
         : undefined,
     period:
-      typeof search.period === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(search.period)
+      typeof search.period === "string" && periodPattern.test(search.period)
         ? search.period
         : undefined,
     q: typeof search.q === "string" && search.q.trim() ? search.q : undefined,
@@ -140,25 +171,21 @@ export function validateTransactionsSearch(search: Record<string, unknown>): Tra
       search.settlement === "invoice"
         ? search.settlement
         : undefined,
-    sort: ["recent", "oldest", "dueDate", "amount"].includes(String(search.sort))
-      ? (search.sort as TransactionsSearch["sort"])
-      : undefined,
+    sort:
+      typeof search.sort === "string" &&
+      validSorts.has(search.sort as NonNullable<TransactionsSearch["sort"]>)
+        ? (search.sort as TransactionsSearch["sort"])
+        : undefined,
     people: slugList(search.people),
     categories: slugList(search.categories),
     tags: withoutTags ? undefined : tagIdList(search.tags),
     withoutTags: withoutTags ? true : undefined,
     accounts: slugList(search.accounts),
     cards: slugList(search.cards),
-    minAmount: numberSearchValue(search.minAmount),
-    maxAmount: numberSearchValue(search.maxAmount),
-    dateStart:
-      typeof search.dateStart === "string" && datePattern.test(search.dateStart)
-        ? search.dateStart
-        : undefined,
-    dateEnd:
-      typeof search.dateEnd === "string" && datePattern.test(search.dateEnd)
-        ? search.dateEnd
-        : undefined,
+    minAmount,
+    maxAmount,
+    dateStart,
+    dateEnd,
     hasAttachments:
       search.hasAttachments === true || search.hasAttachments === "true" ? true : undefined,
     payables: search.payables === true || search.payables === "true" ? true : undefined,
@@ -169,6 +196,7 @@ export function validateTransactionsSearch(search: Record<string, unknown>): Tra
 }
 
 function numberSearchValue(value: unknown) {
+  if (typeof value === "string" && value.trim() === "") return undefined;
   const amount = typeof value === "string" ? Number(value) : value;
 
   return typeof amount === "number" && Number.isFinite(amount) && amount >= 0 ? amount : undefined;
@@ -340,8 +368,12 @@ export function buildFilterSlugMap(items: Array<{ id: string; name: string }>) {
       left.id.localeCompare(right.id),
   )) {
     const base = slugifyUrlValue(item.name) || "sem-nome";
-    const count = (occurrences.get(base) ?? 0) + 1;
-    const slug = count === 1 ? base : `${base}-${count}`;
+    let count = (occurrences.get(base) ?? 0) + 1;
+    let slug = count === 1 ? base : `${base}-${count}`;
+    while (slugToId.has(slug)) {
+      count += 1;
+      slug = `${base}-${count}`;
+    }
     occurrences.set(base, count);
     idToSlug.set(item.id, slug);
     slugToId.set(slug, item.id);
@@ -421,7 +453,7 @@ export function getTransactionMutationErrorMessage(error: unknown) {
   }
 
   const code = error.code;
-  return typeof code === "string" && transactionMutationErrorMessages[code]
+  return typeof code === "string" && Object.hasOwn(transactionMutationErrorMessages, code)
     ? transactionMutationErrorMessages[code]
     : "Não foi possível concluir. Tente novamente em instantes.";
 }
@@ -532,6 +564,7 @@ export function getTransactionSettlementAction(
 }
 
 export function formatTransactionFilterDate(value: string) {
+  if (!isValidIsoDate(value)) return value;
   return formatDateInBrazil(dateOnlyToSafeInstant(value), {
     day: "2-digit",
     month: "2-digit",

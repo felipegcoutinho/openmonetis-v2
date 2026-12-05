@@ -187,8 +187,31 @@ test("refund allocations preserve responsibility and redistribute every remainin
       { personId: "external", amount: "-4.01" },
     ]),
     [
-      { personId: "admin", amount: 1.99 },
-      { personId: "external", amount: 1.34 },
+      { personId: "admin", amount: 2 },
+      { personId: "external", amount: 1.33 },
+    ],
+  );
+  assert.deepEqual(
+    allocateRefundByResponsibility(0.02, "admin", [
+      { personId: "a", amount: 0.01 },
+      { personId: "b", amount: 0.01 },
+      { personId: "c", amount: 0.01 },
+    ]),
+    [
+      { personId: "a", amount: 0.01 },
+      { personId: "b", amount: 0.01 },
+      { personId: "c", amount: 0 },
+    ],
+  );
+  assert.deepEqual(
+    allocateRefundByResponsibility(0.01, "admin", [
+      { personId: "a", amount: 0.01 },
+      { personId: "b", amount: 0.01 },
+      { personId: "zero", amount: 0 },
+    ]),
+    [
+      { personId: "a", amount: 0.01 },
+      { personId: "b", amount: 0 },
     ],
   );
   for (const refundAmount of [0.01, 0.02, 3.33, 10.01]) {

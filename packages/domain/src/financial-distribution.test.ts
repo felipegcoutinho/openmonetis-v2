@@ -295,3 +295,13 @@ test("financial distribution includes pending unrecorded debt installments only 
   assert.equal(parentCategory?.children[0]?.amount, 300);
   assertBalanced(forecast);
 });
+
+test("leading expenses percentage stays within 100% even when another category has net refunds", () => {
+  const report = calculate([
+    entry(expenseId, 10),
+    entry(adjustmentId, 1, "expense", "refund", "income"),
+  ]);
+  assert.equal(report.expenseAmount, 9);
+  assert.equal(report.leadingExpensesAmount, 10);
+  assert.equal(report.leadingExpensesPercentage, 100);
+});

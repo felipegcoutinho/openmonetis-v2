@@ -3,12 +3,36 @@ import { accountTypes } from "@openmonetis/domain/accounts";
 
 const AmountSchema = z.number().finite().multipleOf(0.01).min(-9999999999.99).max(9999999999.99);
 
+const CalendarPeriodSchema = z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/);
+
+function hasControlCharacter(value: string) {
+  return Array.from(value).some((character) => {
+    const codePoint = character.codePointAt(0) as number;
+    return codePoint <= 0x1f || codePoint === 0x7f;
+  });
+}
+
+function isAcceptedLogo(value: string) {
+  if (value.startsWith("/logos/")) {
+    return (
+      value.length > "/logos/".length &&
+      !value.includes("..") &&
+      !value.includes("\\") &&
+      !hasControlCharacter(value)
+    );
+  }
+  const parsedUrl = z.url().safeParse(value);
+  if (!parsedUrl.success) return false;
+  const protocol = new URL(value).protocol;
+  return protocol === "http:" || protocol === "https:";
+}
+
 const LogoSchema = z
   .string()
   .trim()
   .max(255)
-  .refine((value) => value.startsWith("/logos/") || z.url().safeParse(value).success, {
-    message: "Use a local /logos/ path or a valid URL",
+  .refine(isAcceptedLogo, {
+    message: "Use a local /logos/ path or an HTTP(S) URL",
   })
   .nullable()
   .optional();
@@ -42,7 +66,10 @@ export const ReplaceAccountInputSchema = z
   .openapi("ReplaceAccountInput");
 
 export const UpdateAccountInputSchema = ReplaceAccountInputSchema.partial()
-  .refine((input) => Object.keys(input).length > 0, "Provide at least one field to update")
+  .refine(
+    (input) => Object.values(input).some((value) => value !== undefined),
+    "Provide at least one field to update",
+  )
   .openapi("UpdateAccountInput");
 
 export const AdjustAccountBalanceInputSchema = z
@@ -85,17 +112,16 @@ export const AccountParamsSchema = z
 
 export const AccountPeriodQuerySchema = z
   .object({
-    period: z
-      .string()
-      .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
-      .optional()
-      .openapi({ param: { name: "period", in: "query" }, example: "2026-07" }),
+    period: CalendarPeriodSchema.optional().openapi({
+      param: { name: "period", in: "query" },
+      example: "2026-07",
+    }),
   })
   .openapi("AccountPeriodQuery");
 
 export const AccountPeriodSummarySchema = z
   .object({
-    period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+    period: CalendarPeriodSchema,
     openingBalance: z.number(),
     income: z.number().nonnegative(),
     expenses: z.number().nonnegative(),
@@ -112,17 +138,17 @@ const AccountFlowEntrySchema = z.object({
 
 export const AccountCashFlowOutputSchema = z
   .object({
-    period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+    period: CalendarPeriodSchema,
     startDate: z.iso.date(),
     endDate: z.iso.date(),
     openingBalance: z.number(),
     outsideMonthAmount: z.number(),
     daily: z.array(AccountFlowEntrySchema.extend({ date: z.iso.date() })),
     history: z.object({
-      endPeriod: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+      endPeriod: CalendarPeriodSchema,
       items: z.array(
         AccountFlowEntrySchema.extend({
-          period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+          period: CalendarPeriodSchema,
         }),
       ),
     }),

@@ -66,6 +66,19 @@ export function calculateInvoicePersonBalances(
     );
 }
 
+/**
+ * Reconciles the invoice total with the card summary so a credit balance on one participant
+ * cannot inflate the card's billable total above `calculateCardInvoiceSummary().amount`.
+ */
+export function calculateInvoiceTotalAmount(
+  people: readonly Pick<InvoicePersonBalance, "amount">[],
+  summaryAmount: number,
+) {
+  const peopleAmountCents = people.reduce((sum, item) => sum + toCents(item.amount), 0);
+  const summaryCents = Math.max(0, toCents(summaryAmount));
+  return fromCents(Math.min(peopleAmountCents, summaryCents));
+}
+
 export function validateInvoicePaymentAllocations(
   balances: InvoicePersonBalance[],
   allocations: InvoicePersonPayment[],

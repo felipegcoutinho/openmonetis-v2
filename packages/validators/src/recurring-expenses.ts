@@ -1,8 +1,12 @@
 import { z } from "@hono/zod-openapi";
-import { paymentMethods, recurrenceFrequencies } from "@openmonetis/domain/transactions";
+import {
+  paymentMethods,
+  recurrenceFrequencies,
+  validateTransactionSplits,
+} from "@openmonetis/domain/transactions";
 
 const periodSchema = z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/);
-const dateSchema = z.iso.date();
+const dateSchema = z.iso.date().regex(/^[1-9]\d{3}-/);
 
 export const ListRecurringExpensesQuerySchema = z
   .object({
@@ -24,18 +28,28 @@ export const UpdateRecurringExpenseInputSchema = z
   .object({
     scope: z.enum(["single", "future"]),
     name: z.string().trim().min(1).max(160),
-    amount: z.number().finite().positive().max(9_999_999_999.99),
+    amount: z.number().finite().positive().multipleOf(0.01).max(9_999_999_999.99),
     splitShares: z
       .array(
         z.object({
           personId: z.uuid(),
-          amount: z.number().finite().positive().max(9_999_999_999.99),
+          amount: z.number().finite().positive().multipleOf(0.01).max(9_999_999_999.99),
         }),
       )
       .min(2)
+      .max(50)
       .optional(),
   })
   .strict()
+  .superRefine((data, ctx) => {
+    if (data.splitShares && !validateTransactionSplits(data.amount, data.splitShares)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["splitShares"],
+        message: "Split people must be unique and sum to the total",
+      });
+    }
+  })
   .openapi("UpdateRecurringExpenseInput");
 
 export const RecurringExpenseOutputSchema = z

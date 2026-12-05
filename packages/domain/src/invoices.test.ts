@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   calculateInvoicePersonBalances,
+  calculateInvoiceTotalAmount,
   createInvoiceAdjustmentDraft,
   type InvoicePersonBalance,
   type InvoicePersonMovement,
@@ -185,4 +186,13 @@ test("invoice adjustment drafts the expense that moves the total to the desired 
 
 test("invoice adjustment is skipped when the totals already match in cents", () => {
   assert.equal(createInvoiceAdjustmentDraft(0.1 + 0.2, 0.3), null);
+});
+
+test("invoice total reconciles participant balances with the card summary under cross-person refunds", () => {
+  const people = calculateInvoicePersonBalances(
+    [movement("alice", -100), movement("bruno", 30)],
+    [],
+  );
+  assert.equal(calculateInvoiceTotalAmount(people, 70), 70);
+  assert.equal(calculateInvoiceTotalAmount(people, 0), 0);
 });

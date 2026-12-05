@@ -649,8 +649,8 @@ test("assembled API protects financial endpoints and persists transfers and refu
         assert.deepEqual(
           detail.splitShares.map((share) => [share.personId, share.amount]).sort(),
           [
-            [owner.personId, 1.99],
-            [external.id, 1.34],
+            [owner.personId, 2],
+            [external.id, 1.33],
           ].sort(),
         );
         assert.equal(
@@ -658,7 +658,7 @@ test("assembled API protects financial endpoints and persists transfers and refu
           333,
         );
         assert.deepEqual(detail.tagIds, [tag.id]);
-        assert.deepEqual(await balances(owner, f.source.id), [95.99]);
+        assert.deepEqual(await balances(owner, f.source.id), [96]);
       },
     );
 

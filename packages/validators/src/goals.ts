@@ -9,7 +9,10 @@ import {
 
 const amountSchema = z.number().finite().multipleOf(0.01).nonnegative().max(9_999_999_999.99);
 const targetAmountSchema = amountSchema.positive();
-const targetDateSchema = z.iso.date().nullable();
+const targetDateSchema = z.iso
+  .date()
+  .regex(/^[1-9]\d{3}-/)
+  .nullable();
 
 export const CreateGoalInputSchema = z
   .discriminatedUnion("trackingType", [
@@ -38,7 +41,10 @@ export const UpdateGoalInputSchema = z
     targetDate: targetDateSchema.optional(),
     status: z.enum(goalStatuses).optional(),
   })
-  .refine((input) => Object.keys(input).length > 0, "Provide at least one field to update")
+  .refine(
+    (input) => Object.values(input).some((value) => value !== undefined),
+    "Provide at least one field to update",
+  )
   .openapi("UpdateGoalInput");
 
 export const GoalParamsSchema = z
@@ -70,7 +76,7 @@ export const CreateGoalContributionInputSchema = z
   .object({
     movement: z.enum(goalContributionMovements),
     amount: amountSchema.positive(),
-    date: z.iso.date(),
+    date: z.iso.date().regex(/^[1-9]\d{3}-/),
     note: z.string().trim().min(1).max(240).nullable().optional(),
   })
   .openapi("CreateGoalContributionInput");
@@ -87,7 +93,7 @@ export const GoalContributionOutputSchema = z
     id: z.uuid(),
     kind: z.enum(goalContributionKinds),
     amount: z.number(),
-    date: z.iso.date(),
+    date: z.iso.date().regex(/^[1-9]\d{3}-/),
     note: z.string().nullable(),
     createdAt: z.iso.datetime(),
   })

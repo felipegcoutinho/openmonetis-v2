@@ -37,6 +37,15 @@ test("a release must be newer than the current one and public for three days", (
     "unknownVersion",
   );
   assert.equal(aiToolUpdateBlocker({ ...base, current: null, now: new Date("2026-12-01") }), null);
+  assert.equal(
+    aiToolUpdateBlocker({
+      candidate: "1.0.0",
+      current: "v2.0.0",
+      releasedAt,
+      now: new Date("2026-12-01"),
+    }),
+    "unknownVersion",
+  );
 });
 
 test("cleanup keeps the active and previous versions and anything a run uses", () => {

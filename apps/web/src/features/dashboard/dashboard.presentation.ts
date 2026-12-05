@@ -51,7 +51,9 @@ export function getAccountBalanceShare(balance: number, totalMagnitude: number) 
 
 /** A percentage number with up to one decimal, without the "%" sign. */
 export function formatDashboardPercentage(value: number) {
-  return new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).format(value);
+  const rounded = Math.round(value * 10) / 10;
+  const normalized = !Number.isFinite(rounded) || rounded === 0 ? 0 : rounded;
+  return new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).format(normalized);
 }
 
 export function formatAccountBalanceShare(share: number) {
@@ -64,8 +66,8 @@ export function getPaymentStatusPercentage(confirmed: number, total: number) {
 }
 
 export function formatDashboardPeriod(period: string, compact = false) {
-  const [year, month] = period.split("-").map(Number);
-  if (!year || !month) return period;
+  const match = /^([1-9]\d{3})-(0[1-9]|1[0-2])$/.exec(period);
+  if (!match) return period;
 
   const formatted = formatDateInBrazil(periodToSafeInstant(period), {
     month: compact ? "short" : "long",

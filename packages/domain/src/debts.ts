@@ -160,6 +160,9 @@ export function buildDebtAgreementSchedule(terms: DebtAgreementTerms): DebtAgree
       return { number: item.number, amount: fromCents(amountCents), dueDate: item.dueDate };
     });
     if (sum !== totalCents) throw new DebtError("debt_agreement_total_mismatch");
+    if (hasDownPayment && schedule[1] && schedule[0].dueDate > schedule[1].dueDate) {
+      throw new DebtError("debt_invalid_down_payment");
+    }
     return schedule;
   }
 
@@ -239,6 +242,7 @@ export function summarizeDebt(input: {
   const installments = input.agreement
     ? getDebtAgreementInstallments(input.agreement, input.entries, input.today)
     : [];
+  const paidCents = -sumCents(input.entries, "payment");
   return {
     status,
     originalAmount: fromCents(originalCents),
@@ -247,7 +251,7 @@ export function summarizeDebt(input: {
     accruedAmount: fromCents(sumCents(input.entries, "balanceUpdate")),
     /** Discount (negative) or increase agreed when renegotiating. */
     agreementAdjustment: fromCents(sumCents(input.entries, "agreement")),
-    paidAmount: fromCents(-sumCents(input.entries, "payment")),
+    paidAmount: fromCents(paidCents === 0 ? 0 : paidCents),
     daysOverdue:
       status === "open" ? Math.max(0, daysBetween(input.originalDueDate, input.today)) : 0,
     installments,
@@ -424,6 +428,11 @@ export function planDebtAgreementInstallmentsUpdate(
   const totalCents = toCents(state.agreement.totalAmount);
   const nextSumCents = nextSchedule.reduce((sum, item) => sum + toCents(item.amount), 0);
   if (nextSumCents !== totalCents) throw new DebtError("debt_agreement_total_mismatch");
+  const downPayment = nextSchedule.find((item) => item.number === debtAgreementDownPaymentNumber);
+  const firstInstallment = nextSchedule.find((item) => item.number === 1);
+  if (downPayment && firstInstallment && downPayment.dueDate > firstInstallment.dueDate) {
+    throw new DebtError("debt_invalid_down_payment");
+  }
 
   return {
     firstDueDate:

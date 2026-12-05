@@ -20,8 +20,8 @@ export const PersonSettlementPeriodQuerySchema = z
 export const CreatePersonSettlementInputSchema = z
   .object({
     personId: z.uuid(),
-    amount: z.number().finite().positive().max(999999999.99),
-    receivedAt: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])-([0-2]\d|3[0-1])$/),
+    amount: z.number().finite().positive().multipleOf(0.01).max(999999999.99),
+    receivedAt: z.iso.date().regex(/^[1-9]\d{3}-/),
     note: z.string().trim().max(500).nullable().optional(),
   })
   .openapi("CreatePersonSettlementInput");
@@ -31,7 +31,7 @@ export const PersonSettlementOutputSchema = z
     id: z.uuid(),
     personId: z.uuid(),
     amount: z.number(),
-    receivedAt: z.iso.date(),
+    receivedAt: z.iso.date().regex(/^[1-9]\d{3}-/),
     note: z.string().nullable(),
     source: z.enum(["manual", "invoicePayment"]),
     createdAt: z.iso.datetime(),

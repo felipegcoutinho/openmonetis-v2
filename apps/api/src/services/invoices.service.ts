@@ -14,6 +14,7 @@ import {
 } from "@openmonetis/domain/due-date-rules";
 import {
   calculateInvoicePersonBalances,
+  calculateInvoiceTotalAmount,
   createInvoiceAdjustmentDraft,
   validateInvoicePaymentAllocations,
 } from "@openmonetis/domain/invoices";
@@ -212,13 +213,10 @@ export function createInvoicesService(
           .filter((item) => item.cardId === card.id)
           .map((item) => ({ personId: item.personId, amount: Number(item.amount) })),
       );
-      const amount = people.reduce((sum, item) => sum + item.amount, 0);
-      if (amount <= 0) return [];
-      const paidAmount = people.reduce((sum, item) => sum + item.paidAmount, 0);
-      const remainingAmount = people.reduce((sum, item) => sum + item.remainingAmount, 0);
       const cardPayments = payments.filter((item) => item.cardId === card.id);
       const effectiveDates = dates.find((item) => item.cardId === card.id);
-      const summary = calculateCardInvoiceSummary({
+      const rawPaidCents = people.reduce((sum, item) => sum + Math.round(item.paidAmount * 100), 0);
+      const preliminarySummary = calculateCardInvoiceSummary({
         period,
         cardId: card.id,
         dueDateRuleVersions,
@@ -230,7 +228,7 @@ export function createInvoicesService(
         closingRule: resolveCardClosingRule(card),
         dueDay: card.dueDay,
         today: today(),
-        paymentStatus: remainingAmount === 0 ? "paid" : "pending",
+        paymentStatus: "pending",
         hasPayments: cardPayments.length > 0,
         datesCustomized: effectiveDates?.datesCustomized ?? false,
         paidPeriods: [],
@@ -238,6 +236,36 @@ export function createInvoicesService(
         persistedClosingDate: effectiveDates?.closingDate,
         persistedDueDate: effectiveDates?.dueDate,
       });
+      const amount = calculateInvoiceTotalAmount(people, preliminarySummary.amount);
+      const amountCents = Math.round(amount * 100);
+      if (amountCents <= 0) return [];
+      const paidAmountCents = Math.min(amountCents, rawPaidCents);
+      const remainingAmountCents = Math.max(0, amountCents - paidAmountCents);
+      const paidAmount = paidAmountCents / 100;
+      const remainingAmount = remainingAmountCents / 100;
+      const summary =
+        remainingAmountCents === 0
+          ? calculateCardInvoiceSummary({
+              period,
+              cardId: card.id,
+              dueDateRuleVersions,
+              persistedOriginalDueDate: effectiveDates?.originalDueDate,
+              persistedDueDateAdjustment: effectiveDates?.dueDateAdjustment,
+              dueDateRuleExcluded: effectiveDates?.dueDateRuleExcluded,
+              limit: 0,
+              closingDay: card.closingDay,
+              closingRule: resolveCardClosingRule(card),
+              dueDay: card.dueDay,
+              today: today(),
+              paymentStatus: "paid",
+              hasPayments: cardPayments.length > 0,
+              datesCustomized: effectiveDates?.datesCustomized ?? false,
+              paidPeriods: [],
+              movements: cardMovements.map((item) => ({ period, amount: Number(item.amount) })),
+              persistedClosingDate: effectiveDates?.closingDate,
+              persistedDueDate: effectiveDates?.dueDate,
+            })
+          : preliminarySummary;
       return [
         {
           cardId: card.id,

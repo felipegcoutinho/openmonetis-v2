@@ -26,7 +26,10 @@ export const UpdateTagInputSchema = z
     status: TagStatusSchema.optional(),
   })
   .strict()
-  .refine((input) => Object.keys(input).length > 0, "Provide at least one field to update")
+  .refine(
+    (input) => Object.values(input).some((value) => value !== undefined),
+    "Provide at least one field to update",
+  )
   .openapi("UpdateTagInput");
 export const TagParamsSchema = z.object({
   id: z.uuid().openapi({ param: { name: "id", in: "path" } }),

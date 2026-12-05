@@ -45,7 +45,10 @@ export const UserPreferencesOutputSchema = z
 
 export const UpdateUserPreferencesInputSchema = UserPreferencesOutputSchema.partial()
   .strict()
-  .refine((input) => Object.keys(input).length > 0, "Provide at least one preference to update")
+  .refine(
+    (input) => Object.values(input).some((value) => value !== undefined),
+    "Provide at least one preference to update",
+  )
   .openapi("UpdateUserPreferencesInput");
 
 export type UserPreferencesOutput = z.infer<typeof UserPreferencesOutputSchema>;

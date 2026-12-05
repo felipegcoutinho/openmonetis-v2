@@ -45,3 +45,15 @@ test("streamed chunks are restored even when a placeholder is split between them
   const revealed = createCategoryAliases(true).createStream();
   assert.equal(revealed.push("Categoria"), "Categoria");
 });
+
+test("hidden category aliases never leak real names without categoryId and match batch restore across word boundaries", () => {
+  const aliases = createCategoryAliases(false);
+  assert.equal(aliases.name(null, "Terapia"), "Categoria 1");
+  assert.equal(aliases.name("", "Terapia"), "Categoria 1");
+  assert.equal(aliases.name("c-2", "Moradia"), "Categoria 2");
+
+  const stream = aliases.createStream();
+  const streamed = stream.push("a") + stream.push("Categoria 2") + stream.flush();
+  assert.equal(streamed, aliases.restore("aCategoria 2"));
+  assert.equal(streamed, "aCategoria 2");
+});

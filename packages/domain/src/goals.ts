@@ -72,15 +72,25 @@ export function calculateGoalProgress(input: {
   const start = Date.parse(`${input.createdDate}T12:00:00Z`);
   const end = Date.parse(`${input.targetDate}T12:00:00Z`);
   const now = Date.parse(`${input.today}T12:00:00Z`);
-  const elapsedShare = end <= start ? 1 : Math.min(1, Math.max(0, (now - start) / (end - start)));
-  const expectedAmount = target * elapsedShare;
-  const paceStatus = currentAmount >= expectedAmount ? "onTrack" : "behind";
+  const targetCents = BigInt(Math.round(target * 100));
+  const currentCents = BigInt(Math.round(currentAmount * 100));
+  const spanMs = end - start;
+  const elapsedMs = spanMs <= 0 ? 1n : BigInt(Math.min(spanMs, Math.max(0, now - start)));
+  const totalMs = spanMs <= 0 ? 1n : BigInt(spanMs);
+  const actualScaled = currentCents * totalMs;
+  const expectedScaled = targetCents * elapsedMs;
+  const paceStatus =
+    actualScaled > expectedScaled
+      ? "ahead"
+      : actualScaled === expectedScaled
+        ? "onTrack"
+        : "behind";
 
   return {
     currentAmount,
     remainingAmount,
     progressPercentage,
-    paceStatus: currentAmount > expectedAmount ? "ahead" : paceStatus,
+    paceStatus,
   };
 }
 

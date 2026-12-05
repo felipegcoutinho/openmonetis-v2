@@ -21,9 +21,9 @@ export const BillPaymentParamsSchema = z.object({
 
 export const CreateBillPaymentInputSchema = z
   .object({
-    billId: z.string().min(1),
+    billId: z.string().trim().min(1).max(200),
     accountId: z.uuid(),
-    paidAt: z.iso.date(),
+    paidAt: z.iso.date().regex(/^[1-9]\d{3}-/),
     amount: z.number().positive().max(999_999_999.99).multipleOf(0.01).optional(),
     paymentMethod: z.enum(debtPaymentMethods).optional(),
     categoryId: z.uuid().nullable().optional(),

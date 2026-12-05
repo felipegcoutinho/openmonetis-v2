@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   attachmentMimeTypes,
+  getAttachmentKind,
   hasAllowedAttachmentSignature,
   isAllowedAttachment,
   maximumAttachmentSize,
@@ -51,4 +52,13 @@ test("attachment names remove path separators, controls and directional override
   for (const name of ["", " ", ".", "..", "\u0000"])
     assert.equal(normalizeAttachmentFileName(name), "attachment");
   assert.equal(Array.from(normalizeAttachmentFileName("😀".repeat(300))).length, 255);
+  const longWithTrailingSpace = `${"a".repeat(254)} !`;
+  const normalizedLong = normalizeAttachmentFileName(longWithTrailingSpace);
+  assert.equal(normalizedLong, "a".repeat(254));
+  assert.equal(normalizeAttachmentFileName(normalizedLong), normalizedLong);
+  assert.equal(normalizeAttachmentFileName("a\u0085b\u200Fc"), "a b c");
+  assert.equal(getAttachmentKind("image/svg+xml"), null);
+  assert.equal(getAttachmentKind("image/"), null);
+  assert.equal(getAttachmentKind("image/png"), "image");
+  assert.equal(getAttachmentKind("application/pdf"), "pdf");
 });

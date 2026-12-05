@@ -30,7 +30,7 @@ const InboxRuleAmountConditionSchema = z
   .object({
     field: z.literal("parsedAmount"),
     operator: z.enum(inboxRuleNumericConditionOperators),
-    value: z.number().positive().max(999_999_999.99),
+    value: z.number().positive().multipleOf(0.01).max(999_999_999.99),
   })
   .strict();
 

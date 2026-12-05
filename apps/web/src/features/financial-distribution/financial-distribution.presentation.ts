@@ -34,9 +34,10 @@ export function distributionFlowLabel(flow: Flow) {
 }
 
 export function formatDistributionPercentage(value: number | null) {
-  return value === null
-    ? "—"
-    : `${new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 }).format(value)}%`;
+  if (value === null) return "—";
+  const rounded = Math.round(value * 100) / 100;
+  const normalized = !Number.isFinite(rounded) || rounded === 0 ? 0 : rounded;
+  return `${new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 }).format(normalized)}%`;
 }
 
 const chartColors = [
@@ -59,10 +60,12 @@ export function distributionColor(key: string, kind?: Flow["kind"]) {
 
 export function formatSignedDistributionPercentage(value: number | null) {
   if (value === null) return "—";
+  const rounded = Math.round(value * 10) / 10;
+  if (!Number.isFinite(rounded) || rounded === 0) return "0%";
   const formatted = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).format(
-    Math.abs(value),
+    Math.abs(rounded),
   );
-  return `${value > 0 ? "+" : value < 0 ? "−" : ""}${formatted}%`;
+  return `${rounded > 0 ? "+" : "−"}${formatted}%`;
 }
 
 /** Assigns palette colors by rank on each side so neighbouring flows never share a color. */

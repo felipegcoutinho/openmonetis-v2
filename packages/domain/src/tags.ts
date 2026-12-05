@@ -16,7 +16,7 @@ export function normalizeTagName(name: string) {
   return name.trim().replace(/\s+/g, " ");
 }
 export function getTagNameKey(name: string) {
-  return normalizeTagName(name).toLocaleLowerCase("pt-BR");
+  return normalizeTagName(name).normalize("NFC").toLocaleLowerCase("pt-BR");
 }
 export function matchesTransactionTags(
   tagIds: readonly string[],

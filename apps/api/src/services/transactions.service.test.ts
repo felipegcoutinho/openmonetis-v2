@@ -1010,8 +1010,8 @@ test("a split refund conserves cents, inherits financial relations and leaves th
   assert.deepEqual(
     drafts[0].splits.map((s) => [s.personId, s.amount]),
     [
-      [firstPersonId, 6],
-      [secondPersonId, 4.01],
+      [firstPersonId, 6.01],
+      [secondPersonId, 4],
     ],
   );
   assert.equal(drafts[0].record.amount, "10.01");

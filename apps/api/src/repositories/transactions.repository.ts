@@ -2723,6 +2723,17 @@ export async function updateRecurringRuleWithSplitsForUser(
               ),
             );
         }
+        for (const supersededId of schedulePlan.supersededVersionIds) {
+          await transaction
+            .update(recurringTransactionRules)
+            .set({ status: "cancelled", updatedAt: new Date() })
+            .where(
+              and(
+                eq(recurringTransactionRules.id, supersededId),
+                eq(recurringTransactionRules.userId, userId),
+              ),
+            );
+        }
       }
       const scheduledEnd = (ruleId: string): RecurringRuleUpdateRecord => {
         const version = schedulePlan?.futureVersionEnds.find((item) => item.id === ruleId);

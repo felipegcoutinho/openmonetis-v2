@@ -31,7 +31,7 @@ export const CompanionInboxItemInputSchema = z
     notificationTimestamp: z.iso.datetime({ offset: true }),
     timestampFormatVersion: z.literal(2).optional(),
     parsedName: optionalTrimmedString(inboxParsedNameMaximumLength),
-    parsedAmount: z.number().positive().max(999_999_999.99).nullish(),
+    parsedAmount: z.number().positive().multipleOf(0.01).max(999_999_999.99).nullish(),
     clientId: optionalTrimmedString(inboxClientIdMaximumLength),
   })
   .strict()

@@ -150,7 +150,7 @@ export function getCalendarKeyboardTarget(date: string, key: string, daysInMonth
       ? 1
       : key === "End"
         ? daysInMonth
-        : key in calendarKeyboardSteps
+        : Object.hasOwn(calendarKeyboardSteps, key)
           ? Math.min(daysInMonth, Math.max(1, day + (calendarKeyboardSteps[key] ?? 0)))
           : null;
   if (next === null || next === day) return null;

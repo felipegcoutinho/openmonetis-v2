@@ -256,7 +256,7 @@ function listMatches<T extends ReconciliationCandidate>(
 function classify(matches: readonly ReconciliationMatch<ReconciliationCandidate>[]) {
   const [best, runnerUp] = matches;
   if (!best) return "none";
-  if (!runnerUp || best.score - runnerUp.score >= clearLeadScore) return "single";
+  if (!runnerUp || best.score - runnerUp.score >= clearLeadScore - 1e-9) return "single";
   return "multiple";
 }
 

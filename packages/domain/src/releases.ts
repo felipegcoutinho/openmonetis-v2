@@ -37,15 +37,16 @@ export function compareSemanticVersions(first: string, second: string): number {
   const secondParts = parseSemanticVersion(second);
 
   for (let index = 0; index < 3; index += 1) {
-    const difference = (firstParts.core[index] ?? 0) - (secondParts.core[index] ?? 0);
-    if (difference !== 0) return Math.sign(difference);
+    const left = firstParts.core[index] as bigint;
+    const right = secondParts.core[index] as bigint;
+    if (left !== right) return left > right ? 1 : -1;
   }
 
   if (firstParts.beta === secondParts.beta) return 0;
   if (firstParts.beta === null) return 1;
   if (secondParts.beta === null) return -1;
 
-  return Math.sign(firstParts.beta - secondParts.beta);
+  return firstParts.beta > secondParts.beta ? 1 : -1;
 }
 
 export function selectLatestPublishedRelease<T extends ReleaseChannelCandidate>(
@@ -77,14 +78,14 @@ export function getReleaseNotificationKey(version: string): string {
 }
 
 function parseSemanticVersion(version: string): {
-  core: [number, number, number];
-  beta: number | null;
+  core: [bigint, bigint, bigint];
+  beta: bigint | null;
 } {
   const match = semanticVersionPattern.exec(version);
   if (!match) throw new Error("Invalid semantic version");
 
   return {
-    core: [Number(match[1]), Number(match[2]), Number(match[3])],
-    beta: match[4] ? Number(match[4]) : null,
+    core: [BigInt(match[1]), BigInt(match[2]), BigInt(match[3])],
+    beta: match[4] ? BigInt(match[4]) : null,
   };
 }

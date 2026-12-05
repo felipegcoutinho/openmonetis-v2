@@ -17,7 +17,7 @@ export {
 const NoteTitleSchema = z.string().trim().min(1).max(noteTitleMaximumLength);
 const NoteContentSchema = z.string().trim().min(1).max(noteContentMaximumLength);
 const NoteItemTextSchema = z.string().trim().min(1).max(noteItemTextMaximumLength);
-const NoteDueDateSchema = z.iso.date();
+const NoteDueDateSchema = z.iso.date().regex(/^[1-9]\d{3}-/);
 const OptionalNoteContentSchema = z.string().trim().max(noteContentMaximumLength).nullable();
 
 const CreateChecklistItemInputSchema = z.object({ text: NoteItemTextSchema }).strict();
@@ -127,7 +127,12 @@ export const ListNotesQuerySchema = z
     kind: z.enum(noteKinds).optional(),
     q: z.string().trim().min(1).max(120).optional(),
     limit: z.coerce.number().int().min(1).max(100).default(60),
-    offset: z.coerce.number().int().min(0).default(0),
+    offset: z
+      .preprocess(
+        (value) => (typeof value === "string" && value.trim() === "" ? Number.NaN : value),
+        z.coerce.number().int().min(0),
+      )
+      .default(0),
   })
   .openapi("ListNotesQuery");
 

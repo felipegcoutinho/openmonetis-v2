@@ -181,7 +181,8 @@ const debtErrorMessages: Record<string, string> = {
 
 export function getDebtErrorMessage(error: unknown) {
   return (
-    (error instanceof ApiClientError && error.code ? debtErrorMessages[error.code] : undefined) ??
-    "Não foi possível salvar. Tente novamente."
+    (error instanceof ApiClientError && error.code && Object.hasOwn(debtErrorMessages, error.code)
+      ? debtErrorMessages[error.code]
+      : undefined) ?? "Não foi possível salvar. Tente novamente."
   );
 }

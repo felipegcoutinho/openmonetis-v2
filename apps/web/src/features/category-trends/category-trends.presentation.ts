@@ -59,10 +59,23 @@ export function resolveCategoryTrendsSearch(search: CategoryTrendsSearch) {
   };
 }
 
+function clampCalendarPeriod(period: string) {
+  const [year, month] = period.split("-").map(Number);
+  if (year < 1000) return "1000-01";
+  if (year > 9999) return "9999-12";
+  return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}`;
+}
+
 export function getCategoryTrendsPeriodRange(anchor: "start" | "end", period: string) {
   return anchor === "start"
-    ? { startPeriod: period, endPeriod: addMonthsToPeriod(period, categoryTrendsPeriodOffset) }
-    : { startPeriod: addMonthsToPeriod(period, -categoryTrendsPeriodOffset), endPeriod: period };
+    ? {
+        startPeriod: period,
+        endPeriod: clampCalendarPeriod(addMonthsToPeriod(period, categoryTrendsPeriodOffset)),
+      }
+    : {
+        startPeriod: clampCalendarPeriod(addMonthsToPeriod(period, -categoryTrendsPeriodOffset)),
+        endPeriod: period,
+      };
 }
 
 export function formatTrendPercentage(value: number | null, kind: string) {

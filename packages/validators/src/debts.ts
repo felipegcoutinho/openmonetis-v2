@@ -9,7 +9,7 @@ import {
 } from "@openmonetis/domain/debts";
 
 const moneySchema = z.number().finite().positive().multipleOf(0.01).max(999_999_999.99);
-const dateSchema = z.iso.date();
+const dateSchema = z.iso.date().regex(/^[1-9]\d{3}-/);
 const noteSchema = z.string().trim().min(1).max(240).nullable();
 
 export const DebtParamsSchema = z.object({
@@ -17,11 +17,15 @@ export const DebtParamsSchema = z.object({
 });
 
 export const DebtInstallmentParamsSchema = DebtParamsSchema.extend({
-  number: z.coerce
-    .number()
-    .int()
-    .min(debtAgreementDownPaymentNumber)
-    .max(maximumDebtAgreementInstallments)
+  number: z
+    .preprocess(
+      (value) => (typeof value === "string" && value.trim() === "" ? Number.NaN : value),
+      z.coerce
+        .number()
+        .int()
+        .min(debtAgreementDownPaymentNumber)
+        .max(maximumDebtAgreementInstallments),
+    )
     .openapi({ param: { name: "number", in: "path" } }),
 });
 
@@ -51,7 +55,10 @@ export const UpdateDebtInputSchema = z
     note: noteSchema.optional(),
   })
   .strict()
-  .refine((input) => Object.keys(input).length > 0, "At least one field is required")
+  .refine(
+    (input) => Object.values(input).some((value) => value !== undefined),
+    "At least one field is required",
+  )
   .openapi("UpdateDebtInput");
 
 export const DebtBalanceUpdateInputSchema = z
@@ -114,6 +121,43 @@ export const DebtAgreementInputSchema = z
       .optional(),
   })
   .strict()
+  .superRefine((input, ctx) => {
+    if (input.downPaymentAmount !== undefined && input.downPaymentAmount >= input.totalAmount) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["downPaymentAmount"],
+        message: "downPaymentAmount must be less than totalAmount",
+      });
+    }
+    if (input.downPaymentDueDate !== undefined && input.downPaymentDueDate > input.firstDueDate) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["downPaymentDueDate"],
+        message: "downPaymentDueDate must be on or before firstDueDate",
+      });
+    }
+    if (input.installments) {
+      const numbers = new Set(input.installments.map((item) => item.number));
+      if (numbers.size !== input.installments.length) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["installments"],
+          message: "Duplicate installment numbers are not allowed",
+        });
+      }
+      const downPayment = input.installments.find(
+        (item) => item.number === debtAgreementDownPaymentNumber,
+      );
+      const firstInstallment = input.installments.find((item) => item.number === 1);
+      if (downPayment && firstInstallment && downPayment.dueDate > firstInstallment.dueDate) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["installments"],
+          message: "Down payment due date must be on or before the first installment due date",
+        });
+      }
+    }
+  })
   .openapi("DebtAgreementInput");
 
 export const UpdateDebtAgreementInstallmentsInputSchema = z
@@ -124,6 +168,27 @@ export const UpdateDebtAgreementInstallmentsInputSchema = z
       .max(maximumDebtAgreementInstallments + 1),
   })
   .strict()
+  .superRefine((input, ctx) => {
+    const numbers = new Set(input.installments.map((item) => item.number));
+    if (numbers.size !== input.installments.length) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["installments"],
+        message: "Duplicate installment numbers are not allowed",
+      });
+    }
+    const downPayment = input.installments.find(
+      (item) => item.number === debtAgreementDownPaymentNumber,
+    );
+    const firstInstallment = input.installments.find((item) => item.number === 1);
+    if (downPayment && firstInstallment && downPayment.dueDate > firstInstallment.dueDate) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["installments"],
+        message: "Down payment due date must be on or before the first installment due date",
+      });
+    }
+  })
   .openapi("UpdateDebtAgreementInstallmentsInput");
 
 const DebtInstallmentOutputSchema = z.object({

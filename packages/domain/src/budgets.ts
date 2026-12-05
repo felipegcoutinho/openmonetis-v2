@@ -154,6 +154,7 @@ export function calculateBudgetSpending(
     if (rule.type !== "expense" || rule.status !== "active") continue;
 
     for (const occurrencePeriod of [
+      addMonthsToPeriod(period, -3),
       addMonthsToPeriod(period, -2),
       addMonthsToPeriod(period, -1),
       period,
@@ -289,9 +290,12 @@ export function calculateBudgetOverview(
     .filter((categoryId) => !isCoveredByBudget(categoryId))
     .map((categoryId) => ({
       categoryId: categoryId as string | null,
-      committedAmount: roundToTwoDecimals(
-        Math.max(0, spending.actualByCategory.get(categoryId) ?? 0) +
-          Math.max(0, spending.projectedByCategory.get(categoryId) ?? 0),
+      committedAmount: Math.max(
+        0,
+        roundToTwoDecimals(
+          (spending.actualByCategory.get(categoryId) ?? 0) +
+            (spending.projectedByCategory.get(categoryId) ?? 0),
+        ),
       ),
     }));
   unbudgetedItems.push({

@@ -13,6 +13,9 @@ test("chat titles come from the first line of the first question", () => {
   const long = deriveAiChatTitle(`Quero entender ${"muito ".repeat(30)}bem`);
   assert.ok(long.length <= 80);
   assert.ok(long.endsWith("…"));
+  const withEmoji = deriveAiChatTitle(`${"a".repeat(78)}😀rest`);
+  assert.ok(withEmoji.length <= 80);
+  assert.equal(withEmoji, `${"a".repeat(78)}…`);
 });
 
 test("history keeps answered turns only, capped to the most recent ones", () => {

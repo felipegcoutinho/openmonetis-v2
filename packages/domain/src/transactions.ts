@@ -284,6 +284,9 @@ export function calculateRefund(input: {
     (total, amount) => total + toPositiveCents(amount),
     0,
   );
+  if (!Number.isFinite(input.refundAmount) || input.refundAmount <= 0) {
+    throw new RangeError("refund_amount_required");
+  }
   const refundCents = toPositiveCents(input.refundAmount);
   const refundableCents = Math.max(0, originalCents - refundedCents);
 
@@ -308,19 +311,21 @@ export function allocateRefundByResponsibility(
   const refundCents = toPositiveCents(refundAmount);
   const shares = splitShares.length
     ? splitShares
-    : [{ personId: primaryPersonId, amount: refundAmount }];
-  const totalWeight = shares.reduce((total, share) => total + toPositiveCents(share.amount), 0);
+        .map((share) => ({ personId: share.personId, weight: toPositiveCents(share.amount) }))
+        .filter((share) => share.weight > 0)
+    : [{ personId: primaryPersonId, weight: refundCents }];
+  const totalWeight = shares.reduce((total, share) => total + share.weight, 0);
   if (totalWeight === 0) throw new RangeError("refund_responsibility_required");
 
-  let allocated = 0;
-  return shares.map((share, index) => {
-    const amount =
-      index === shares.length - 1
-        ? refundCents - allocated
-        : Math.floor((refundCents * toPositiveCents(share.amount)) / totalWeight);
-    allocated += amount;
-    return { personId: share.personId, amount: amount / 100 };
-  });
+  const allocated = allocateProportionalUnits(
+    refundCents,
+    shares.map((share) => share.weight),
+    totalWeight,
+  );
+  return shares.map((share, index) => ({
+    personId: share.personId,
+    amount: (allocated[index] as number) / 100,
+  }));
 }
 
 function toPositiveCents(value: string | number) {
@@ -382,15 +387,34 @@ export function deriveImportedPeriod(transactions: ImportedTransaction[]) {
 export function normalizeImportedAmount(value: unknown): number | null {
   if (typeof value === "number") return Number.isFinite(value) ? Math.abs(value) : null;
   if (typeof value !== "string") return null;
-  const compact = value.trim().replace(/[^\d,.-]/g, "");
-  if (!compact) return null;
-  const lastComma = compact.lastIndexOf(",");
-  const lastDot = compact.lastIndexOf(".");
-  const decimalSeparator = lastComma > lastDot ? "," : ".";
-  const normalized = compact
-    .replace(decimalSeparator === "," ? /\./g : /,/g, "")
-    .replace(decimalSeparator, ".");
-  const amount = Number.parseFloat(normalized);
+
+  let text = value.trim();
+  if (!text) return null;
+  // Strip optional accounting parentheses and leading/trailing currency tokens (R$, US$, €, £, BRL, USD, EUR).
+  if (text.startsWith("(") && text.endsWith(")")) text = text.slice(1, -1).trim();
+  text = text
+    .replace(/^(?:[+-]\s*)?(?:R\$|US\$|\$|€|£|BRL|USD|EUR)\s*/i, "")
+    .replace(/\s*(?:R\$|US\$|\$|€|£|BRL|USD|EUR)$/i, "")
+    .replace(/^[+-]\s*/, "")
+    .trim();
+  if (!text) return null;
+
+  let normalized: string;
+  if (/^\d+$/.test(text)) {
+    normalized = text;
+  } else if (/^\d{1,3}(?:\.\d{3})+(?:,\d+)?$/.test(text)) {
+    normalized = text.replace(/\./g, "").replace(",", ".");
+  } else if (/^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(text)) {
+    normalized = text.replace(/,/g, "");
+  } else if (/^\d+,\d+$/.test(text)) {
+    normalized = text.replace(",", ".");
+  } else if (/^\d+\.\d+$/.test(text)) {
+    normalized = text;
+  } else {
+    return null;
+  }
+
+  const amount = Number(normalized);
   return Number.isFinite(amount) ? Math.abs(amount) : null;
 }
 
@@ -420,16 +444,25 @@ function parseOfxDate(value: string | null) {
   const match = value?.match(/^(\d{4})(\d{2})(\d{2})/);
   if (!match) return null;
   const date = `${match[1]}-${match[2]}-${match[3]}`;
-  return Number.isNaN(Date.parse(`${date}T00:00:00.000Z`)) ? null : date;
+  const parsed = new Date(`${date}T00:00:00.000Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date
+    ? date
+    : null;
 }
 
+const ofxEntities: Record<string, string> = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+};
+
 function decodeOfxText(value: string) {
-  return value
-    .replace(/&amp;/gi, "&")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/&quot;/gi, '"')
-    .replace(/&apos;/gi, "'");
+  return value.replace(
+    /&(amp|lt|gt|quot|apos);/gi,
+    (_, entity: string) => ofxEntities[entity.toLowerCase()] ?? _,
+  );
 }
 
 function maskAccountNumber(value: string | null) {
@@ -563,8 +596,11 @@ export function assertTransferWithinAvailableBalance(input: {
   if (!Number.isFinite(input.amount) || input.amount <= 0) {
     throw new InsufficientTransferBalanceError();
   }
+  const amountCents = Math.round(input.amount * 100);
+  if (amountCents <= 0) {
+    throw new InsufficientTransferBalanceError();
+  }
   if (input.allowsNegativeBalance) return;
-  const amountCents = toPositiveCents(input.amount);
   const availableBalanceCents = Math.round(Number(input.availableBalance) * 100);
 
   if (!Number.isFinite(input.availableBalance) || amountCents > availableBalanceCents) {
@@ -663,7 +699,7 @@ export function deriveTransactionPeriod(input: {
 }) {
   if (input.paymentMethod === "credit_card" && input.card) {
     const purchasePeriod = getPeriodFromDate(input.purchaseDate);
-    for (const offset of [-1, 0, 1, 2]) {
+    for (const offset of [-1, 0, 1, 2, 3]) {
       const candidatePeriod = addMonthsToPeriod(purchasePeriod, offset);
       const { closingDate } = getInvoiceDates({
         period: candidatePeriod,
@@ -673,7 +709,7 @@ export function deriveTransactionPeriod(input: {
       });
       if (input.purchaseDate <= closingDate) return candidatePeriod;
     }
-    return addMonthsToPeriod(purchasePeriod, 2);
+    return addMonthsToPeriod(purchasePeriod, 3);
   }
   if (input.paymentMethod !== "credit_card" && input.dueDate)
     return getPeriodFromDate(input.dueDate);
@@ -760,12 +796,15 @@ export function allocateAmountByPercentages(totalAmount: number, percentages: nu
 }
 
 export function calculatePercentageShares(totalAmount: number, amounts: Array<string | number>) {
+  if (!Number.isFinite(totalAmount)) throw new RangeError("total amount must be greater than zero");
   const totalCents = Math.round(Math.abs(totalAmount) * 100);
-  if (totalCents <= 0) throw new RangeError("total amount must be greater than zero");
+  if (!Number.isSafeInteger(totalCents) || totalCents <= 0) {
+    throw new RangeError("total amount must be greater than zero");
+  }
 
   const amountCents = amounts.map((amount) => {
     const cents = Math.round(Math.abs(Number(amount)) * 100);
-    if (!Number.isFinite(cents)) throw new RangeError("amounts must be finite numbers");
+    if (!Number.isSafeInteger(cents)) throw new RangeError("amounts must be finite numbers");
     return cents;
   });
 
@@ -877,7 +916,10 @@ export function rebalanceTwoPercentageShares(editedPercentage: number): [number,
   if (!Number.isFinite(editedPercentage) || editedPercentage < 0 || editedPercentage > 100) {
     throw new RangeError("percentage must be between zero and one hundred");
   }
-  return [editedPercentage, 100 - editedPercentage];
+  const decimals = String(editedPercentage).split(".")[1]?.length ?? 0;
+  const scale = 10 ** Math.min(decimals, 12);
+  const complement = Math.round((100 - editedPercentage) * scale) / scale;
+  return [editedPercentage, complement];
 }
 
 export function rebalanceAmountShare(
@@ -925,7 +967,12 @@ export function rebalancePercentageShare(percentages: number[], targetIndex: num
 }
 
 function allocateProportionalUnits(totalUnits: number, weights: number[], denominator: number) {
-  if (!Number.isSafeInteger(totalUnits) || totalUnits < 0 || denominator <= 0) {
+  if (
+    !Number.isSafeInteger(totalUnits) ||
+    totalUnits < 0 ||
+    !Number.isSafeInteger(denominator) ||
+    denominator <= 0
+  ) {
     throw new RangeError("proportional allocation requires valid units and denominator");
   }
   if (weights.some((weight) => !Number.isSafeInteger(weight) || weight < 0)) {
@@ -1047,10 +1094,13 @@ export function buildTrackedInstallmentSchedule(input: {
 }
 
 export function validateTransactionSplits(totalAmount: number, splits: TransactionSplitInput[]) {
+  if (!Number.isFinite(totalAmount)) return false;
   if (splits.length < 2) return false;
   if (new Set(splits.map((split) => split.personId)).size !== splits.length) return false;
-  if (splits.some((split) => !Number.isFinite(split.amount) || split.amount <= 0)) return false;
+  if (splits.some((split) => !Number.isFinite(split.amount) || Math.round(split.amount * 100) <= 0))
+    return false;
   const totalCents = Math.round(Math.abs(totalAmount) * 100);
+  if (totalCents <= 0) return false;
   const splitCents = splits.reduce((sum, split) => sum + Math.round(split.amount * 100), 0);
   return totalCents === splitCents;
 }
@@ -1097,7 +1147,7 @@ export function analyzeTransactionSplitAllocation(input: {
   const hasAllocationDifference =
     input.mode === "percentage" ? percentageDifferenceBasisPoints !== 0 : differenceCents !== 0;
   const hasInvalidAllocation =
-    input.mode === "percentage" ? hasInvalidPercentage : hasInvalidAmount;
+    input.mode === "percentage" ? hasInvalidPercentage || hasInvalidAmount : hasInvalidAmount;
   const hasEnoughShares = input.amounts.length >= 2;
 
   return {
@@ -1107,6 +1157,7 @@ export function analyzeTransactionSplitAllocation(input: {
     amountCents,
     canSave:
       hasEnoughShares &&
+      totalCents > 0 &&
       !hasAllocationDifference &&
       !hasInvalidAllocation &&
       allocatedCents === totalCents,

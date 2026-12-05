@@ -83,8 +83,8 @@ export function getOccurrenceAmount(
 ) {
   const state = rule.occurrenceOverrides?.[date];
   if (!state?.isSettled || state.amount == null) return Number(expected);
-  if (personId) {
-    const allocation = state.allocations?.find((share) =>
+  if (personId && state.allocations?.length) {
+    const allocation = state.allocations.find((share) =>
       personId === "admin" ? share.role === "admin" : share.personId === personId,
     );
     return allocation ? Number(allocation.amount) : 0;

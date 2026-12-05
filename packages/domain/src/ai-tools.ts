@@ -67,6 +67,7 @@ export function aiToolUpdateBlocker(input: {
   now: Date;
 }): Extract<AiToolFailureCode, "notNewer" | "tooRecent" | "unknownVersion"> | null {
   if (!isAiToolVersion(input.candidate)) return "unknownVersion";
+  if (input.current !== null && !isAiToolVersion(input.current)) return "unknownVersion";
   if (input.current && compareAiToolVersions(input.candidate, input.current) <= 0) {
     return "notNewer";
   }

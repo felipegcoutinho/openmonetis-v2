@@ -30,9 +30,13 @@ export {
   transactionTypes,
 };
 
-const dateSchema = z.iso.date();
-const periodSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
+const dateSchema = z.iso.date().regex(/^[1-9]\d{3}-/);
+const periodSchema = z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/);
 const nullableUuidSchema = z.string().uuid().nullable().optional();
+const nonBlankCoercedAmountSchema = z.preprocess(
+  (value) => (typeof value === "string" && value.trim() === "" ? Number.NaN : value),
+  z.coerce.number().nonnegative().max(999_999_999.99),
+);
 export const InstallmentOptionsQuerySchema = z
   .object({ amount: z.coerce.number().positive().max(999_999_999.99).multipleOf(0.01) })
   .openapi("InstallmentOptionsQuery");
@@ -102,7 +106,7 @@ const TransactionFieldsSchema = z.object({
   condition: z.enum(transactionConditions).default("single").openapi({ example: "single" }),
   paymentMethod: z.enum(paymentMethods).openapi({ example: "pix" }),
   name: TransactionNameSchema.openapi({ example: "Aluguel" }),
-  amount: z.number().positive().max(999_999_999.99).openapi({ example: 2500 }),
+  amount: z.number().positive().multipleOf(0.01).max(999_999_999.99).openapi({ example: 2500 }),
   purchaseDate: dateSchema.openapi({ example: "2026-07-07" }),
   invoicePeriod: periodSchema.nullable().optional().openapi({ example: "2026-08" }),
   personId: z.string().uuid().openapi({ example: "3f6d2b84-6ed0-4a50-b257-8adf0b6178de" }),
@@ -144,7 +148,12 @@ const TransactionFieldsSchema = z.object({
     example: "Contrato residencial",
   }),
   splitShares: z
-    .array(z.object({ personId: z.string().uuid(), amount: z.number().positive() }))
+    .array(
+      z.object({
+        personId: z.string().uuid(),
+        amount: z.number().positive().multipleOf(0.01).max(999_999_999.99),
+      }),
+    )
     .min(2)
     .max(50)
     .nullable()
@@ -364,10 +373,40 @@ const UpdateTransactionFieldsSchema = TransactionFieldsSchema.omit({ condition: 
   .extend({ condition: z.enum(transactionConditions).optional() })
   .strict();
 
-export const UpdateTransactionInputSchema = UpdateTransactionFieldsSchema.refine(
-  (data) => Object.keys(data).length > 0,
-  {
-    message: "Provide at least one field to update",
+export const UpdateTransactionInputSchema = UpdateTransactionFieldsSchema.superRefine(
+  (data, ctx) => {
+    if (!Object.values(data).some((value) => value !== undefined)) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Provide at least one field to update",
+      });
+    }
+    if (data.splitShares) {
+      if (data.type === "transfer") {
+        ctx.addIssue({
+          code: "custom",
+          path: ["splitShares"],
+          message: "Transfers cannot be split between people",
+        });
+      } else if (
+        new Set(data.splitShares.map((share) => share.personId)).size !== data.splitShares.length
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["splitShares"],
+          message: "Split people must be unique",
+        });
+      } else if (
+        data.amount !== undefined &&
+        !validateTransactionSplits(data.amount, data.splitShares)
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["splitShares"],
+          message: "Split people must be unique and sum to the total",
+        });
+      }
+    }
   },
 ).openapi("UpdateTransaction");
 
@@ -433,8 +472,8 @@ export const ListTransactionsQuerySchema = z
       .optional(),
     accountIds: csvUuidSchema,
     cardIds: csvUuidSchema,
-    minAmount: z.coerce.number().nonnegative().max(999_999_999.99).optional(),
-    maxAmount: z.coerce.number().nonnegative().max(999_999_999.99).optional(),
+    minAmount: nonBlankCoercedAmountSchema.optional(),
+    maxAmount: nonBlankCoercedAmountSchema.optional(),
     dateStart: dateSchema.optional(),
     dateEnd: dateSchema.optional(),
     hasAttachments: z
@@ -622,7 +661,7 @@ export const PreviewTransactionImportInputSchema = z
 export const ImportedTransactionRowSchema = z.object({
   externalId: z.string().max(255).nullable(),
   purchaseDate: dateSchema,
-  amount: z.number().positive().max(999_999_999.99),
+  amount: z.number().positive().multipleOf(0.01).max(999_999_999.99),
   name: z.string().trim().min(1).max(160),
   type: z.enum(["income", "expense"]),
   categoryName: z.string().trim().max(120).nullable(),

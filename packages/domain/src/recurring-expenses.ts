@@ -88,18 +88,23 @@ export function canDeliverRecurringOccurrence(input: {
 export function getNextRecurringOccurrenceDate(input: {
   anchorDate?: string;
   currentDate: string;
+  dueDate?: string | null;
   endDate: string | null;
   frequency: RecurrenceFrequency;
+  recurrenceEndDate?: string | null;
   startDate: string;
 }) {
-  const currentPeriod = input.currentDate.slice(0, 7);
+  const searchStartDate = input.startDate > input.currentDate ? input.startDate : input.currentDate;
+  const searchStartPeriod = searchStartDate.slice(0, 7);
 
   for (let offset = 0; offset <= 24; offset += 1) {
-    const period = addMonthsToPeriod(currentPeriod, offset);
+    const period = addMonthsToPeriod(searchStartPeriod, offset);
     const next = listRecurrenceDatesInPeriod({
       anchorDate: input.anchorDate,
+      dueDate: input.dueDate,
       startDate: input.startDate,
       endDate: input.endDate,
+      recurrenceEndDate: input.recurrenceEndDate,
       frequency: input.frequency,
       period,
     }).find((date) => date > input.currentDate);

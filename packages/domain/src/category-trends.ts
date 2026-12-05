@@ -163,7 +163,8 @@ export function calculateCategoryTrends(input: {
     if (
       entry.transactionType === "transfer" ||
       settlesCountedSpending(entry.origin ?? "regular") ||
-      entry.origin === "accountBalanceAdjustment"
+      entry.origin === "accountBalanceAdjustment" ||
+      entry.origin === "personSettlement"
     ) {
       continue;
     }
@@ -194,7 +195,7 @@ export function calculateCategoryTrends(input: {
     if (!category || category.type !== rule.type) continue;
 
     for (const purchasePeriod of listPeriods(
-      addMonthsToPeriod(lookbackPeriod, -2),
+      addMonthsToPeriod(lookbackPeriod, -3),
       addMonthsToPeriod(input.endPeriod, 1),
     )) {
       for (const purchaseDate of listRecurrenceDatesInPeriod({
@@ -373,13 +374,14 @@ function buildSummary(
 ): CategoryTrendsSummary {
   const totals = periods.reduce(
     (result, period) => {
-      result.incomeCents += toAbsoluteCents(period.incomeAmount);
+      result.incomeCents += toSignedCents(period.incomeAmount);
       result.expenseCents += toAbsoluteCents(period.expenseAmount);
-      result.actualCents += toAbsoluteCents(period.actualAmount);
-      result.recurringCents += toAbsoluteCents(period.recurringAmount);
+      result.netCents += toSignedCents(period.netAmount);
+      result.actualCents += toSignedCents(period.actualAmount);
+      result.recurringCents += toSignedCents(period.recurringAmount);
       return result;
     },
-    { incomeCents: 0, expenseCents: 0, actualCents: 0, recurringCents: 0 },
+    { incomeCents: 0, expenseCents: 0, netCents: 0, actualCents: 0, recurringCents: 0 },
   );
   const periodCount = periods.length;
   // Averages follow the same rule as each category: only months with movement count.
@@ -392,15 +394,13 @@ function buildSummary(
     categoryCount,
     incomeAmount: fromCents(totals.incomeCents),
     expenseAmount: fromCents(totals.expenseCents),
-    netAmount: fromCents(totals.incomeCents - totals.expenseCents),
+    netAmount: fromCents(totals.netCents),
     actualAmount: fromCents(totals.actualCents),
     recurringAmount: fromCents(totals.recurringCents),
     totalAmount: fromCents(totals.actualCents + totals.recurringCents),
     averageMonthlyIncomeAmount: fromCents(Math.round(totals.incomeCents / incomePeriodCount)),
     averageMonthlyExpenseAmount: fromCents(Math.round(totals.expenseCents / expensePeriodCount)),
-    averageMonthlyNetAmount: fromCents(
-      Math.round((totals.incomeCents - totals.expenseCents) / movementPeriodCount),
-    ),
+    averageMonthlyNetAmount: fromCents(Math.round(totals.netCents / movementPeriodCount)),
   };
 }
 
@@ -420,6 +420,9 @@ function calculateChange(
 ): { kind: CategoryTrendChangeKind; percentage: number | null } {
   if (previousCents === 0 && currentCents !== 0) return { kind: "started", percentage: null };
   if (currentCents === previousCents) return { kind: "stable", percentage: 0 };
+  if (previousCents < 0) {
+    return { kind: currentCents > previousCents ? "increase" : "decrease", percentage: null };
+  }
 
   const percentage = roundToTwoDecimals(((currentCents - previousCents) / previousCents) * 100);
   return { kind: currentCents > previousCents ? "increase" : "decrease", percentage };

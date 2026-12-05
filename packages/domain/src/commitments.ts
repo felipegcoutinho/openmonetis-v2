@@ -131,6 +131,9 @@ export function calculateCommitments(input: {
   }
 
   const debtEndingSeries: EndingInstallmentSeries[] = [];
+  if (periods.length === 0) {
+    return { period: input.period, months: [], endingSeries: [], relief: null };
+  }
   const lastPeriod = periods[periods.length - 1] as string;
   for (const agreement of input.debtAgreements ?? []) {
     let endPeriod: string | null = null;
@@ -161,7 +164,7 @@ export function calculateCommitments(input: {
   for (const rule of input.recurringRules) {
     if (rule.status !== "active") continue;
     for (const occurrencePeriod of listPeriodRange(
-      addMonthsToPeriod(input.period, -2),
+      addMonthsToPeriod(input.period, -3),
       addMonthsToPeriod(lastPeriod, 1),
     )) {
       for (const purchaseDate of listRecurrenceDatesInPeriod({
@@ -187,6 +190,14 @@ export function calculateCommitments(input: {
   }
 
   for (const entry of input.singleEntries) {
+    if (
+      entry.origin === "invoicePayment" ||
+      entry.origin === "recordedDebtPayment" ||
+      entry.origin === "accountBalanceAdjustment" ||
+      entry.origin === "personSettlement"
+    ) {
+      continue;
+    }
     if (entry.type === "income" && !isExpenseReduction(entry)) {
       add(entry.period, "income", moneyToCents(entry.amount));
       continue;
@@ -222,13 +233,15 @@ export function calculateCommitments(input: {
     ...installmentGroups.flatMap((group) => {
       if (group.pendingInstallmentCount === 0 || !group.endPeriod) return [];
       if (group.endPeriod < input.period || group.endPeriod > lastPeriod) return [];
-      const last = group.installments.find((item) => item.period === group.endPeriod);
+      const endPeriodCents = group.installments
+        .filter((item) => item.period === group.endPeriod)
+        .reduce((sum, item) => sum + moneyToCents(item.amount), 0);
       return [
         {
           seriesId: group.seriesId,
           name: group.name,
           endPeriod: group.endPeriod,
-          monthlyAmount: last?.amount ?? 0,
+          monthlyAmount: endPeriodCents / 100,
           remainingAmount: group.pendingAmount,
         },
       ];

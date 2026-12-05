@@ -1,5 +1,6 @@
 import { listNationalHolidays } from "@openmonetis/domain/business-calendars";
 import {
+  assertDueDateCalendarHasBusinessDays,
   assertDueDateExceptionEditable,
   type DueDateContext,
   type DueDateExceptionState,
@@ -68,6 +69,7 @@ export function createDueDateRulesService(
       throw badRequest("Unavailable rule target", "DUE_DATE_RULE_TARGET_UNAVAILABLE");
     try {
       validateDueDateRuleConflicts(input.rules);
+      assertDueDateCalendarHasBusinessDays(input.calendar, input.effectiveFrom);
     } catch (error) {
       if (error instanceof DueDateRuleError)
         throw badRequest("Conflicting due date rules", error.code);

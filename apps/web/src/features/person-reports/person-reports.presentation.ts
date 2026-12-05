@@ -90,7 +90,11 @@ export function getPersonReportDeliveryErrorMessage(error: unknown) {
   const status =
     error && typeof error === "object" && "status" in error ? Number(error.status) : undefined;
   if (status === 429) return "Muitos envios em pouco tempo. Aguarde alguns minutos.";
-  return (code && deliveryErrorMessages[code]) ?? "Não foi possível enviar o extrato.";
+  return (
+    (code && Object.hasOwn(deliveryErrorMessages, code)
+      ? deliveryErrorMessages[code]
+      : undefined) ?? "Não foi possível enviar o extrato."
+  );
 }
 
 export function formatPersonReportDeliveryDate(value: string) {
@@ -188,7 +192,11 @@ export function getPersonReportScheduleErrorMessage(error: unknown) {
   const status =
     error && typeof error === "object" && "status" in error ? Number(error.status) : undefined;
   if (status === 429) return "Muitas alterações em pouco tempo. Aguarde alguns minutos.";
-  return (code && scheduleErrorMessages[code]) ?? "Não foi possível salvar o envio automático.";
+  return (
+    (code && Object.hasOwn(scheduleErrorMessages, code)
+      ? scheduleErrorMessages[code]
+      : undefined) ?? "Não foi possível salvar o envio automático."
+  );
 }
 
 /** "há 5 min", "hoje às 14:54", "ontem às 09:10" or "07/11 às 14:54". */

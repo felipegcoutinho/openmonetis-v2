@@ -204,25 +204,34 @@ export function calculateDashboardInstallmentExpenses(
 ): DashboardInstallmentExpense[] {
   return calculateInstallmentGroups(rows, referencePeriod)
     .flatMap((group) => {
-      const current = group.installments.find(
+      const currentInstallments = group.installments.filter(
         (installment) => installment.period === referencePeriod,
       );
-      if (!current) return [];
+      if (!currentInstallments.length) return [];
+
+      const totalAmountCents = currentInstallments.reduce(
+        (sum, installment) => sum + moneyToCents(installment.amount),
+        0,
+      );
+      const latestInstallmentNumber = Math.max(
+        ...currentInstallments.map((installment) => installment.installmentNumber),
+      );
+      const isPaid = currentInstallments.every((installment) => installment.status === "paid");
 
       return [
         {
-          amount: current.amount,
+          amount: centsToMoney(totalAmountCents),
           categoryIcon: group.categoryIcon,
-          currentInstallment: current.installmentNumber,
+          currentInstallment: latestInstallmentNumber,
           endPeriod: group.endPeriod,
-          isPaid: current.status === "paid",
+          isPaid,
           name: group.name,
           pendingAmount: group.pendingAmount,
           pendingInstallmentCount: group.pendingInstallmentCount,
           personAvatarUrl: group.personAvatarUrl,
           personName: group.personName,
           progressPercentage: roundToTwoDecimals(
-            (current.installmentNumber / group.totalInstallments) * 100,
+            (latestInstallmentNumber / group.totalInstallments) * 100,
           ),
           seriesId: group.seriesId,
           totalInstallments: group.totalInstallments,
@@ -415,10 +424,13 @@ function calculatePayoffDiscountCents(
   discount: InstallmentPayoffDiscount | undefined,
 ) {
   if (!discount) return { discountCents: 0, outOfRange: false };
-  const valueCents = moneyToCents(Math.max(discount.value, 0));
+  if (!Number.isFinite(discount.value) || discount.value < 0) {
+    return { discountCents: 0, outOfRange: true };
+  }
+  const valueCents = moneyToCents(discount.value);
   const discountCents =
     discount.type === "percentage"
-      ? Math.round((selectedCents * Math.min(Math.max(discount.value, 0), 100)) / 100)
+      ? Math.round((selectedCents * Math.min(discount.value, 100)) / 100)
       : discount.type === "payoffAmount"
         ? selectedCents - valueCents
         : valueCents;
@@ -637,6 +649,14 @@ export function resolveInstallmentAnticipationOffer(input: {
 }): ResolvedAnticipationOffer {
   const totalCents = moneyToCents(input.totalAmount);
   if (input.finalAmount !== undefined) {
+    if (!Number.isFinite(input.finalAmount) || input.finalAmount < 0) {
+      return {
+        totalAmount: centsToMoney(totalCents),
+        discount: 0,
+        finalAmount: centsToMoney(totalCents),
+        exceedsTotal: true,
+      };
+    }
     const finalCents = moneyToCents(input.finalAmount);
     if (finalCents > totalCents) {
       return {
@@ -654,7 +674,16 @@ export function resolveInstallmentAnticipationOffer(input: {
     };
   }
 
-  const discountCents = moneyToCents(input.discount ?? 0);
+  const rawDiscount = input.discount ?? 0;
+  if (!Number.isFinite(rawDiscount) || rawDiscount < 0) {
+    return {
+      totalAmount: centsToMoney(totalCents),
+      discount: 0,
+      finalAmount: centsToMoney(totalCents),
+      exceedsTotal: true,
+    };
+  }
+  const discountCents = moneyToCents(rawDiscount);
   if (discountCents > totalCents) {
     return {
       totalAmount: centsToMoney(totalCents),
@@ -1082,34 +1111,38 @@ function centsToMoney(cents: number) {
 
 function allocateCents(weights: Map<string, number>, totalCents: number) {
   if (totalCents === 0) return [];
-  const entries = [...weights.entries()].filter(([, weight]) => weight > 0);
-  const weightTotal = entries.reduce((total, [, weight]) => total + weight, 0);
-
-  let allocated = 0;
-  return entries.map(([personId, weight], index) => {
-    const amount =
-      index === entries.length - 1
-        ? totalCents - allocated
-        : Math.floor((totalCents * weight) / weightTotal);
-    allocated += amount;
-    return { personId, amount: centsToMoney(amount) };
-  });
+  return [...allocateCentsByKey(weights, totalCents).entries()].map(([personId, cents]) => ({
+    personId,
+    amount: centsToMoney(cents),
+  }));
 }
 
 function allocateCentsByKey(weights: Map<string, number>, totalCents: number) {
   const entries = [...weights.entries()].filter(([, weight]) => weight > 0);
-  if (totalCents === 0) return new Map(entries.map(([key]) => [key, 0]));
+  if (totalCents === 0 || entries.length === 0) {
+    return new Map(entries.map(([key]) => [key, 0]));
+  }
   const weightTotal = entries.reduce((total, [, weight]) => total + weight, 0);
 
-  let allocated = 0;
-  return new Map(
-    entries.map(([key, weight], index) => {
-      const amount =
-        index === entries.length - 1
-          ? totalCents - allocated
-          : Math.floor((totalCents * weight) / weightTotal);
-      allocated += amount;
-      return [key, amount];
-    }),
+  // Largest-remainder (Hamilton) allocation: every share stays within 1 cent of its exact quota
+  // and never exceeds its own weight when totalCents <= weightTotal; ties break toward the last item.
+  const allocations = entries.map(([key, weight], index) => {
+    const scaled = totalCents * weight;
+    return {
+      key,
+      index,
+      cents: Math.floor(scaled / weightTotal),
+      remainder: scaled % weightTotal,
+    };
+  });
+  const remaining = totalCents - allocations.reduce((sum, item) => sum + item.cents, 0);
+  const priority = [...allocations].sort(
+    (left, right) => right.remainder - left.remainder || right.index - left.index,
   );
+  for (let index = 0; index < remaining; index += 1) {
+    const item = priority[index] as (typeof priority)[number];
+    item.cents += 1;
+  }
+
+  return new Map(allocations.map((item) => [item.key, item.cents]));
 }

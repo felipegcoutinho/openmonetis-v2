@@ -30,9 +30,13 @@ export function isAiChatStreamingExpired(createdAt: Date, now: Date) {
 
 /** First line of the first question, shortened on a word boundary. */
 export function deriveAiChatTitle(content: string) {
-  const line = content.trim().split("\n")[0]?.replace(/\s+/g, " ") ?? "";
+  const line = content.trim().split(/\r?\n/)[0]?.replace(/\s+/g, " ").trim() ?? "";
   if (line.length <= aiChatTitleMaximumLength) return line || "Nova conversa";
-  const cut = line.slice(0, aiChatTitleMaximumLength - 1);
+  let cut = "";
+  for (const char of line) {
+    if (cut.length + char.length > aiChatTitleMaximumLength - 1) break;
+    cut += char;
+  }
   const boundary = cut.lastIndexOf(" ");
   return `${(boundary > 20 ? cut.slice(0, boundary) : cut).trimEnd()}…`;
 }

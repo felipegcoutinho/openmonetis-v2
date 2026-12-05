@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   buildDashboardAttentionItems,
+  calculateDashboardCategoryBreakdown,
+  calculateDashboardExpenseDistribution,
   compareDashboardMetric,
   getDashboardAttentionDueThroughDate,
 } from "./dashboard";
@@ -235,4 +237,66 @@ test("metric comparison bounds extreme percentages", () => {
     change: { kind: "percent", value: 999 },
     trend: "up",
   });
+});
+
+test("category breakdown and expense distribution conserve net totals under cross-group refunds", () => {
+  const breakdown = calculateDashboardCategoryBreakdown(
+    [
+      {
+        amount: -100,
+        categoryId: "cat-a",
+        categoryIcon: null,
+        categoryName: "A",
+        origin: "regular",
+        period: "2026-06",
+        personRole: "admin",
+        type: "expense",
+      },
+      {
+        amount: 40,
+        categoryId: "cat-b",
+        categoryIcon: null,
+        categoryName: "B",
+        origin: "refund",
+        period: "2026-06",
+        personRole: "admin",
+        type: "income",
+      },
+    ],
+    "2026-06",
+    "2026-05",
+  );
+  assert.equal(breakdown.expensesTotal, 60);
+  assert.equal(
+    breakdown.expenses.reduce((sum, item) => sum + Math.round(item.amount * 100), 0),
+    6000,
+  );
+  assert.ok(breakdown.expenses.every((item) => item.amount > 0 && item.percentage <= 100));
+
+  const distribution = calculateDashboardExpenseDistribution(
+    [
+      {
+        amount: -100,
+        condition: "single",
+        origin: "regular",
+        paymentMethod: "pix",
+        period: "2026-06",
+        personRole: "admin",
+        type: "expense",
+      },
+      {
+        amount: 150,
+        condition: "installment",
+        origin: "refund",
+        paymentMethod: "credit_card",
+        period: "2026-06",
+        personRole: "admin",
+        type: "income",
+      },
+    ],
+    "2026-06",
+  );
+  assert.equal(distribution.totalAmount, 0);
+  assert.deepEqual(distribution.conditions, []);
+  assert.deepEqual(distribution.paymentMethods, []);
 });

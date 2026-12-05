@@ -18,10 +18,20 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Navegação: itens inativos da barra superior usam tom mais discreto e a seção ativa ganha maior
   contraste em todos os temas.
 
+### Corrigido
+
+- Financeiro: corrigidos casos de borda em arredondamentos, faturas com estorno entre pessoas,
+  datas de fechamento, séries recorrentes e exibição de valores.
+- API: validação reforçada para datas reais, valores com até duas casas decimais, caminhos de logos
+  e avatares, `PATCH` sem campos e calendários sem dias úteis (`CALENDAR_NO_BUSINESS_DAY`).
+
 ### Notas de atualização
 
-- API: cada item de `history` em `GET /people/{id}/summary` passa a incluir `paymentMethods`;
-  clientes com validação estrita devem aceitar o novo campo.
+- API: cada item de `history` em `GET /people/{id}/summary` passa a incluir `paymentMethods`, e os
+  contratos de escrita passaram a rejeitar datas impossíveis ou com ano abaixo de `1000`, valores
+  com mais de duas casas decimais, logos/avatares fora de `/logos/`, `/avatars/` ou HTTP(S),
+  requisições `PATCH` sem campos e calendários sem dias úteis (`400 CALENDAR_NO_BUSINESS_DAY`).
+  Clientes com validação estrita devem aceitar o novo campo e respeitar essas restrições.
 
 ## [0.23.0-beta.1] - 2026-12-02
 

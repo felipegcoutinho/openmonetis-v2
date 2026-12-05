@@ -95,10 +95,22 @@ export const payoffCheckboxClassName =
   "data-checked:border-teal data-checked:bg-teal data-checked:text-background data-indeterminate:border-teal data-indeterminate:bg-teal data-indeterminate:text-background";
 export const purchaseSimulationColor = "var(--info)";
 
-/** Parses the discount typed for a purchase payoff ("12,5" or "1250.00") into a number. */
+/** Parses the discount typed for a purchase payoff ("12,5", "1.250,00" or "1250.00") into a number. */
 export function parseDiscountInput(value: string) {
-  const parsed = Number(value.replace(",", "."));
-  return Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed * 100) / 100 : 0;
+  const compact = value.trim().replace(/\s+/g, "");
+  if (!compact || /[eE]/.test(compact)) return 0;
+  let normalized: string;
+  if (compact.includes(",")) {
+    normalized = compact.replace(/\./g, "").replace(",", ".");
+  } else if (/^\d{1,3}(?:\.\d{3})+$/.test(compact)) {
+    normalized = compact.replace(/\./g, "");
+  } else {
+    normalized = compact;
+  }
+  const parsed = Number(normalized);
+  if (!Number.isFinite(parsed) || parsed <= 0 || parsed > 999_999_999.99) return 0;
+  const rounded = Math.round(parsed * 100) / 100;
+  return Number.isFinite(rounded) ? rounded : 0;
 }
 
 export function getPayoffSimulationErrorMessage(code: string | undefined) {

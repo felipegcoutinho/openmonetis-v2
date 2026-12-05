@@ -91,10 +91,11 @@ export function calculateCardCycleSpending(input: {
     });
   }
   let peakDay: { date: string; amount: number } | null = null;
-  for (const [date, amountCents] of centsByDate) {
+  for (const entry of daily) {
+    const amountCents = toCents(entry.amount);
     if (amountCents <= 0) continue;
     if (!peakDay || amountCents > toCents(peakDay.amount)) {
-      peakDay = { date, amount: fromCents(amountCents) };
+      peakDay = { date: entry.date, amount: entry.amount };
     }
   }
   return {
@@ -399,21 +400,26 @@ export function getInvoiceDates(input: {
     type: "fixedDay" as const,
     closingDay: input.closingDay ?? 1,
   };
-  const closingDate =
-    closingRule.type === "fixedDay"
-      ? createClampedDate(
-          year,
-          invoiceMonthIndex + (input.dueDay <= closingRule.closingDay ? -1 : 0),
-          closingRule.closingDay,
-        )
-      : subtractDays(cycleDueDate, closingRule.days, closingRule.mode);
+  let closingDate: Date;
+  if (closingRule.type === "fixedDay") {
+    const sameMonthClosing = createClampedDate(year, invoiceMonthIndex, closingRule.closingDay);
+    closingDate =
+      input.dueDay <= closingRule.closingDay || sameMonthClosing >= nominalDueDate
+        ? createClampedDate(year, invoiceMonthIndex - 1, closingRule.closingDay)
+        : sameMonthClosing;
+  } else {
+    closingDate = subtractDays(cycleDueDate, closingRule.days, closingRule.mode);
+  }
+
+  let effectiveClosingDate = closingRule.closingDayPurchasesNextInvoice
+    ? subtractDays(closingDate, 1, "calendarDays")
+    : closingDate;
+  if (effectiveClosingDate >= nominalDueDate) {
+    effectiveClosingDate = subtractDays(nominalDueDate, 1, "calendarDays");
+  }
 
   return {
-    closingDate: toDateString(
-      closingRule.closingDayPurchasesNextInvoice
-        ? subtractDays(closingDate, 1, "calendarDays")
-        : closingDate,
-    ),
+    closingDate: toDateString(effectiveClosingDate),
     dueDate: toDateString(nominalDueDate),
   };
 }

@@ -569,8 +569,8 @@ test("partial anticipation undo conserves discount cents and remaining responsib
       expectedDiscount: 10.01,
       remainingDiscount: 5.01,
       remainingDiscountAllocations: [
-        { personId: f.rows[0].personId, amount: 3 },
-        { personId: "guest", amount: 2.01 },
+        { personId: f.rows[0].personId, amount: 3.01 },
+        { personId: "guest", amount: 2 },
       ],
     },
   ]);

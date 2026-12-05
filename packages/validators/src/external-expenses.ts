@@ -16,7 +16,7 @@ export const ListExternalExpensesQuerySchema = z
     view: z.enum(externalExpenseStatuses).default("pending"),
     period: z
       .string()
-      .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+      .regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/)
       .optional(),
     q: z.string().trim().max(160).optional(),
     sort: z.enum(["recent", "oldest", "amountDesc", "amountAsc", "name"]).optional(),
@@ -38,7 +38,7 @@ export const ExternalExpenseSnapshotSchema = z
     name: z.string().min(1).max(160),
     amount: z.number().positive(),
     purchaseDate: z.iso.date(),
-    period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+    period: z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/),
     dueDate: z.iso.date().nullable(),
     paymentMethod: z.enum(paymentMethods),
     condition: z.enum(transactionConditions),
@@ -102,7 +102,7 @@ export const ExternalExpenseSummaryOutputSchema = z
     latestUpdatedAt: z.iso.datetime().nullable(),
     latestPeriod: z
       .string()
-      .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+      .regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/)
       .nullable(),
   })
   .openapi("ExternalExpenseSummary");

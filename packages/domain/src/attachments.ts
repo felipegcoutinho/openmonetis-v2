@@ -38,9 +38,10 @@ export function hasAllowedAttachmentSignature(mimeType: string, bytes: Uint8Arra
 }
 
 export function getAttachmentKind(mimeType: string): AttachmentKind | null {
-  if (mimeType === "application/pdf") return "pdf";
-  if (mimeType.startsWith("image/")) return "image";
-  return null;
+  if (!attachmentMimeTypes.includes(mimeType as (typeof attachmentMimeTypes)[number])) {
+    return null;
+  }
+  return mimeType === "application/pdf" ? "pdf" : "image";
 }
 
 export function normalizeAttachmentFileName(fileName: string) {
@@ -51,17 +52,18 @@ export function normalizeAttachmentFileName(fileName: string) {
     .replace(/[\\/]/g, "_")
     .replace(/\s+/g, " ")
     .trim();
-  const safeName =
-    normalized && normalized !== "." && normalized !== ".." ? normalized : "attachment";
-
-  return Array.from(safeName).slice(0, 255).join("");
+  const truncated = Array.from(normalized).slice(0, 255).join("").trim();
+  return truncated && truncated !== "." && truncated !== ".." ? truncated : "attachment";
 }
 
 function isUnsafeFileNameCharacter(character: string) {
   const codePoint = character.codePointAt(0) as number;
   return (
     codePoint <= 0x1f ||
-    codePoint === 0x7f ||
+    (codePoint >= 0x7f && codePoint <= 0x9f) ||
+    codePoint === 0x061c ||
+    codePoint === 0x200e ||
+    codePoint === 0x200f ||
     (codePoint >= 0x202a && codePoint <= 0x202e) ||
     (codePoint >= 0x2066 && codePoint <= 0x2069)
   );

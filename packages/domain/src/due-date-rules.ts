@@ -111,7 +111,7 @@ export function resolveDueDate(
   if (!(rule.weekends && weekend) && !(rule.holidays && holiday)) return unchanged;
   const calendar: BusinessCalendar = { ...version.calendar, workingWeekdays: [1, 2, 3, 4, 5] };
   const reasons: DueDateAdjustmentReason[] = [];
-  for (let offset = 0; offset <= 370; offset++) {
+  for (let offset = 0; offset <= 732; offset++) {
     const date = new Date(`${originalDueDate}T00:00:00.000Z`);
     date.setUTCDate(date.getUTCDate() + (rule.adjustment === "next" ? offset : -offset));
     const dueDate = date.toISOString().slice(0, 10);
@@ -145,6 +145,7 @@ export function matchesDueDateRule(rule: DueDateRule, input: DueDateContext) {
         (rule.scope === "all" || Boolean(input.cardId && rule.cardIds.includes(input.cardId))),
     );
   return (
+    input.target !== "invoice" &&
     isPayable(input) &&
     (rule.scope === "all" ||
       Boolean(input.transactionId && rule.transactionIds.includes(input.transactionId)) ||
@@ -178,6 +179,36 @@ export function findDueDateRuleConflicts(rules: DueDateRule[]) {
 }
 export function validateDueDateRuleConflicts(rules: DueDateRule[]) {
   if (findDueDateRuleConflicts(rules).size) throw new DueDateRuleError("DUE_DATE_RULE_CONFLICT");
+}
+
+/** Rejects calendars that leave more than 732 consecutive days without a business day. */
+export function assertDueDateCalendarHasBusinessDays(
+  calendar: BusinessCalendar,
+  referenceDate: string,
+) {
+  const effective: BusinessCalendar = { ...calendar, workingWeekdays: [1, 2, 3, 4, 5] };
+  const anchors = [referenceDate, ...calendar.holidays].sort();
+  let checkedThrough = "";
+  for (const anchor of anchors) {
+    const cursor = new Date(`${anchor}T00:00:00.000Z`);
+    if (Number.isNaN(cursor.getTime())) continue;
+    cursor.setUTCDate(cursor.getUTCDate() - 3);
+    const startIso = cursor.toISOString().slice(0, 10);
+    if (checkedThrough && startIso <= checkedThrough) continue;
+    let streak = 0;
+    for (let offset = 0; offset <= 738; offset += 1) {
+      const iso = cursor.toISOString().slice(0, 10);
+      checkedThrough = iso;
+      if (isBusinessDay(iso, effective)) {
+        streak = 0;
+        if (iso >= anchor) break;
+      } else {
+        streak += 1;
+        if (streak > 732) throw new DueDateRuleError("CALENDAR_NO_BUSINESS_DAY");
+      }
+      cursor.setUTCDate(cursor.getUTCDate() + 1);
+    }
+  }
 }
 
 export type DueDateExceptionState = {

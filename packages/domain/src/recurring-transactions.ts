@@ -33,15 +33,26 @@ export function getEffectiveRecurringEndDate(
   return recurrenceEndDate && recurrenceEndDate < endDate ? recurrenceEndDate : endDate;
 }
 
+function isDateWithinRecurringBounds(
+  rule: Pick<RecurringVersion, "endDate" | "recurrenceEndDate" | "dueDate">,
+  date: string,
+) {
+  if (rule.endDate && date > rule.endDate) return false;
+  if (rule.recurrenceEndDate) {
+    const effectiveDate = resolveRecurringDueDate(date, rule.dueDate ?? null) ?? date;
+    if (effectiveDate > rule.recurrenceEndDate) return false;
+  }
+  return true;
+}
+
 export function planRecurringTransition(
   versions: RecurringVersion[],
   action: RecurringAction,
   date: string,
 ) {
-  const applicable = versions.filter((rule) => {
-    const end = getEffectiveRecurringEndDate(rule.endDate, rule.recurrenceEndDate);
-    return rule.status !== "cancelled" && (!end || end >= date);
-  });
+  const applicable = versions.filter(
+    (rule) => rule.status !== "cancelled" && isDateWithinRecurringBounds(rule, date),
+  );
   const selected = applicable.find((rule) => rule.startDate <= date);
   if (
     !selected ||
@@ -55,7 +66,6 @@ export function planRecurringTransition(
     action === "skip" &&
     !listRecurrenceDatesInPeriod({
       ...selected,
-      endDate: getEffectiveRecurringEndDate(selected.endDate, selected.recurrenceEndDate),
       period: date.slice(0, 7),
     }).includes(date)
   )
@@ -76,11 +86,17 @@ export function planRecurringTransition(
     } = { id: rule.id };
     if (rule.startDate >= date && action !== "skip") {
       changes.status = status;
+    } else if (action === "skip" && rule.startDate === date) {
+      changes.endDate = date;
+      changes.status = "cancelled";
+      const cloneStart = shiftDate(date, 1);
+      if (isDateWithinRecurringBounds(rule, cloneStart)) {
+        changes.clone = { startDate: cloneStart, status };
+      }
     } else {
       changes.endDate = previousDate;
       const cloneStart = action === "skip" ? shiftDate(date, 1) : date;
-      const end = getEffectiveRecurringEndDate(rule.endDate, rule.recurrenceEndDate);
-      if (action !== "stop" && (!end || cloneStart <= end))
+      if (action !== "stop" && isDateWithinRecurringBounds(rule, cloneStart))
         changes.clone = { startDate: cloneStart, status };
     }
     return [changes];
@@ -92,7 +108,6 @@ export function isActiveRecurringOccurrence(rule: RecurringVersion, date: string
     rule.status === "active" &&
     listRecurrenceDatesInPeriod({
       ...rule,
-      endDate: getEffectiveRecurringEndDate(rule.endDate, rule.recurrenceEndDate),
       period: date.slice(0, 7),
     }).includes(date)
   );
@@ -108,14 +123,13 @@ export function planRecurringScheduleChange(
   const selected = versions.find((version) => version.id === selectedRuleId);
   if (!selected) throw new RecurringTransitionError();
   for (const version of versions) {
-    if (version.startDate >= occurrenceDate) continue;
+    if (version.status !== "active" || version.startDate >= occurrenceDate) continue;
     const end = getEffectiveRecurringEndDate(version.endDate, version.recurrenceEndDate);
     const lastDate = end && end < occurrenceDate ? end : shiftDate(occurrenceDate, -1);
     // All supported frequencies have at least one occurrence within thirteen months.
     for (let offset = 0; offset <= 12; offset++) {
       const dates = listRecurrenceDatesInPeriod({
         ...version,
-        endDate: end,
         period: addMonthsToPeriod(lastDate.slice(0, 7), -offset),
       }).filter((date) => date < occurrenceDate);
       if (dates.length) {
@@ -146,8 +160,12 @@ export function planRecurringScheduleChange(
     .find(
       (version) => (version.id === selectedRuleId ? boundaryDate : version.startDate) <= anchorDate,
     );
-  const targetEnd = futureVersionEnds.find((version) => version.id === target?.id)?.endDate;
-  if (!target || target.status === "cancelled" || (targetEnd && anchorDate > targetEnd))
+  const targetEnd = futureVersionEnds.find((version) => version.id === target?.id)?.endDate ?? null;
+  if (
+    !target ||
+    target.status === "cancelled" ||
+    !isDateWithinRecurringBounds({ ...target, endDate: targetEnd }, anchorDate)
+  )
     throw new RecurringTransitionError("RECURRING_SCHEDULE_OUTSIDE_RANGE");
   return {
     boundaryDate,
@@ -157,10 +175,18 @@ export function planRecurringScheduleChange(
       .filter(
         (version) =>
           version.id !== selectedRuleId &&
-          version.startDate < occurrenceDate &&
+          version.startDate < boundaryDate &&
           (!version.endDate || version.endDate >= boundaryDate),
       )
       .map((version) => ({ id: version.id, endDate: previousDate })),
+    supersededVersionIds: versions
+      .filter(
+        (version) =>
+          version.id !== selectedRuleId &&
+          version.startDate >= boundaryDate &&
+          version.startDate < occurrenceDate,
+      )
+      .map((version) => version.id),
   };
 }
 
@@ -208,7 +234,6 @@ export function buildRecurringTransactionsReport(input: {
     for (let offset = -1; offset <= recurringProjectionMonthCount; offset++) {
       for (const date of listRecurrenceDatesInPeriod({
         ...version,
-        endDate: getEffectiveRecurringEndDate(version.endDate, version.recurrenceEndDate),
         period: addMonthsToPeriod(input.period, offset),
       })) {
         const dueDate = resolveRecurringDueDate(date, version.dueDate ?? null) ?? date;
@@ -233,7 +258,6 @@ export function buildRecurringTransactionsReport(input: {
             version.startDate > input.today ? version.startDate : input.today,
             -1,
           ),
-          endDate: getEffectiveRecurringEndDate(version.endDate, version.recurrenceEndDate),
         });
         return date ? [{ version, date }] : [];
       })

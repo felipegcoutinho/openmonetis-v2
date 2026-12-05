@@ -54,7 +54,7 @@ export function assertCategoryHierarchy(input: {
   ) {
     throw new CategoryConstraintError("category_has_children");
   }
-  if (!input.parentId) return;
+  if (input.parentId === null) return;
   const parent = input.categories.find((category) => category.id === input.parentId);
   if (
     !parent ||

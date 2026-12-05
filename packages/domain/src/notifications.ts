@@ -208,7 +208,7 @@ export function buildNotifications(input: {
     );
   }
 
-  for (const budget of input.sources.budgets) {
+  for (const budget of uniqueBy(input.sources.budgets, (item) => item.id)) {
     if (budget.status === "onTrack") continue;
 
     notifications.push(
@@ -352,9 +352,9 @@ function withState<
   return {
     ...notification,
     isRead: Boolean(current?.readAt),
-    isArchived: Boolean(current?.archivedAt),
+    isArchived: notification.canArchive && Boolean(current?.archivedAt),
     readAt: current?.readAt ?? null,
-    archivedAt: current?.archivedAt ?? null,
+    archivedAt: notification.canArchive ? (current?.archivedAt ?? null) : null,
   };
 }
 
