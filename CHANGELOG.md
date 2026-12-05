@@ -7,6 +7,13 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+## [0.23.0-beta.2] - 2026-12-05
+
+Segunda pré-release beta do ciclo 0.23.0. O gráfico de evolução em Pessoas passa a detalhar os
+gastos dos últimos 6 meses por forma de pagamento, enquanto os cartões de métricas da Visão geral e
+a barra de navegação recebem refinamentos visuais e de contraste. A atualização também corrige casos
+de borda financeiros e reforça as validações dos contratos da API.
+
 ### Alterado
 
 - Pessoas: o gráfico Evolução (últimos 6 meses) agora subdivide cada barra por forma de pagamento,
