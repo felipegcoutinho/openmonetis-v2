@@ -19,12 +19,15 @@ todos.json
 /commits.md
 /deploy.md
 /cleanup.md
+/oracles.md
 /.agents/skills/openmonetis-commits/
 /.agents/skills/openmonetis-deploy/
 /.agents/skills/openmonetis-cleanup/
+/.agents/skills/openmonetis-oracles/
 /.claude/skills/openmonetis-commits
 /.claude/skills/openmonetis-deploy
 /.claude/skills/openmonetis-cleanup
+/.claude/skills/openmonetis-oracles
 
 # turbo
 .turbo

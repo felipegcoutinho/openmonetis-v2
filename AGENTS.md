@@ -224,11 +224,18 @@ escopo.
   aplicação conservadora. Esse gatilho não autoriza commit, push, tag, release ou deploy.
 - Os dois gatilhos de cleanup aceitam caminhos do repositório logo depois da frase (ex.:
   `Execute o cleanup apps/web`) para limitar o escopo da auditoria.
+- A mensagem exata e autônoma **"Execute os oracles"** ativa a skill privada
+  `$openmonetis-oracles` em modo de diagnóstico em sandbox isolado (usando
+  `@tanstack/oracles@latest` e suas skills atualizadas), sem alterar arquivos do repositório.
+- A mensagem exata e autônoma **"Execute os oracles fix"** ativa `$openmonetis-oracles` em modo de
+  diagnóstico, correção confirmada e re-auditoria, sem instalar `@tanstack/oracles` no repositório
+  nem autorizar commit, push, tag, release ou deploy. Ambos aceitam caminhos do repositório logo
+  depois da frase para limitar o escopo.
 - Menções explicativas, condicionais ou entre aspas não acionam nenhum desses fluxos.
 - Se a skill ou seu playbook estiver ausente, vazio ou ilegível, interromper e informar o usuário;
   nunca reconstruir suas instruções por suposição.
-- `commits.md`, `deploy.md`, `cleanup.md` e as três skills são privados do mantenedor, ignorados
-  pelo Git e não fazem parte da documentação pública do OpenMonetis.
+- `commits.md`, `deploy.md`, `cleanup.md`, `oracles.md` e as quatro skills são privados do
+  mantenedor, ignorados pelo Git e não fazem parte da documentação pública do OpenMonetis.
 
 ## 17. Princípio Final
 
