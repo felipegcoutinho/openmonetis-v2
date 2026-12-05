@@ -15,6 +15,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   valor por forma de pagamento no mês.
 - Visão geral: os cartões de métricas ganharam comparação com o mês anterior alinhada nas pontas e
   área de clique ampliada no atalho de lançamentos.
+- Navegação: itens inativos da barra superior usam tom mais discreto e a seção ativa ganha maior
+  contraste em todos os temas.
 
 ### Notas de atualização
 

@@ -6,14 +6,16 @@ export const headerIconButtonClassName =
 /*
  * Header item backgrounds are a tint of the foreground, never `--muted` or `--brand`: those vary
  * from near-invisible to saturated between palettes, while a foreground tint keeps the same
- * contrast against the navbar in every one. The active section is marked by its text colour.
- * A trigger keeps focus after its menu closes, so focus alone paints nothing (only keyboard focus).
+ * contrast against the navbar in every one. Inactive items recede to `muted-foreground` and the
+ * active section steps up to full `foreground` ink on the tinted pill for crisp contrast across
+ * every palette. A trigger keeps focus after its menu closes, so focus alone paints nothing (only
+ * keyboard focus).
  */
 export const desktopNavigationItemClassName =
-  "inline-flex h-8 items-center justify-center rounded-md border-0 bg-transparent px-3 text-sm font-medium text-foreground transition-colors duration-150 hover:bg-foreground/6 focus:bg-transparent hover:focus:bg-foreground/6 focus-visible:bg-foreground/6 data-open:bg-foreground/8 data-popup-open:bg-foreground/8 data-open:hover:bg-foreground/8 data-popup-open:hover:bg-foreground/8 data-open:focus:bg-foreground/8 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring motion-reduce:transition-none";
+  "inline-flex h-8 items-center justify-center rounded-md border-0 bg-transparent px-3 text-sm font-medium text-muted-foreground transition-colors duration-150 hover:bg-foreground/6 hover:text-foreground focus:bg-transparent hover:focus:bg-foreground/6 focus-visible:bg-foreground/6 focus-visible:text-foreground data-open:bg-foreground/8 data-open:text-foreground data-popup-open:bg-foreground/8 data-popup-open:text-foreground data-open:hover:bg-foreground/8 data-popup-open:hover:bg-foreground/8 data-open:focus:bg-foreground/8 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring motion-reduce:transition-none";
 
 export const desktopNavigationActiveClassName =
-  "bg-foreground/8 text-brand-strong hover:bg-foreground/8 focus:bg-foreground/8 hover:focus:bg-foreground/8";
+  "bg-foreground/8 text-foreground hover:bg-foreground/8 focus:bg-foreground/8 hover:focus:bg-foreground/8";
 
 /** Surface of every desktop navigation menu; the preview menus use it for each of their panels. */
 export const desktopNavigationPanelClassName = "material rounded-lg border shadow-menu p-1.5";
