@@ -19,9 +19,10 @@ As regras de cadastro e resumo vivem em `packages/domain/src/people.ts`:
   - atualizar `name`, `email` ou `avatarUrl` da pessoa `admin` sincroniza a tabela `user` do Better
     Auth dentro da mesma transação.
 - **Resumo financeiro (`GET /people/{id}/summary?period=YYYY-MM`):** calcula o total de despesas da
-  pessoa no mês (respeitando rateios), o histórico relativo dos últimos 6 meses e a distribuição nos
-  7 meios de pagamento, excluindo `accountBalanceAdjustment` e origens que apenas quitam gastos já
-  contabilizados (`invoicePayment`, `recordedDebtPayment`).
+  pessoa no mês (respeitando rateios), o histórico dos últimos 6 meses com a divisão por meio de
+  pagamento em cada mês e a distribuição nos 7 meios de pagamento no período selecionado, excluindo
+  `accountBalanceAdjustment` e origens que apenas quitam gastos já contabilizados (`invoicePayment`,
+  `recordedDebtPayment`).
 
 ## Acertos e cálculo de saldo por período
 

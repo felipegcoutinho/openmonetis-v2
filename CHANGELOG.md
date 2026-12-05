@@ -7,6 +7,18 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+### Alterado
+
+- Pessoas: o gráfico Evolução (últimos 6 meses) agora subdivide cada barra por forma de pagamento,
+  com legenda e detalhamento no tooltip.
+- API: cada item de `history` em `GET /people/{id}/summary` passa a incluir `paymentMethods` com o
+  valor por forma de pagamento no mês.
+
+### Notas de atualização
+
+- API: cada item de `history` em `GET /people/{id}/summary` passa a incluir `paymentMethods`;
+  clientes com validação estrita devem aceitar o novo campo.
+
 ## [0.23.0-beta.1] - 2026-12-02
 
 Primeira pré-release beta do ciclo 0.23.0. Acordos parcelados em Dívidas ganham entrada opcional,

@@ -96,7 +96,7 @@ export type PersonFinancialEntry = {
   type: TransactionType;
 };
 
-const personPaymentMethods = [
+export const personPaymentMethods = [
   "credit_card",
   "debit_card",
   "pix",
@@ -111,14 +111,62 @@ function isExcludedFromPersonExpenses(entry: Pick<PersonFinancialEntry, "origin"
   return settlesCountedSpending(entry.origin) || entry.origin === "accountBalanceAdjustment";
 }
 
+function createPaymentMethodTotals() {
+  return new Map<PersonFinancialEntry["paymentMethod"], number>(
+    personPaymentMethods.map((method) => [method, 0]),
+  );
+}
+
+function resolvePaymentMethodAmountsCents(
+  rawTotals: Map<PersonFinancialEntry["paymentMethod"], number>,
+  totalExpensesCents: number,
+) {
+  if (totalExpensesCents <= 0) {
+    return new Map<PersonFinancialEntry["paymentMethod"], number>(
+      personPaymentMethods.map((method) => [method, 0]),
+    );
+  }
+
+  const positiveEntries = personPaymentMethods.map((method) => ({
+    method,
+    cents: Math.max(0, rawTotals.get(method) ?? 0),
+  }));
+  const positiveTotalCents = positiveEntries.reduce((sum, item) => sum + item.cents, 0);
+  if (positiveTotalCents <= totalExpensesCents) {
+    return new Map(positiveEntries.map((item) => [item.method, item.cents]));
+  }
+
+  // When a net refund in one payment method reduces another method's spending, allocate the net
+  // month total proportionally across positive methods so parts conserve the total and stay <= 100%.
+  const withShares = positiveEntries.map((item, index) => {
+    const numerator = item.cents * totalExpensesCents;
+    return {
+      method: item.method,
+      index,
+      base: Math.floor(numerator / positiveTotalCents),
+      remainder: numerator % positiveTotalCents,
+    };
+  });
+  let remaining = totalExpensesCents - withShares.reduce((sum, item) => sum + item.base, 0);
+  const byRemainder = [...withShares].sort(
+    (left, right) => right.remainder - left.remainder || left.index - right.index,
+  );
+  for (const item of byRemainder) {
+    if (remaining <= 0) break;
+    item.base += 1;
+    remaining -= 1;
+  }
+  return new Map(withShares.map((item) => [item.method, item.base]));
+}
+
 export function calculatePersonFinancialSummary(
   entries: PersonFinancialEntry[],
   periods: string[],
   selectedPeriod: string,
 ) {
   const expensesByPeriod = new Map(periods.map((period) => [period, 0]));
-  const paymentMethodTotals = new Map<PersonFinancialEntry["paymentMethod"], number>(
-    personPaymentMethods.map((method) => [method, 0]),
+  const paymentMethodsByPeriod = new Map(
+    periods.map((period) => [period, createPaymentMethodTotals()]),
   );
   for (const entry of entries) {
     if (isExcludedFromPersonExpenses(entry)) continue;
@@ -126,15 +174,20 @@ export function calculatePersonFinancialSummary(
     if (amount === 0 || !expensesByPeriod.has(entry.period)) continue;
     expensesByPeriod.set(entry.period, (expensesByPeriod.get(entry.period) as number) + amount);
 
-    if (entry.period === selectedPeriod && paymentMethodTotals.has(entry.paymentMethod)) {
-      paymentMethodTotals.set(
+    const periodPaymentMethods = paymentMethodsByPeriod.get(entry.period);
+    if (periodPaymentMethods?.has(entry.paymentMethod)) {
+      periodPaymentMethods.set(
         entry.paymentMethod,
-        (paymentMethodTotals.get(entry.paymentMethod) as number) + amount,
+        (periodPaymentMethods.get(entry.paymentMethod) as number) + amount,
       );
     }
   }
 
   const totalExpensesCents = Math.max(0, expensesByPeriod.get(selectedPeriod) ?? 0);
+  const selectedPaymentMethodTotals = resolvePaymentMethodAmountsCents(
+    paymentMethodsByPeriod.get(selectedPeriod) ?? createPaymentMethodTotals(),
+    totalExpensesCents,
+  );
   const highestHistoryCents = Math.max(0, ...expensesByPeriod.values());
 
   return {
@@ -142,15 +195,23 @@ export function calculatePersonFinancialSummary(
     totalExpenses: totalExpensesCents / 100,
     history: periods.map((period) => {
       const expensesCents = Math.max(0, expensesByPeriod.get(period) as number);
+      const periodPaymentMethodTotals = resolvePaymentMethodAmountsCents(
+        paymentMethodsByPeriod.get(period) ?? createPaymentMethodTotals(),
+        expensesCents,
+      );
       return {
         period,
         expenses: expensesCents / 100,
         percentage:
           highestHistoryCents > 0 ? Math.round((expensesCents / highestHistoryCents) * 100) : 0,
+        paymentMethods: personPaymentMethods.map((paymentMethod) => ({
+          paymentMethod,
+          amount: (periodPaymentMethodTotals.get(paymentMethod) as number) / 100,
+        })),
       };
     }),
     paymentMethods: personPaymentMethods.map((paymentMethod) => {
-      const amountCents = Math.max(0, paymentMethodTotals.get(paymentMethod) as number);
+      const amountCents = selectedPaymentMethodTotals.get(paymentMethod) as number;
       return {
         paymentMethod,
         amount: amountCents / 100,

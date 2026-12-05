@@ -93,11 +93,64 @@ test("a person summary totals the month's expenses and its history in cents", ()
 
   assert.equal(summary.period, "2026-11");
   assert.equal(summary.totalExpenses, 0.3);
-  assert.deepEqual(summary.history, [
-    { period: "2026-09", expenses: 0, percentage: 0 },
-    { period: "2026-10", expenses: 50, percentage: 100 },
-    { period: "2026-11", expenses: 0.3, percentage: 1 },
-  ]);
+  assert.deepEqual(
+    summary.history.map(({ period, expenses, percentage }) => ({ period, expenses, percentage })),
+    [
+      { period: "2026-09", expenses: 0, percentage: 0 },
+      { period: "2026-10", expenses: 50, percentage: 100 },
+      { period: "2026-11", expenses: 0.3, percentage: 1 },
+    ],
+  );
+  assert.deepEqual(
+    summary.history.map((month) => ({
+      period: month.period,
+      nonZeroMethods: month.paymentMethods.filter((item) => item.amount > 0),
+    })),
+    [
+      { period: "2026-09", nonZeroMethods: [] },
+      { period: "2026-10", nonZeroMethods: [{ paymentMethod: "pix", amount: 50 }] },
+      { period: "2026-11", nonZeroMethods: [{ paymentMethod: "pix", amount: 0.3 }] },
+    ],
+  );
+});
+
+test("a person summary splits every history month by payment method without negatives", () => {
+  const summary = calculatePersonFinancialSummary(
+    [
+      entry({ amount: -120, paymentMethod: "credit_card", period: "2026-09" }),
+      entry({ amount: -80, paymentMethod: "boleto", period: "2026-09" }),
+      entry({
+        amount: 50,
+        origin: "refund",
+        type: "income",
+        paymentMethod: "pix",
+        period: "2026-10",
+      }),
+      entry({ amount: -300, paymentMethod: "credit_card", period: "2026-11" }),
+      entry({ amount: -50, paymentMethod: "boleto", period: "2026-11" }),
+      entry({ amount: -25, paymentMethod: "pix", period: "2026-11" }),
+    ],
+    periods,
+    "2026-11",
+  );
+
+  assert.equal(summary.history[0]?.paymentMethods.length, 7);
+  assert.deepEqual(
+    summary.history[0]?.paymentMethods.filter((item) => item.amount > 0),
+    [
+      { paymentMethod: "credit_card", amount: 120 },
+      { paymentMethod: "boleto", amount: 80 },
+    ],
+  );
+  assert.ok(summary.history[1]?.paymentMethods.every((item) => item.amount === 0));
+  assert.deepEqual(
+    summary.history[2]?.paymentMethods.filter((item) => item.amount > 0),
+    [
+      { paymentMethod: "credit_card", amount: 300 },
+      { paymentMethod: "pix", amount: 25 },
+      { paymentMethod: "boleto", amount: 50 },
+    ],
+  );
 });
 
 test("a person summary leaves out invoice and debt payments, balance adjustments and other periods", () => {
@@ -169,5 +222,30 @@ test("a person summary splits the selected month by payment method with one deci
       ["credit_card", 200, 66.7],
       ["pix", 100, 33.3],
     ],
+  );
+});
+
+test("cross-method refunds keep payment-method amounts conserving totalExpenses and percentages <= 100", () => {
+  const summary = calculatePersonFinancialSummary(
+    [
+      entry({ amount: -100, paymentMethod: "pix" }),
+      entry({ amount: 50, origin: "refund", type: "income", paymentMethod: "credit_card" }),
+    ],
+    periods,
+    "2026-11",
+  );
+
+  assert.equal(summary.totalExpenses, 50);
+  const methodSum = summary.paymentMethods.reduce((sum, item) => sum + item.amount, 0);
+  assert.equal(methodSum, 50);
+  assert.ok(summary.paymentMethods.every((item) => item.percentage >= 0 && item.percentage <= 100));
+  assert.deepEqual(
+    summary.paymentMethods.filter((item) => item.amount > 0),
+    [{ paymentMethod: "pix", amount: 50, percentage: 100 }],
+  );
+  const latestHistory = summary.history.at(-1);
+  assert.equal(
+    latestHistory?.paymentMethods.reduce((sum, item) => sum + item.amount, 0),
+    latestHistory?.expenses,
   );
 });

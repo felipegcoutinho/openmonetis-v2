@@ -9,8 +9,23 @@ export const maximumPersonAvatarDataUrlLength =
 
 const personAvatarDataUrlPattern = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
 
+function hasControlCharacter(value: string) {
+  return Array.from(value).some((character) => {
+    const codePoint = character.codePointAt(0) as number;
+    return codePoint <= 0x1f || codePoint === 0x7f;
+  });
+}
+
 function isAcceptedPersonAvatar(value: string) {
-  if (value.startsWith("/avatars/")) return value.length <= 255;
+  if (value.startsWith("/avatars/")) {
+    return (
+      value.length > "/avatars/".length &&
+      value.length <= 255 &&
+      !value.includes("..") &&
+      !value.includes("\\") &&
+      !hasControlCharacter(value)
+    );
+  }
 
   if (personAvatarDataUrlPattern.test(value)) {
     const encodedValue = value.slice(value.indexOf(",") + 1);
@@ -49,7 +64,10 @@ export const CreatePersonInputSchema = z
 export const ReplacePersonInputSchema = CreatePersonInputSchema.openapi("ReplacePersonInput");
 export const UpdatePersonInputSchema = CreatePersonInputSchema.partial()
   .extend({ status: PersonStatusSchema.optional() })
-  .refine((input) => Object.keys(input).length > 0, "Provide at least one field to update")
+  .refine(
+    (input) => Object.values(input).some((value) => value !== undefined),
+    "Provide at least one field to update",
+  )
   .openapi("UpdatePersonInput");
 export const PersonParamsSchema = z
   .object({ id: z.uuid().openapi({ param: { name: "id", in: "path" } }) })
@@ -58,10 +76,19 @@ export const PersonSummaryQuerySchema = z
   .object({
     period: z
       .string()
-      .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+      .regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/)
       .openapi({ param: { name: "period", in: "query" }, example: "2026-07" }),
   })
   .openapi("PersonSummaryQuery");
+const PersonPaymentMethodSchema = z.enum([
+  "credit_card",
+  "debit_card",
+  "pix",
+  "cash",
+  "boleto",
+  "benefits",
+  "bank_transfer",
+]);
 export const PersonFinancialSummaryOutputSchema = z
   .object({
     period: z.string(),
@@ -72,20 +99,18 @@ export const PersonFinancialSummaryOutputSchema = z
           period: z.string(),
           expenses: z.number(),
           percentage: z.number().min(0).max(100),
+          paymentMethods: z.array(
+            z.object({
+              paymentMethod: PersonPaymentMethodSchema,
+              amount: z.number().nonnegative(),
+            }),
+          ),
         }),
       )
       .length(6),
     paymentMethods: z.array(
       z.object({
-        paymentMethod: z.enum([
-          "credit_card",
-          "debit_card",
-          "pix",
-          "cash",
-          "boleto",
-          "benefits",
-          "bank_transfer",
-        ]),
+        paymentMethod: PersonPaymentMethodSchema,
         amount: z.number(),
         percentage: z.number().min(0).max(100),
       }),

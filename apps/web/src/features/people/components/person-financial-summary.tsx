@@ -9,27 +9,25 @@ import {
   ReceiptText,
   Ticket,
 } from "lucide-react";
-import { Bar, BarChart, CartesianGrid, LabelList, XAxis } from "recharts";
+import { Bar, BarChart, type BarShapeProps, CartesianGrid, Rectangle, XAxis } from "recharts";
+import { ChartLegendMarker } from "@/components/chart-legend-marker";
 import { MoneyValue } from "@/components/money-value";
 import { usePrivacyMode } from "@/components/privacy-provider";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  type ChartConfig,
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-} from "@/components/ui/chart";
+import { type ChartConfig, ChartContainer, ChartTooltip } from "@/components/ui/chart";
 import { Progress } from "@/components/ui/progress";
 import { formatPeriod } from "@/lib/period-presentation";
 import { cn } from "@/lib/utils";
-import { formatPersonHistoryPeriod, personPaymentMethodLabels } from "../people.presentation";
+import {
+  buildPersonHistoryChartData,
+  formatPersonHistoryPeriod,
+  isTopPersonHistorySegment,
+  type PersonHistoryChartRow,
+  personPaymentMethodChartColors,
+  personPaymentMethodLabels,
+} from "../people.presentation";
 
-const historyChartConfig = {
-  expenses: {
-    label: "Despesas",
-    color: "var(--chart-1)",
-  },
-} satisfies ChartConfig;
+const TOP_BAR_RADIUS: [number, number, number, number] = [6, 6, 0, 0];
 
 const compactCurrencyFormatter = new Intl.NumberFormat("pt-BR", {
   style: "currency",
@@ -128,6 +126,16 @@ function MonthlyTotalsCard({ data }: { data: PersonFinancialSummaryOutput }) {
 
 function HistoryCard({ data }: { data: PersonFinancialSummaryOutput }) {
   const { isPrivacyModeEnabled } = usePrivacyMode();
+  const { rows, activePaymentMethods } = buildPersonHistoryChartData(data.history);
+  const historyChartConfig = Object.fromEntries(
+    activePaymentMethods.map((method) => [
+      method,
+      {
+        label: personPaymentMethodLabels[method],
+        color: personPaymentMethodChartColors[method],
+      },
+    ]),
+  ) satisfies ChartConfig;
 
   return (
     <Card className="h-full">
@@ -136,20 +144,22 @@ function HistoryCard({ data }: { data: PersonFinancialSummaryOutput }) {
           <ChartNoAxesCombined aria-hidden="true" className="size-4 text-brand-strong" />
           Evolução (últimos 6 meses)
         </CardTitle>
-        <p className="text-muted-foreground text-xs">Despesas mensais desta pessoa</p>
+        <p className="text-muted-foreground text-xs">
+          Despesas mensais desta pessoa por forma de pagamento
+        </p>
       </CardHeader>
-      <CardContent className="flex flex-1 px-2 sm:px-6">
+      <CardContent className="flex flex-1 flex-col px-2 sm:px-6">
         <ChartContainer
-          aria-label="Evolução das despesas nos últimos seis meses"
+          aria-label="Evolução das despesas nos últimos seis meses por forma de pagamento"
           className={cn(
-            "h-full min-h-64 w-full aspect-auto transition-[filter]",
+            "min-h-64 w-full flex-1 aspect-auto transition-[filter]",
             isPrivacyModeEnabled && "pointer-events-none blur-sm select-none",
           )}
           config={historyChartConfig}
         >
           <BarChart
             accessibilityLayer
-            data={data.history}
+            data={rows}
             margin={{ top: 28, right: 8, left: 8, bottom: 0 }}
           >
             <CartesianGrid vertical={false} />
@@ -161,29 +171,96 @@ function HistoryCard({ data }: { data: PersonFinancialSummaryOutput }) {
               tickMargin={8}
             />
             <ChartTooltip
-              content={
-                <ChartTooltipContent
-                  labelFormatter={(value) => formatPeriod(String(value))}
-                  formatter={(value) => (
-                    <div className="flex min-w-40 items-center justify-between gap-5">
-                      <span className="text-muted-foreground">Despesas</span>
-                      <MoneyValue amount={Number(value)} className="font-medium" />
-                    </div>
-                  )}
-                />
-              }
-              cursor={false}
+              content={({ active, payload }) => {
+                const row = payload?.[0]?.payload as PersonHistoryChartRow | undefined;
+                if (!active || !row) return null;
+                const breakdown = activePaymentMethods.filter((method) => row[method] > 0);
+                return (
+                  <div className="grid min-w-48 gap-1.5 rounded-lg border border-border/50 bg-background px-2.5 py-1.5 text-xs shadow-xl">
+                    <p className="font-medium">{formatPeriod(row.period)}</p>
+                    {breakdown.length > 0 ? (
+                      <div className="grid gap-1">
+                        {breakdown.map((method) => (
+                          <div className="flex items-center justify-between gap-4" key={method}>
+                            <span className="flex items-center gap-2 text-muted-foreground">
+                              <ChartLegendMarker color={personPaymentMethodChartColors[method]} />
+                              {personPaymentMethodLabels[method]}
+                            </span>
+                            <MoneyValue amount={row[method]} className="font-medium" />
+                          </div>
+                        ))}
+                        {breakdown.length > 1 ? (
+                          <div className="mt-0.5 flex items-center justify-between gap-4 border-t pt-1 font-medium">
+                            <span>Total do mês</span>
+                            <MoneyValue amount={row.expenses} />
+                          </div>
+                        ) : null}
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-between gap-4">
+                        <span className="text-muted-foreground">Despesas</span>
+                        <MoneyValue amount={row.expenses} className="font-medium" />
+                      </div>
+                    )}
+                  </div>
+                );
+              }}
+              cursor={{ fill: "var(--muted)", opacity: 0.4 }}
             />
-            <Bar dataKey="expenses" fill="var(--color-expenses)" radius={[6, 6, 0, 0]}>
-              <LabelList
-                className="fill-muted-foreground text-2xs"
-                dataKey="expenses"
-                formatter={(value: unknown) => compactCurrencyFormatter.format(Number(value))}
-                position="top"
+            {activePaymentMethods.map((method, index) => (
+              <Bar
+                dataKey={method}
+                fill={`var(--color-${method})`}
+                key={method}
+                shape={(props: BarShapeProps) => {
+                  const row = props.payload as PersonHistoryChartRow;
+                  const isTop = isTopPersonHistorySegment(row, activePaymentMethods, index);
+                  const radius = isTop ? TOP_BAR_RADIUS : 0;
+                  const showTotalLabel =
+                    isTop &&
+                    row.expenses > 0 &&
+                    typeof props.x === "number" &&
+                    typeof props.y === "number" &&
+                    typeof props.width === "number";
+
+                  return (
+                    <g>
+                      <Rectangle {...props} radius={radius} />
+                      {showTotalLabel ? (
+                        <text
+                          className="fill-muted-foreground text-2xs"
+                          dominantBaseline="auto"
+                          textAnchor="middle"
+                          x={props.x + props.width / 2}
+                          y={props.y - 6}
+                        >
+                          {compactCurrencyFormatter.format(row.expenses)}
+                        </text>
+                      ) : null}
+                    </g>
+                  );
+                }}
+                stackId="expenses"
               />
-            </Bar>
+            ))}
           </BarChart>
         </ChartContainer>
+        {activePaymentMethods.length > 0 ? (
+          <div
+            aria-hidden="true"
+            className={cn(
+              "mt-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-muted-foreground text-xs",
+              isPrivacyModeEnabled && "blur-sm select-none",
+            )}
+          >
+            {activePaymentMethods.map((method) => (
+              <span className="flex items-center gap-1.5" key={method}>
+                <ChartLegendMarker color={personPaymentMethodChartColors[method]} />
+                {personPaymentMethodLabels[method]}
+              </span>
+            ))}
+          </div>
+        ) : null}
         {isPrivacyModeEnabled ? (
           <span className="sr-only">Gráfico oculto pelo modo privacidade.</span>
         ) : null}

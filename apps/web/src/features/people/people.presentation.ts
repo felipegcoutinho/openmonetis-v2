@@ -5,7 +5,8 @@ import {
   type PersonOutput,
 } from "@openmonetis/validators/people";
 
-type PersonPaymentMethod = PersonFinancialSummaryOutput["paymentMethods"][number]["paymentMethod"];
+export type PersonPaymentMethod =
+  PersonFinancialSummaryOutput["paymentMethods"][number]["paymentMethod"];
 
 export const personRoleLabels: Record<PersonOutput["role"], string> = {
   admin: "Você",
@@ -34,6 +35,63 @@ export const personPaymentMethodLabels: Record<PersonPaymentMethod, string> = {
   benefits: "Benefícios",
   bank_transfer: "Transf. bancária",
 };
+
+export const personPaymentMethodChartOrder: readonly PersonPaymentMethod[] = [
+  "credit_card",
+  "boleto",
+  "pix",
+  "debit_card",
+  "bank_transfer",
+  "cash",
+  "benefits",
+];
+
+export const personPaymentMethodChartColors: Record<PersonPaymentMethod, string> = {
+  credit_card: "var(--chart-1)",
+  boleto: "var(--chart-2)",
+  pix: "var(--chart-3)",
+  debit_card: "var(--chart-4)",
+  bank_transfer: "var(--chart-5)",
+  cash: "var(--teal)",
+  benefits: "color-mix(in oklch, var(--chart-1) 60%, var(--foreground))",
+};
+
+export type PersonHistoryChartRow = {
+  period: string;
+  expenses: number;
+} & Record<PersonPaymentMethod, number>;
+
+export function buildPersonHistoryChartData(history: PersonFinancialSummaryOutput["history"]) {
+  const rows: PersonHistoryChartRow[] = history.map((item) => {
+    const amounts = Object.fromEntries(
+      personPaymentMethodChartOrder.map((method) => [method, 0]),
+    ) as Record<PersonPaymentMethod, number>;
+    for (const paymentMethod of item.paymentMethods) {
+      amounts[paymentMethod.paymentMethod] = paymentMethod.amount;
+    }
+    return {
+      period: item.period,
+      expenses: item.expenses,
+      ...amounts,
+    };
+  });
+
+  const activePaymentMethods = personPaymentMethodChartOrder.filter((method) =>
+    rows.some((row) => row[method] > 0),
+  );
+
+  return { rows, activePaymentMethods };
+}
+
+export function isTopPersonHistorySegment(
+  row: PersonHistoryChartRow,
+  activeMethods: readonly PersonPaymentMethod[],
+  index: number,
+) {
+  const method = activeMethods[index];
+  if (!method || row[method] <= 0) return false;
+  return activeMethods.slice(index + 1).every((nextMethod) => row[nextMethod] <= 0);
+}
 
 export function formatPersonHistoryPeriod(period: string) {
   return formatDateInBrazil(periodToSafeInstant(period), { month: "short" }).replace(".", "");

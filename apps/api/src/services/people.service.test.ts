@@ -135,6 +135,12 @@ test("financial summary uses the person's allocation instead of the full transac
 
   assert.equal(summary.totalExpenses, 40);
   assert.equal(summary.paymentMethods.find((item) => item.paymentMethod === "boleto")?.amount, 40);
+  assert.equal(
+    summary.history
+      .find((item) => item.period === "2026-08")
+      ?.paymentMethods.find((item) => item.paymentMethod === "boleto")?.amount,
+    40,
+  );
 });
 
 test("financial summary includes every payment method even when it has no expenses", () => {
