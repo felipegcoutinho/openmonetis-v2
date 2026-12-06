@@ -7,12 +7,13 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
-## [0.23.0-beta.3] - 2026-12-06
+## [0.23.0] - 2026-12-06
 
-Terceira pré-release beta do ciclo 0.23.0. Introduz a Regra 50/30/20 com página dedicada,
-classificação opcional e filtro em Lançamentos, além de widget configurável no Painel mensal.
-A atualização também traz a grade adaptativa sem espaços vazios na Visão geral, o card Precisa de
-atenção mais limpo e barras de progresso padronizadas em todo o aplicativo.
+Chega a Regra 50/30/20 com página dedicada, classificação em Lançamentos e widget no Painel mensal,
+além de acordos parcelados mais completos em Dívidas com entrada opcional, edição individual de
+parcelas e integração ao fluxo de caixa. A versão também aprimora Despesas parceladas e a evolução
+por forma de pagamento em Pessoas, refina o painel e a barra de navegação e corrige casos de borda
+em Orçamentos, domínio e contratos da API.
 
 ### Adicionado
 
@@ -20,35 +21,21 @@ atenção mais limpo e barras de progresso padronizadas em todo o aplicativo.
   personalizáveis, triagem rápida, evolução de 6 meses e widget no Painel mensal.
 - Lançamentos: classificação opcional na regra 50/30/20 em despesas, parcelas, recorrências e
   transferências, com sugestões, filtro dedicado e classificação em lote.
+- Dívidas: acordos parcelados aceitam entrada opcional e edição individual de valor e vencimento
+  das parcelas em aberto (#11, @asventura96).
+- Dívidas: parcelas pendentes de acordos passam a integrar Lançamentos, Contas a pagar, Calendário,
+  Visão geral, Compromissos, Orçamentos e Distribuição (#11, @asventura96).
+- Despesas parceladas: a antecipação de parcelas no cartão passa a aceitar o valor final informado
+  pelo banco, calculando automaticamente o desconto como ajuste na fatura.
+- Despesas parceladas: nova opção Ocultar quitadas na lista de compras parceladas.
 - API: rotas `/budget-rule`, `/budget-rule/settings`, `/budget-rule/classify`,
   `PATCH /transactions/bulk/budget-bucket` e filtro `budgetBucket` em `/transactions`. Migration
   `0043_budget_rule`.
-
-### Alterado
-
-- Visão geral: grade de widgets agora se adapta sem deixar espaços vazios, o card Precisa de
-  atenção recebeu acabamento neutro mais limpo e Contas a pagar e Faturas exibem datas relativas
-  de pagamento e o status Tudo certo.
-- Interface: barras de progresso padronizadas na mesma altura em todo o aplicativo e percentual de
-  orçamentos movido para o lado da categoria no widget do painel.
-
-### Notas de atualização
-
-- Banco: a migration `0043_budget_rule` cria o enum `budget_bucket`, a tabela
-  `budget_rule_settings` e a coluna opcional `budget_bucket` em `transactions` e
-  `recurring_transaction_rules`. Faça backup antes de atualizar e acompanhe
-  `docker compose logs migrator`.
-- API: adicionadas as rotas autenticadas `/budget-rule`, `/budget-rule/settings`,
-  `/budget-rule/classify` e `PATCH /transactions/bulk/budget-bucket`, além do campo opcional
-  `budgetBucket` em lançamentos e do filtro `budgetBucket` em `GET /transactions` e
-  `GET /transactions/export`. Clientes com validação estrita devem aceitar o novo campo.
-
-## [0.23.0-beta.2] - 2026-12-05
-
-Segunda pré-release beta do ciclo 0.23.0. O gráfico de evolução em Pessoas passa a detalhar os
-gastos dos últimos 6 meses por forma de pagamento, enquanto os cartões de métricas da Visão geral e
-a barra de navegação recebem refinamentos visuais e de contraste. A atualização também corrige casos
-de borda financeiros e reforça as validações dos contratos da API.
+- API: `PATCH /debts/{id}/agreement/installments`, entrada e parcelas em `POST /debts/{id}/agreement`,
+  `isDownPayment` e campos de dívida em `/bills`. Migration `0042_debt_agreement_installments`.
+- API: `finalAmount` alternativo a `discount` em
+  `POST /reports/installments/{seriesId}/anticipations`, e `originalEndPeriod` e `originalPeriod`
+  em `GET /reports/installments`.
 
 ### Alterado
 
@@ -56,51 +43,15 @@ de borda financeiros e reforça as validações dos contratos da API.
   com legenda e detalhamento no tooltip.
 - API: cada item de `history` em `GET /people/{id}/summary` passa a incluir `paymentMethods` com o
   valor por forma de pagamento no mês.
+- Visão geral: grade de widgets agora se adapta sem deixar espaços vazios, o card Precisa de
+  atenção recebeu acabamento neutro mais limpo e Contas a pagar e Faturas exibem datas relativas
+  de pagamento e o status Tudo certo.
 - Visão geral: os cartões de métricas ganharam comparação com o mês anterior alinhada nas pontas e
   área de clique ampliada no atalho de lançamentos.
 - Navegação: itens inativos da barra superior usam tom mais discreto e a seção ativa ganha maior
   contraste em todos os temas.
-
-### Corrigido
-
-- Financeiro: corrigidos casos de borda em arredondamentos, faturas com estorno entre pessoas,
-  datas de fechamento, séries recorrentes e exibição de valores.
-- API: validação reforçada para datas reais, valores com até duas casas decimais, caminhos de logos
-  e avatares, `PATCH` sem campos e calendários sem dias úteis (`CALENDAR_NO_BUSINESS_DAY`).
-
-### Notas de atualização
-
-- API: cada item de `history` em `GET /people/{id}/summary` passa a incluir `paymentMethods`, e os
-  contratos de escrita passaram a rejeitar datas impossíveis ou com ano abaixo de `1000`, valores
-  com mais de duas casas decimais, logos/avatares fora de `/logos/`, `/avatars/` ou HTTP(S),
-  requisições `PATCH` sem campos e calendários sem dias úteis (`400 CALENDAR_NO_BUSINESS_DAY`).
-  Clientes com validação estrita devem aceitar o novo campo e respeitar essas restrições.
-
-## [0.23.0-beta.1] - 2026-12-02
-
-Primeira pré-release beta do ciclo 0.23.0. Acordos parcelados em Dívidas ganham entrada opcional,
-edição individual de parcelas em aberto e integração com o fluxo de caixa, enquanto Despesas
-parceladas passam a aceitar o valor final na antecipação, exibir o término real e filtrar compras
-quitadas. A versão também corrige a soma de subcategorias em Orçamentos e o isolamento dos avisos
-de atualização no canal beta.
-
-### Adicionado
-
-- Dívidas: acordos parcelados aceitam entrada opcional e edição individual de valor e vencimento
-  das parcelas em aberto (#11, @asventura96).
-- Dívidas: parcelas pendentes de acordos passam a integrar Lançamentos, Contas a pagar, Calendário,
-  Visão geral, Compromissos, Orçamentos e Distribuição (#11, @asventura96).
-- API: `PATCH /debts/{id}/agreement/installments`, entrada e parcelas em `POST /debts/{id}/agreement`,
-  `isDownPayment` e campos de dívida em `/bills`. Migration `0042_debt_agreement_installments`.
-- Despesas parceladas: a antecipação de parcelas no cartão passa a aceitar o valor final informado
-  pelo banco, calculando automaticamente o desconto como ajuste na fatura.
-- Despesas parceladas: nova opção Ocultar quitadas na lista de compras parceladas.
-- API: `finalAmount` alternativo a `discount` em
-  `POST /reports/installments/{seriesId}/anticipations`, e `originalEndPeriod` e `originalPeriod`
-  em `GET /reports/installments`.
-
-### Alterado
-
+- Interface: barras de progresso padronizadas na mesma altura em todo o aplicativo e percentual de
+  orçamentos movido para o lado da categoria no widget do painel.
 - Despesas parceladas: compras antecipadas exibem o término real com o prazo original riscado e
   sinalizam cada parcela antecipada nos detalhes.
 - Despesas parceladas: a simulação de quitação considera apenas parcelas futuras e o selo Quitada
@@ -110,6 +61,10 @@ de atualização no canal beta.
 
 - Orçamentos: limites em categorias principais passam a somar gastos das subcategorias, tirá-las
   de Categorias sem limite e deduplicar sublimites no resumo (#10, @polkorny).
+- Financeiro: corrigidos casos de borda em arredondamentos, faturas com estorno entre pessoas,
+  datas de fechamento, séries recorrentes e exibição de valores.
+- API: validação reforçada para datas reais, valores com até duas casas decimais, caminhos de logos
+  e avatares, `PATCH` sem campos e calendários sem dias úteis (`CALENDAR_NO_BUSINESS_DAY`).
 - Novidades: instalações no canal beta passam a avisar apenas sobre pré-releases beta posteriores,
   ignorando versões estáveis.
 - Novidades: botão Ver notas completas no aviso de atualização agora fica alinhado à direita do
@@ -117,17 +72,24 @@ de atualização no canal beta.
 
 ### Notas de atualização
 
-- Banco: a migration `0042_debt_agreement_installments` cria `debt_agreement_installments` e
-  preenche automaticamente as parcelas dos acordos já cadastrados. Faça backup do PostgreSQL antes
-  de atualizar e acompanhe `docker compose logs migrator`; desfazer a migration exige restaurar o
-  backup anterior.
-- API: `GET /reports/installments` inclui `originalEndPeriod` e `originalPeriod`,
-  `POST /reports/installments/{seriesId}/anticipations` aceita `finalAmount` ou `discount` e
-  `POST /reports/installments/payoff-simulations` recusa parcelas vencidas ou do mês atual
-  (`400 installment_payoff_invalid_selection`); `PATCH /debts/{id}/agreement/installments` edita
-  parcelas em aberto, `POST /debts/{id}/agreement` aceita `downPaymentAmount`, `downPaymentDueDate`
-  e `installments`, itens de acordo incluem `isDownPayment` e entrada `0`, e `/bills` inclui campos
-  opcionais de dívida. Clientes com validação estrita devem aceitar os novos campos e regras.
+- Banco: as migrations `0042_debt_agreement_installments` (cria `debt_agreement_installments` e
+  preenche automaticamente as parcelas dos acordos já cadastrados) e `0043_budget_rule` (cria o
+  enum `budget_bucket`, a tabela `budget_rule_settings` e a coluna opcional `budget_bucket` em
+  `transactions` e `recurring_transaction_rules`) são aplicadas na inicialização. Faça backup do
+  PostgreSQL antes de atualizar e acompanhe `docker compose logs migrator`; desfazer as migrations
+  exige restaurar o backup anterior.
+- API: adicionadas `/budget-rule`, `/budget-rule/settings`, `/budget-rule/classify`,
+  `PATCH /transactions/bulk/budget-bucket` e `PATCH /debts/{id}/agreement/installments`; incluídos
+  `budgetBucket` em lançamentos e filtros de `GET /transactions` e `GET /transactions/export`,
+  `paymentMethods` em `GET /people/{id}/summary`, `originalEndPeriod` e `originalPeriod` em
+  `GET /reports/installments`, `finalAmount` em `POST /reports/installments/{seriesId}/anticipations`,
+  `downPaymentAmount`, `downPaymentDueDate`, `installments` e `isDownPayment` em acordos de dívidas
+  e campos opcionais de dívida em `/bills`. Contratos de escrita passaram a recusar parcelas
+  vencidas ou do mês atual em `POST /reports/installments/payoff-simulations`
+  (`400 installment_payoff_invalid_selection`), datas impossíveis ou com ano abaixo de `1000`,
+  valores com mais de duas casas decimais, logos/avatares fora de `/logos/`, `/avatars/` ou
+  HTTP(S), `PATCH` sem campos e calendários sem dias úteis (`400 CALENDAR_NO_BUSINESS_DAY`).
+  Clientes com validação estrita devem aceitar os novos campos e respeitar essas restrições.
 
 ## [0.22.0] - 2026-11-29
 
@@ -1957,7 +1919,8 @@ API-first, com cliente web em PT-BR, domínio financeiro isolado e implantação
 - Backup e restauração definidos como operações de infraestrutura, cobrindo PostgreSQL, objetos do
   storage e segredos da implantação.
 
-[Unreleased]: https://github.com/felipegcoutinho/openmonetis-v2/compare/v0.22.0...HEAD
+[Unreleased]: https://github.com/felipegcoutinho/openmonetis-v2/compare/v0.23.0...HEAD
+[0.23.0]: https://github.com/felipegcoutinho/openmonetis-v2/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/felipegcoutinho/openmonetis-v2/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/felipegcoutinho/openmonetis-v2/compare/v0.20.1...v0.21.0
 [0.20.1]: https://github.com/felipegcoutinho/openmonetis-v2/compare/v0.20.0...v0.20.1
