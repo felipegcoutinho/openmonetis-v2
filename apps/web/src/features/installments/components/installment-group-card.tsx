@@ -154,7 +154,7 @@ export function InstallmentGroupCard({
               <div className="mt-2 flex max-w-64 items-center gap-2">
                 <Progress
                   aria-label={`${group.paidInstallmentCount} de ${group.trackedInstallmentCount} parcelas pagas`}
-                  className="h-1.5 flex-1"
+                  className="flex-1"
                   indicatorClassName="bg-brand/70"
                   value={group.progressPercentage}
                 />

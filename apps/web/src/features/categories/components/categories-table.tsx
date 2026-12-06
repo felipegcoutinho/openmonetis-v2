@@ -181,7 +181,6 @@ function CategoryMonthValue({
         <Progress
           aria-label={`${formatBudgetPercentage(budget.usagePercentage)}% do orçamento de ${name} comprometido`}
           indicatorClassName={budgetProgressStyles[budget.status]}
-          trackClassName="h-1.5"
           value={Math.min(budget.usagePercentage, 100)}
         />
       </div>

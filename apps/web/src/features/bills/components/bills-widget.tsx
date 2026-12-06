@@ -190,7 +190,7 @@ function BillRow({ bill, onSettle }: { bill: DashboardBill; onSettle: () => void
           className={cn("font-medium text-sm", bill.isSettled && "text-success")}
         />
         {bill.isSettled ? (
-          <span className="animate-status-confirm text-success text-xs">Pago</span>
+          <span className="animate-status-confirm text-success text-xs">Tudo certo</span>
         ) : (
           <Button
             className="h-auto px-0 text-xs"

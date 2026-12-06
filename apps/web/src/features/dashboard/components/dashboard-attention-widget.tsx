@@ -46,35 +46,16 @@ const severityDetailClassNames: Record<DashboardAttentionSeverity, string> = {
   info: "text-muted-foreground",
 };
 
-/** Header chip, icon, and card tint follow the most severe item while keeping the surface restrained. */
-const severityToneClassNames: Record<
-  DashboardAttentionSeverity,
-  { badge: string; card: string; icon: string }
-> = {
-  critical: {
-    badge: "border border-destructive/16 bg-destructive/5 text-destructive",
-    card: "border-[color-mix(in_oklab,var(--destructive)_18%,var(--border))] bg-[radial-gradient(ellipse_at_top_left,color-mix(in_oklab,var(--destructive)_3.5%,transparent),transparent_45%)]",
-    icon: "",
-  },
-  warning: {
-    badge: "border border-warning/18 bg-warning/6 text-warning",
-    card: "border-[color-mix(in_oklab,var(--warning)_22%,var(--border))] bg-[radial-gradient(ellipse_at_top_left,color-mix(in_oklab,var(--warning)_4%,transparent),transparent_45%)]",
-    icon: "",
-  },
-  info: {
-    badge: "border border-transparent bg-muted text-foreground",
-    card: "",
-    icon: "text-muted-foreground",
-  },
+const severityHeaderIconClassNames: Record<DashboardAttentionSeverity, string> = {
+  critical: "text-destructive",
+  warning: "text-warning",
+  info: "text-muted-foreground",
 };
 
-/** Only critical items carry a subtle tile tint and border; others stay neutral to avoid visual noise. */
-const severityTileClassNames: Record<DashboardAttentionSeverity, string> = {
-  critical:
-    "border border-destructive/20 bg-[color-mix(in_oklab,var(--destructive)_3.5%,color-mix(in_oklab,var(--muted)_70%,var(--card)))] hover:bg-[color-mix(in_oklab,var(--destructive)_6%,var(--muted))]",
-  warning:
-    "border border-transparent bg-[color-mix(in_oklab,var(--muted)_70%,var(--card))] hover:bg-muted",
-  info: "border border-transparent bg-[color-mix(in_oklab,var(--muted)_70%,var(--card))] hover:bg-muted",
+const severityCountClassNames: Record<DashboardAttentionSeverity, string> = {
+  critical: "bg-destructive/10 text-destructive",
+  warning: "bg-warning/14 text-warning",
+  info: "bg-muted text-muted-foreground",
 };
 
 const severityLabels: Record<DashboardAttentionSeverity, string> = {
@@ -102,7 +83,15 @@ export function DashboardAttentionWidget({
   const hiddenCount = items.length - visibleItems.length;
   const hasPartialError = Boolean(query.data?.unavailableSources.length);
   // The API sorts items by urgency, so the first one carries the highest severity.
-  const tone = severityToneClassNames[items[0]?.severity ?? "info"];
+  const topSeverity: DashboardAttentionSeverity = items[0]?.severity ?? "info";
+  const bandGridClassName =
+    visibleItems.length === 1
+      ? "grid-cols-1"
+      : visibleItems.length === 2
+        ? "sm:grid-cols-2"
+        : visibleItems.length === 3
+          ? "sm:grid-cols-2 xl:grid-cols-3"
+          : "sm:grid-cols-2 xl:grid-cols-4";
 
   if (preferencesQuery.data?.hidden.includes("attention")) return null;
   const menu = editor.canEdit ? (
@@ -118,7 +107,7 @@ export function DashboardAttentionWidget({
     return (
       <div className="flex min-h-11 items-center gap-2 rounded-card border bg-card py-1 pr-1 pl-4 text-muted-foreground text-sm">
         <CheckCircle2 aria-hidden="true" className="size-4 shrink-0 text-success" />
-        <p className="min-w-0 flex-1">
+        <p className="min-w-0 flex-1 text-pretty">
           <span className="font-medium text-foreground">Precisa de atenção:</span> tudo em dia,
           nenhuma pendência neste mês.
         </p>
@@ -127,32 +116,50 @@ export function DashboardAttentionWidget({
     );
   }
 
+  const expandToggle =
+    hiddenCount > 0 || expanded ? (
+      <Button
+        className={cn(variant === "list" && "-ms-2.5 w-fit", variant === "band" && "text-xs")}
+        onClick={() => setExpanded((value) => !value)}
+        size="sm"
+        type="button"
+        variant="ghost"
+      >
+        {expanded ? "Mostrar menos" : `Ver mais ${hiddenCount}`}
+      </Button>
+    ) : null;
+
   return (
-    <Card
-      aria-labelledby={`attention-${variant}-title`}
-      // A faint glow from the top-left corner signals urgency without overwhelming the card. It
-      // starts at the border box and does not repeat, avoiding a seam under the translucent border.
-      className={cn("gap-4 bg-origin-border bg-no-repeat p-5", tone.card)}
-      role="region"
-    >
-      <div className="flex items-center gap-2">
+    <Card aria-labelledby={`attention-${variant}-title`} className="gap-3.5 p-5" role="region">
+      <div className="flex items-center justify-between gap-2">
         <h2
-          className={cn(
-            "flex items-center gap-1.5 rounded-md px-2.5 py-1 font-heading font-medium text-sm leading-normal",
-            tone.badge,
-          )}
+          className="flex min-w-0 items-center gap-2 font-heading font-medium text-[0.9375rem] text-balance text-foreground leading-normal"
           id={`attention-${variant}-title`}
         >
-          <CircleAlert aria-hidden="true" className={cn("size-3.5 shrink-0", tone.icon)} />
-          Precisa de atenção
+          <CircleAlert
+            aria-hidden="true"
+            className={cn("size-4 shrink-0", severityHeaderIconClassNames[topSeverity])}
+          />
+          <span className="truncate">Precisa de atenção</span>
           {items.length > 0 ? (
-            <>
-              <span aria-hidden="true">·</span>
-              <span className="tabular-nums">{items.length}</span>
-            </>
+            <span
+              className={cn(
+                "inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 font-medium text-xs tabular-nums",
+                severityCountClassNames[topSeverity],
+              )}
+            >
+              {items.length}
+            </span>
           ) : null}
         </h2>
-        <span className="ml-auto">{menu}</span>
+        {variant === "band" && (expandToggle || menu) ? (
+          <div className="-mr-1.5 flex shrink-0 items-center gap-1">
+            {expandToggle}
+            {menu}
+          </div>
+        ) : menu ? (
+          <div className="-mr-1.5 shrink-0">{menu}</div>
+        ) : null}
       </div>
 
       {query.isPending ? (
@@ -163,7 +170,9 @@ export function DashboardAttentionWidget({
 
       {query.isError ? (
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-          <p className="text-muted-foreground">Não foi possível verificar suas pendências.</p>
+          <p className="text-pretty text-muted-foreground">
+            Não foi possível verificar suas pendências.
+          </p>
           <Button onClick={() => void query.refetch()} size="sm" type="button" variant="outline">
             <RefreshCw aria-hidden="true" />
             Tentar novamente
@@ -172,14 +181,14 @@ export function DashboardAttentionWidget({
       ) : null}
 
       {query.data && items.length === 0 ? (
-        <p className="flex items-center gap-2 text-muted-foreground text-sm">
-          <CheckCircle2 aria-hidden="true" className="size-4 text-success" />
+        <p className="flex items-center gap-2 text-pretty text-muted-foreground text-sm">
+          <CheckCircle2 aria-hidden="true" className="size-4 shrink-0 text-success" />
           Tudo em dia. Nenhuma pendência neste mês.
         </p>
       ) : null}
 
       {visibleItems.length > 0 ? (
-        <ul className={cn("grid gap-2", variant === "band" && "sm:grid-cols-2 xl:grid-cols-4")}>
+        <ul className={cn("grid gap-2.5", variant === "band" && bandGridClassName)}>
           {visibleItems.map((item) => (
             <li className="min-w-0" key={item.id}>
               <AttentionItem item={item} period={period} variant={variant} />
@@ -188,18 +197,7 @@ export function DashboardAttentionWidget({
         </ul>
       ) : null}
 
-      {hiddenCount > 0 || expanded ? (
-        <Button
-          // Offsets the button padding so the label lines up with the tiles' edge.
-          className="-ms-2.5 w-fit"
-          onClick={() => setExpanded((value) => !value)}
-          size="sm"
-          type="button"
-          variant="ghost"
-        >
-          {expanded ? "Mostrar menos" : `Ver mais ${hiddenCount}`}
-        </Button>
-      ) : null}
+      {variant === "list" ? expandToggle : null}
 
       {hasPartialError ? (
         <div className="flex items-center justify-between gap-3 text-muted-foreground text-xs">
@@ -224,33 +222,34 @@ function AttentionItem({
 }) {
   const content = (
     <>
-      <span className="flex min-w-0 items-center gap-2 text-muted-foreground text-xs">
-        <span
-          aria-hidden="true"
-          className={cn("size-2 shrink-0 rounded-full", severityDotClassNames[item.severity])}
-        />
-        <span className="sr-only">{severityLabels[item.severity]}:</span>
-        <span className="truncate">{getAttentionKindLabel(item)}</span>
-      </span>
-      {/* Centered, not baseline: the title group starts with a logo, which has no text baseline. */}
       <span className="flex min-w-0 items-center justify-between gap-2">
-        <span className="flex min-w-0 items-center gap-1.5">
+        <span className="flex min-w-0 items-center gap-1.5 text-muted-foreground text-xs">
           <AttentionItemVisual item={item} />
-          <span className="truncate font-medium text-sm">{getAttentionTitle(item)}</span>
+          <span className="truncate">{getAttentionKindLabel(item)}</span>
         </span>
         {item.amount !== null ? (
           <MoneyValue amount={item.amount} className="shrink-0 font-medium text-sm tabular-nums" />
         ) : null}
       </span>
-      <span className="flex items-center justify-between gap-2 text-xs">
-        <span className={cn("truncate", severityDetailClassNames[item.severity])}>
-          {formatAttentionDetail(item)}
+      <span className="truncate font-medium text-foreground text-sm">
+        {getAttentionTitle(item)}
+      </span>
+      <span className="flex min-w-0 items-center justify-between gap-2 text-xs">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span
+            aria-hidden="true"
+            className={cn("size-1.5 shrink-0 rounded-full", severityDotClassNames[item.severity])}
+          />
+          <span className="sr-only">{severityLabels[item.severity]}:</span>
+          <span className={cn("truncate", severityDetailClassNames[item.severity])}>
+            {formatAttentionDetail(item)}
+          </span>
         </span>
-        <span className="inline-flex shrink-0 items-center gap-0.5 font-medium text-muted-foreground transition-colors group-hover:text-brand-strong group-focus-visible:text-brand-strong">
+        <span className="inline-flex shrink-0 items-center gap-0.5 font-medium text-muted-foreground transition-colors duration-150 group-hover:text-brand-strong group-focus-visible:text-brand-strong">
           {attentionActionLabels[item.kind]}
           <ChevronRight
             aria-hidden="true"
-            className="size-3.5 transition-transform group-hover:translate-x-0.5"
+            className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
           />
         </span>
       </span>
@@ -260,8 +259,7 @@ function AttentionItem({
   return (
     <AttentionLink
       className={cn(
-        "group grid min-h-11 gap-1 rounded-md p-3.5 transition-[background-color,scale] duration-150 ease-out focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100",
-        severityTileClassNames[item.severity],
+        "group grid min-h-11 gap-1.5 rounded-lg border border-border/60 bg-muted/45 p-3.5 transition-[background-color,border-color,scale] duration-150 ease-out hover:border-border hover:bg-muted/80 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100",
         variant === "band" && "h-full",
       )}
       item={item}
@@ -288,7 +286,7 @@ function AttentionItemVisual({ item }: { item: DashboardAttentionItemOutput }) {
   return (
     <span
       aria-hidden="true"
-      className="grid size-5 shrink-0 place-items-center rounded-full bg-background text-muted-foreground"
+      className="grid size-5 shrink-0 place-items-center rounded-full bg-card text-muted-foreground ring-1 ring-border/50"
     >
       {item.kind === "invoice" ? (
         <CreditCard className="size-3" />

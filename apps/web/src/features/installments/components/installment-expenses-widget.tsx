@@ -133,7 +133,6 @@ function InstallmentExpenseList({ items }: { items: InstallmentExpense[] }) {
             <Progress
               aria-label={`Progresso do parcelamento: ${Math.round(item.progressPercentage)}%`}
               indicatorClassName="bg-brand/70"
-              trackClassName="h-1"
               value={item.progressPercentage}
             />
           </div>

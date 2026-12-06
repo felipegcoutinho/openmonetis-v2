@@ -7,6 +7,14 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+### Alterado
+
+- Visão geral: grade de widgets agora se adapta sem deixar espaços vazios, o card Precisa de
+  atenção recebeu acabamento neutro mais limpo e Contas a pagar e Faturas exibem datas relativas
+  de pagamento e o status Tudo certo.
+- Interface: barras de progresso padronizadas na mesma altura em todo o aplicativo e percentual de
+  orçamentos movido para o lado da categoria no widget do painel.
+
 ## [0.23.0-beta.2] - 2026-12-05
 
 Segunda pré-release beta do ciclo 0.23.0. O gráfico de evolução em Pessoas passa a detalhar os

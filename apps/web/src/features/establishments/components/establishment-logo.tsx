@@ -31,7 +31,7 @@ export function EstablishmentLogo({
   const avatar = logoUrl ? (
     <Image
       alt={`Logo de ${name}`}
-      className="rounded-full object-contain"
+      className="rounded-full object-contain outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10"
       height={size}
       onError={() => setFailedUrl(logoUrl)}
       src={logoUrl}

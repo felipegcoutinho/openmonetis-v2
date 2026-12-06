@@ -207,7 +207,7 @@ function InvoiceRow({ invoice, onPay }: { invoice: DashboardInvoice; onPay: () =
             Registrar pagamento
           </Button>
         ) : (
-          <span className="animate-status-confirm text-success text-xs">Paga</span>
+          <span className="animate-status-confirm text-success text-xs">Tudo certo</span>
         )}
       </div>
     </DashboardWidgetRow>

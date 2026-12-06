@@ -57,7 +57,6 @@ export function ExpenseDistributionList({ items }: { items: ExpenseDistributionL
             <Progress
               aria-label={`${item.label}: ${formatExpenseDistributionPercentage(item.percentage)}% das despesas`}
               indicatorClassName="bg-brand/70"
-              trackClassName="h-1"
               value={Math.max(0, Math.min(100, item.percentage))}
             />
           </div>

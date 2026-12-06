@@ -1,15 +1,19 @@
 import type { DashboardWidgetId } from "@openmonetis/domain/dashboard";
 import { LayoutGrid } from "lucide-react";
+import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
+  computeDashboardSectionLayout,
+  type DashboardSlotLayout,
   hideDashboardWidget,
   moveDashboardWidget,
   showDashboardWidget,
 } from "../dashboard.presentation";
 import { useDashboardWidgetEditor } from "../useDashboardWidgetEditor";
 import { DashboardAddWidgetDialog } from "./dashboard-add-widget-dialog";
+import { DashboardWidgetCollapseContext } from "./dashboard-widget-empty-state";
 import { DashboardWidgetControlsContext } from "./dashboard-widget-menu";
 import {
   type DashboardWidgetDefinition,
@@ -18,17 +22,25 @@ import {
   dashboardWidgetSections,
 } from "./dashboard-widget-registry";
 
-/**
- * Widgets sit on fixed columns (three on wide screens, two on medium ones) so each keeps the same
- * width wherever it lands; a trailing gap in the last row is preferred over stretching a widget.
- * A wide widget spans two columns.
- */
-const widgetSlotClassName = "min-w-0";
-const wideWidgetSlotClassName = "min-w-0 md:col-span-2";
+const mdSpanClassNames: Record<DashboardSlotLayout["mdSpan"], string> = {
+  1: "md:col-span-1",
+  2: "md:col-span-2",
+};
 
-/** Swap the widget row for a short notice when every widget collapsed for lack of data. */
+const xlSpanClassNames: Record<DashboardSlotLayout["xlSpan"], string> = {
+  2: "xl:col-span-2",
+  3: "xl:col-span-3",
+  4: "xl:col-span-4",
+  6: "xl:col-span-6",
+};
+
+/**
+ * Six-column base on wide screens (and two on medium ones) lets regular widgets share 3-up (2/6)
+ * or 2-up (3/6) rows and wide widgets take 2/3 (4/6) without leaving empty gaps in the last row.
+ * Swap the widget row for a short notice when every widget collapsed for lack of data.
+ */
 const widgetRowClassName =
-  "grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3 [section[data-dashboard-section]:not(:has([data-dashboard-widget-slot]:not(:has([data-dashboard-widget-collapse]))))_&]:hidden";
+  "grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-6 [section[data-dashboard-section]:not(:has([data-dashboard-widget-slot]:not(:has([data-dashboard-widget-collapse]))))_&]:hidden";
 const collapsedNoticeClassName =
   "hidden rounded-card border border-dashed px-4 py-3 text-muted-foreground text-sm [section[data-dashboard-section]:not(:has([data-dashboard-widget-slot]:not(:has([data-dashboard-widget-collapse]))))_&]:block";
 
@@ -46,6 +58,21 @@ export function DashboardWidgetGrid({
 }) {
   const SectionHeading = sectionHeadingLevel;
   const { canEdit, preferences, preferencesQuery, update } = useDashboardWidgetEditor();
+  const [collapsedWidgetIds, setCollapsedWidgetIds] = useState<ReadonlySet<DashboardWidgetId>>(
+    () => new Set(),
+  );
+  const handleWidgetCollapseChange = useCallback(
+    (widgetId: DashboardWidgetId, collapsed: boolean) => {
+      setCollapsedWidgetIds((current) => {
+        if (current.has(widgetId) === collapsed) return current;
+        const next = new Set(current);
+        if (collapsed) next.add(widgetId);
+        else next.delete(widgetId);
+        return next;
+      });
+    },
+    [],
+  );
   const excludedWidgets = new Set<DashboardWidgetId>([...excludedWidgetIds, "attention"]);
   const visibleWidgets = preferences.order.flatMap((widgetId) => {
     const widget = dashboardWidgetById.get(widgetId);
@@ -102,6 +129,10 @@ export function DashboardWidgetGrid({
       <div className="grid grid-cols-1 gap-(--section-gap)">
         {dashboardWidgetSections.map((section) => {
           const sectionWidgets = visibleWidgets.filter((widget) => widget.section === section.id);
+          const activeSectionWidgets = sectionWidgets.filter(
+            (widget) => !collapsedWidgetIds.has(widget.id),
+          );
+          const sectionLayout = computeDashboardSectionLayout(activeSectionWidgets);
           const availableWidgets = dashboardWidgetRegistry.filter(
             (widget) =>
               widget.section === section.id &&
@@ -132,43 +163,60 @@ export function DashboardWidgetGrid({
               {sectionWidgets.length > 0 ? (
                 <>
                   <div className={widgetRowClassName}>
-                    {sectionWidgets.map((widget, index) => {
-                      const previous = sectionWidgets[index - 1];
-                      const next = sectionWidgets[index + 1];
+                    {sectionWidgets.map((widget) => {
+                      const activeIndex = activeSectionWidgets.findIndex(
+                        (candidate) => candidate.id === widget.id,
+                      );
+                      const previous =
+                        activeIndex > 0 ? activeSectionWidgets[activeIndex - 1] : undefined;
+                      const next =
+                        activeIndex >= 0 && activeIndex < activeSectionWidgets.length - 1
+                          ? activeSectionWidgets[activeIndex + 1]
+                          : undefined;
+                      const slotLayout = sectionLayout.get(widget.id);
 
                       return (
                         <div
                           className={cn(
-                            widget.wide ? wideWidgetSlotClassName : widgetSlotClassName,
+                            "min-w-0",
+                            mdSpanClassNames[slotLayout?.mdSpan ?? (widget.wide ? 2 : 1)],
+                            xlSpanClassNames[slotLayout?.xlSpan ?? (widget.wide ? 4 : 2)],
                             "has-[[data-dashboard-widget-collapse]]:hidden",
                           )}
                           data-dashboard-widget-slot
                           key={widget.id}
                         >
-                          <DashboardWidgetControlsContext
-                            value={
-                              canEdit
-                                ? {
-                                    onMoveBack: previous
-                                      ? () =>
-                                          update((current) =>
-                                            moveDashboardWidget(current, widget.id, previous.id),
-                                          )
-                                      : undefined,
-                                    onMoveForward: next
-                                      ? () =>
-                                          update((current) =>
-                                            moveDashboardWidget(current, widget.id, next.id),
-                                          )
-                                      : undefined,
-                                    onRemove: () => removeWidget(widget),
-                                    title: widget.title,
-                                  }
-                                : null
-                            }
+                          <DashboardWidgetCollapseContext
+                            value={{
+                              onCollapseChange: handleWidgetCollapseChange,
+                              widgetId: widget.id,
+                            }}
                           >
-                            {widget.render(period)}
-                          </DashboardWidgetControlsContext>
+                            <DashboardWidgetControlsContext
+                              value={
+                                canEdit
+                                  ? {
+                                      onMoveBack: previous
+                                        ? () =>
+                                            update((current) =>
+                                              moveDashboardWidget(current, widget.id, previous.id),
+                                            )
+                                        : undefined,
+                                      onMoveForward: next
+                                        ? () =>
+                                            update((current) =>
+                                              moveDashboardWidget(current, widget.id, next.id),
+                                            )
+                                        : undefined,
+                                      onRemove: () => removeWidget(widget),
+                                      title: widget.title,
+                                    }
+                                  : null
+                              }
+                            >
+                              {widget.render(period)}
+                            </DashboardWidgetControlsContext>
+                          </DashboardWidgetCollapseContext>
                         </div>
                       );
                     })}

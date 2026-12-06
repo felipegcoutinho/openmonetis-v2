@@ -53,7 +53,6 @@ function ProportionBar({
             ? "bg-destructive/70"
             : "bg-success/70"
       }
-      trackClassName="h-1"
       value={Math.min(100, Math.max(0, value))}
     />
   );

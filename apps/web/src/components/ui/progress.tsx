@@ -1,10 +1,17 @@
 import { Progress as ProgressPrimitive } from "@base-ui/react/progress";
+import type { CSSProperties } from "react";
 
 import { cn } from "@/lib/utils";
 
 /** Terminal-style meter: thin vertical ticks, filled ones carry the value. */
 const progressTickMask =
   "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='8' viewBox='0 0 4 8' preserveAspectRatio='none'%3E%3Crect width='2' height='8'/%3E%3C/svg%3E\")";
+
+const progressTickMaskStyle: CSSProperties = {
+  maskImage: progressTickMask,
+  maskSize: "4px 100%",
+  maskRepeat: "repeat-x",
+};
 
 function Progress({
   className,
@@ -37,7 +44,7 @@ function ProgressTrack({ className, ...props }: ProgressPrimitive.Track.Props) {
     <ProgressPrimitive.Track
       className={cn("relative flex h-2 w-full overflow-hidden bg-muted-foreground/20", className)}
       data-slot="progress-track"
-      style={{ maskImage: progressTickMask, maskSize: "4px 100%", maskRepeat: "repeat-x" }}
+      style={progressTickMaskStyle}
       {...props}
     />
   );
@@ -56,4 +63,4 @@ function ProgressIndicator({ className, ...props }: ProgressPrimitive.Indicator.
   );
 }
 
-export { Progress };
+export { Progress, progressTickMaskStyle };

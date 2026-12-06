@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { DashboardWidgetPreferences } from "@openmonetis/domain/dashboard";
 import {
+  computeDashboardSectionLayout,
   formatMetricChangePercent,
   hideDashboardWidget,
   moveDashboardWidget,
@@ -64,4 +65,59 @@ test("metric change percent shows the sign only when there is a change", () => {
   assert.equal(formatMetricChangePercent(6), "+6%");
   assert.equal(formatMetricChangePercent(-12), "-12%");
   assert.equal(formatMetricChangePercent(0), "0%");
+});
+
+test("computeDashboardSectionLayout eliminates trailing gaps for regular widget counts", () => {
+  const regular = (count: number) => Array.from({ length: count }, (_, i) => ({ id: `w${i + 1}` }));
+  const xl = (items: Array<{ id: string; wide?: boolean }>) => {
+    const layout = computeDashboardSectionLayout(items);
+    return items.map((item) => layout.get(item.id)?.xlSpan);
+  };
+  const md = (items: Array<{ id: string; wide?: boolean }>) => {
+    const layout = computeDashboardSectionLayout(items);
+    return items.map((item) => layout.get(item.id)?.mdSpan);
+  };
+
+  assert.deepEqual(xl(regular(1)), [6]);
+  assert.deepEqual(xl(regular(2)), [3, 3]);
+  assert.deepEqual(xl(regular(3)), [2, 2, 2]);
+  assert.deepEqual(xl(regular(4)), [3, 3, 3, 3]);
+  assert.deepEqual(xl(regular(5)), [2, 2, 2, 3, 3]);
+  assert.deepEqual(xl(regular(6)), [2, 2, 2, 2, 2, 2]);
+  assert.deepEqual(xl(regular(7)), [2, 2, 2, 3, 3, 3, 3]);
+  assert.deepEqual(xl(regular(8)), [2, 2, 2, 2, 2, 2, 3, 3]);
+
+  assert.deepEqual(md(regular(1)), [2]);
+  assert.deepEqual(md(regular(3)), [1, 1, 2]);
+  assert.deepEqual(md(regular(4)), [1, 1, 1, 1]);
+});
+
+test("computeDashboardSectionLayout handles wide widgets without leaving empty slots", () => {
+  const xl = (items: Array<{ id: string; wide?: boolean }>) => {
+    const layout = computeDashboardSectionLayout(items);
+    return items.map((item) => layout.get(item.id)?.xlSpan);
+  };
+  const md = (items: Array<{ id: string; wide?: boolean }>) => {
+    const layout = computeDashboardSectionLayout(items);
+    return items.map((item) => layout.get(item.id)?.mdSpan);
+  };
+
+  const analysis8 = [
+    { id: "chart", wide: true },
+    ...Array.from({ length: 7 }, (_, i) => ({ id: `r${i}` })),
+  ];
+  assert.deepEqual(xl(analysis8), [4, 2, 2, 2, 2, 2, 2, 2]);
+  assert.deepEqual(md(analysis8), [2, 1, 1, 1, 1, 1, 1, 2]);
+
+  const analysis7 = analysis8.slice(0, 7);
+  assert.deepEqual(xl(analysis7), [4, 2, 2, 2, 2, 3, 3]);
+
+  const analysis6 = analysis8.slice(0, 6);
+  assert.deepEqual(xl(analysis6), [4, 2, 3, 3, 3, 3]);
+
+  assert.deepEqual(xl([{ id: "chart", wide: true }]), [6]);
+  assert.deepEqual(
+    xl([{ id: "a" }, { id: "b" }, { id: "chart", wide: true }, { id: "c" }]),
+    [3, 3, 4, 2],
+  );
 });

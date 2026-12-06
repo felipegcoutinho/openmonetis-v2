@@ -170,19 +170,19 @@ function BudgetProgressRow({
       <div className="grid min-w-0 flex-1 gap-2">
         <div className="min-w-0">
           <div className="flex items-center justify-between gap-3">
-            <Link
-              className="group inline-flex min-w-0 items-center gap-1 rounded-sm font-medium text-sm transition-transform duration-200 ease-out hover:translate-x-1 focus-visible:translate-x-1 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:transition-none"
-              params={{ categoryId: budget.categoryId }}
-              search={{ period }}
-              to="/categories/$categoryId"
-            >
-              <span className="truncate">{budget.categoryName}</span>
-              <DashboardItemLinkArrow />
-            </Link>
-            <span className="flex shrink-0 items-center gap-1">
+            <div className="flex min-w-0 items-baseline gap-1.5">
+              <Link
+                className="group inline-flex min-w-0 items-center gap-1 rounded-sm font-medium text-sm transition-transform duration-200 ease-out hover:translate-x-1 focus-visible:translate-x-1 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:transition-none"
+                params={{ categoryId: budget.categoryId }}
+                search={{ period }}
+                to="/categories/$categoryId"
+              >
+                <span className="truncate">{budget.categoryName}</span>
+                <DashboardItemLinkArrow />
+              </Link>
               <span
                 className={cn(
-                  "font-medium text-xs tabular-nums",
+                  "shrink-0 font-medium text-xs tabular-nums",
                   budget.status === "onTrack" && "text-success",
                   (budget.status === "warning" || budget.status === "reached") && "text-warning",
                   exceeded && "text-destructive",
@@ -190,17 +190,17 @@ function BudgetProgressRow({
               >
                 {percentage}%
               </span>
-              <Button
-                aria-label={`Editar orçamento de ${budget.categoryName}`}
-                className="size-7 text-muted-foreground"
-                onClick={() => onEdit(budget)}
-                size="icon-sm"
-                type="button"
-                variant="ghost"
-              >
-                <Pencil aria-hidden="true" className="size-3.5" />
-              </Button>
-            </span>
+            </div>
+            <Button
+              aria-label={`Editar orçamento de ${budget.categoryName}`}
+              className="size-7 shrink-0 text-muted-foreground"
+              onClick={() => onEdit(budget)}
+              size="icon-sm"
+              type="button"
+              variant="ghost"
+            >
+              <Pencil aria-hidden="true" className="size-3.5" />
+            </Button>
           </div>
           <p className="mt-0.5 truncate text-muted-foreground text-xs">
             <MoneyValue amount={budget.committedAmount} className="text-xs" /> de{" "}
@@ -223,7 +223,6 @@ function BudgetProgressRow({
           aria-label={`${percentage}% do orçamento de ${budget.categoryName} comprometido`}
           indicatorClassName={budgetProgressStyles[budget.status]}
           trackClassName={cn(
-            "h-1",
             budget.status === "warning" && "bg-warning/20",
             budget.status === "reached" && "bg-warning/20",
             exceeded && "bg-destructive/20",
@@ -245,7 +244,7 @@ function BudgetsWidgetLoading() {
             <Skeleton className="h-8 flex-1" />
           </div>
           <div className="ml-12">
-            <Skeleton className="h-1 w-full" />
+            <Skeleton className="h-2 w-full" />
           </div>
         </div>
       ))}

@@ -1,4 +1,15 @@
-import type { ReactNode } from "react";
+import type { DashboardWidgetId } from "@openmonetis/domain/dashboard";
+import { createContext, type ReactNode, useContext, useEffect, useLayoutEffect } from "react";
+
+type DashboardWidgetCollapseContextValue = {
+  onCollapseChange: (widgetId: DashboardWidgetId, collapsed: boolean) => void;
+  widgetId: DashboardWidgetId;
+};
+
+export const DashboardWidgetCollapseContext =
+  createContext<DashboardWidgetCollapseContextValue | null>(null);
+
+const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 type DashboardWidgetEmptyStateProps = {
   /** Hides the whole widget in the dashboard grid while it has nothing to show. */
@@ -14,6 +25,16 @@ export function DashboardWidgetEmptyState({
   icon,
   title,
 }: DashboardWidgetEmptyStateProps) {
+  const collapseContext = useContext(DashboardWidgetCollapseContext);
+  const widgetId = collapseContext?.widgetId;
+  const onCollapseChange = collapseContext?.onCollapseChange;
+
+  useIsomorphicLayoutEffect(() => {
+    if (!collapseWidget || !widgetId || !onCollapseChange) return;
+    onCollapseChange(widgetId, true);
+    return () => onCollapseChange(widgetId, false);
+  }, [collapseWidget, onCollapseChange, widgetId]);
+
   return (
     <div
       className="grid flex-1 place-items-center py-6 text-center"

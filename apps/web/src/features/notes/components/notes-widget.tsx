@@ -219,7 +219,6 @@ function NotesWidgetList({
                   <Progress
                     aria-label={`Progresso: ${getChecklistProgressLabel(note)}`}
                     indicatorClassName="bg-brand/70"
-                    trackClassName="h-1"
                     value={note.completionPercentage}
                   />
                 </div>

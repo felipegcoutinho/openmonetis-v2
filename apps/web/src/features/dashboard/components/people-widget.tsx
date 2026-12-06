@@ -123,7 +123,6 @@ function PeopleList({ people }: { people: PersonExpense[] }) {
             <Progress
               aria-label={`${person.personName}: ${formatDashboardPercentage(person.percentage)}% das despesas`}
               indicatorClassName="bg-brand/70"
-              trackClassName="h-1"
               value={person.percentage}
             />
           </div>

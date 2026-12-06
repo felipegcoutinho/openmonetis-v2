@@ -76,7 +76,6 @@ export function DashboardMonthlyInsight({ period }: { period: string }) {
                     <Progress
                       aria-label={`${expense.categoryName}: ${expense.percentage.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}% das despesas`}
                       indicatorClassName="bg-primary/75"
-                      trackClassName="h-1"
                       value={Math.max(0, Math.min(100, expense.percentage))}
                     />
                   </div>

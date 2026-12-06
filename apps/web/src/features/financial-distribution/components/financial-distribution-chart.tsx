@@ -54,13 +54,12 @@ function FlowSummary({
             </div>
             <div className="flex items-center gap-3">
               {isPrivacyModeEnabled ? (
-                <span aria-hidden="true" className="block h-1 flex-1" />
+                <span aria-hidden="true" className="block h-2 flex-1" />
               ) : (
                 <Progress
                   aria-hidden="true"
                   className="flex-1"
                   indicatorClassName={indicatorClassName}
-                  trackClassName="h-1"
                   value={Math.min(100, Math.max(0, flow.percentage ?? 0))}
                 />
               )}

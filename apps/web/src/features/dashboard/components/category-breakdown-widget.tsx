@@ -185,7 +185,6 @@ function CategoryBreakdownList({
             <Progress
               aria-label={`${item.categoryName}: ${formatDashboardPercentage(item.percentage)}% das ${itemLabel}`}
               indicatorClassName={indicatorClassName}
-              trackClassName="h-1"
               value={Math.max(0, Math.min(100, item.percentage))}
             />
           </div>
