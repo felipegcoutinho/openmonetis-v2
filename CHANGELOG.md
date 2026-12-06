@@ -7,6 +7,13 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+## [0.23.0-beta.3] - 2026-12-06
+
+Terceira pré-release beta do ciclo 0.23.0. Introduz a Regra 50/30/20 com página dedicada,
+classificação opcional e filtro em Lançamentos, além de widget configurável no Painel mensal.
+A atualização também traz a grade adaptativa sem espaços vazios na Visão geral, o card Precisa de
+atenção mais limpo e barras de progresso padronizadas em todo o aplicativo.
+
 ### Adicionado
 
 - Regra 50/30/20: nova tela em Finanças para acompanhar Essenciais, Desejos e Poupança, com metas
