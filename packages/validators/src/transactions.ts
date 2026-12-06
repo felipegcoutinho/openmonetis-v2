@@ -16,6 +16,7 @@ import {
   transferLegs,
   validateTransactionSplits,
 } from "@openmonetis/domain/transactions";
+import { BudgetBucketFilterSchema, BudgetBucketSchema } from "./budget-rule";
 import { DueDateAdjustmentDetailsSchema } from "./due-date-rules";
 import { TagIdsSchema } from "./tags";
 
@@ -102,6 +103,7 @@ const TransactionNameSchema = z.string().trim().min(1).max(160);
 
 const TransactionFieldsSchema = z.object({
   tagIds: TagIdsSchema.optional(),
+  budgetBucket: BudgetBucketSchema.nullable().optional().openapi({ example: "needs" }),
   type: z.enum(transactionTypes).openapi({ example: "expense" }),
   condition: z.enum(transactionConditions).default("single").openapi({ example: "single" }),
   paymentMethod: z.enum(paymentMethods).openapi({ example: "pix" }),
@@ -165,6 +167,14 @@ const CreateTransactionFieldsSchema = TransactionFieldsSchema.extend({
 });
 
 export const TransactionInputSchema = CreateTransactionFieldsSchema.superRefine((data, ctx) => {
+  if (data.type === "income" && data.budgetBucket) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["budgetBucket"],
+      message: "Income transactions cannot be assigned to a 50/30/20 bucket",
+    });
+  }
+
   if (data.splitShares) {
     if (data.type === "transfer") {
       ctx.addIssue({
@@ -381,6 +391,14 @@ export const UpdateTransactionInputSchema = UpdateTransactionFieldsSchema.superR
         message: "Provide at least one field to update",
       });
     }
+    if (data.type === "income" && data.budgetBucket) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["budgetBucket"],
+        message: "Income transactions cannot be assigned to a 50/30/20 bucket",
+      });
+    }
+
     if (data.splitShares) {
       if (data.type === "transfer") {
         ctx.addIssue({
@@ -466,6 +484,7 @@ export const ListTransactionsQuerySchema = z
     personIds: csvUuidSchema,
     categoryIds: csvUuidSchema,
     tagIds: csvUuidSchema.optional(),
+    budgetBucket: BudgetBucketFilterSchema.optional(),
     withoutTags: z
       .literal("true")
       .transform(() => true as const)
@@ -585,6 +604,14 @@ export const BulkTagTransactionsInputSchema = BulkTransactionsInputSchema.extend
   .strict()
   .openapi("BulkTagTransactionsInput");
 export type BulkTagTransactionsInput = z.infer<typeof BulkTagTransactionsInputSchema>;
+export const BulkBudgetBucketTransactionsInputSchema = BulkTransactionsInputSchema.extend({
+  budgetBucket: BudgetBucketSchema.nullable(),
+})
+  .strict()
+  .openapi("BulkBudgetBucketTransactionsInput");
+export type BulkBudgetBucketTransactionsInput = z.infer<
+  typeof BulkBudgetBucketTransactionsInputSchema
+>;
 export const BulkRenameTransactionsInputSchema = z
   .object({
     items: z
@@ -990,6 +1017,7 @@ export const TransactionOutputSchema = z
     invoicePaymentCardLogo: z.string().nullable(),
     categoryId: z.string().uuid().nullable(),
     tagIds: TagIdsSchema.optional(),
+    budgetBucket: BudgetBucketSchema.nullable().optional(),
     categoryName: z.string().nullable(),
     categoryIcon: z.string().nullable(),
     sourceAccountId: z.string().uuid().nullable(),

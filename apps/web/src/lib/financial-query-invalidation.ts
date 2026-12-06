@@ -5,6 +5,7 @@ const financialQueryRoots = new Set([
   "attachments",
   "bills",
   "budgets",
+  "budget-rule",
   "calendar",
   "cards",
   "categories",

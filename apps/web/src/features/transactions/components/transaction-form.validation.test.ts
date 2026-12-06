@@ -34,6 +34,7 @@ const paidBoleto = {
   note: "",
   splitShares: [],
   tagIds: [],
+  budgetBucket: null,
 } satisfies TransactionFormValues;
 
 test("recurrence deadlines are optional, inclusive and validated in the form", () => {

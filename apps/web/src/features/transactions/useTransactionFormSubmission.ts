@@ -83,6 +83,7 @@ export function useTransactionFormSubmission({
           recurrenceEndDate: getChangedTransactionInput(data, value, defaultValues)
             .recurrenceEndDate,
           tagIds: getChangedTransactionInput(data, value, defaultValues).tagIds,
+          budgetBucket: getChangedTransactionInput(data, value, defaultValues).budgetBucket,
         });
         return;
       }

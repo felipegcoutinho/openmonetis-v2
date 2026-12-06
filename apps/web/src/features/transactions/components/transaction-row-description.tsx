@@ -2,6 +2,7 @@ import { Image } from "@unpic/react";
 import { MessageSquareMore, Paperclip, PartyPopper } from "lucide-react";
 import { TableCell } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { BudgetBucketIndicator } from "@/features/budget-rule/components/budget-bucket-badge";
 import { EstablishmentLogo } from "@/features/establishments/components/establishment-logo";
 import { TransactionTags } from "@/features/tags/components/transaction-tags";
 import { formatCompactDate } from "../transactions.presentation";
@@ -157,6 +158,19 @@ export function TransactionRowDescription({
                 {showPurchaseDate || transaction.categoryName || transaction.dueDate ? "· " : null}
                 Pago {formatCompactDate(transaction.boletoPaymentDate)}
               </span>
+            ) : null}
+            {transaction.budgetBucket ? (
+              <>
+                {showPurchaseDate ||
+                transaction.categoryName ||
+                transaction.dueDate ||
+                (!accountStatement &&
+                  transaction.paymentMethod === "boleto" &&
+                  transaction.boletoPaymentDate) ? (
+                  <span aria-hidden="true">·</span>
+                ) : null}
+                <BudgetBucketIndicator bucket={transaction.budgetBucket} />
+              </>
             ) : null}
           </span>
           <TransactionTags tagIds={transaction.tagIds} />

@@ -22,6 +22,7 @@
     "./attachments": "./src/attachments.ts",
     "./bills": "./src/bills.ts",
     "./budgets": "./src/budgets.ts",
+    "./budget-rule": "./src/budget-rule.ts",
     "./goals": "./src/goals.ts",
     "./notes": "./src/notes.ts",
     "./person-reports": "./src/person-reports.ts",

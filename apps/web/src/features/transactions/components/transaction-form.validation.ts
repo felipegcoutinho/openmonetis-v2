@@ -1,3 +1,4 @@
+import type { BudgetBucket } from "@openmonetis/domain/budget-rule";
 import { getCurrentDateInBrazil } from "@openmonetis/shared/date-time";
 import type { AccountOutput } from "@openmonetis/validators/accounts";
 import type { CardOutput } from "@openmonetis/validators/cards";
@@ -22,6 +23,7 @@ export type TransactionFormValues = {
   cardId: string;
   categoryId: string;
   tagIds: string[];
+  budgetBucket: BudgetBucket | null;
   sourceAccountId: string;
   destinationAccountId: string;
   dueDate: string;
@@ -77,6 +79,7 @@ const transactionFieldMessages: Record<TransactionFieldName, string> = {
   cardId: "Selecione um cartão.",
   categoryId: "Selecione uma categoria.",
   tagIds: "Selecione até 20 etiquetas.",
+  budgetBucket: "Classificação disponível apenas para despesas e transferências.",
   sourceAccountId: "Selecione a conta de origem.",
   destinationAccountId: "Selecione a conta de destino.",
   dueDate: "Informe uma data válida.",
@@ -124,6 +127,7 @@ export function getDefaultTransactionFormValues(
     cardId: defaults.cardId ?? activeCards[0]?.id ?? "",
     categoryId: defaults.categoryId ?? "",
     tagIds: [],
+    budgetBucket: null,
     sourceAccountId: defaults.sourceAccountId ?? accountId,
     destinationAccountId: "",
     dueDate: defaults.dueDate ?? "",
@@ -172,6 +176,7 @@ export function getTransactionFormValuesFromTransaction(
     cardId: transaction.cardId ?? "",
     categoryId: transaction.categoryId ?? "",
     tagIds: transaction.tagIds ?? [],
+    budgetBucket: transaction.budgetBucket ?? null,
     sourceAccountId: transaction.sourceAccountId ?? "",
     destinationAccountId: transaction.destinationAccountId ?? "",
     dueDate: transaction.originalDueDate ?? transaction.dueDate ?? "",
@@ -248,6 +253,7 @@ export function normalizeTransactionInput(
         ? false
         : value.isSettled === "true",
     tagIds: value.tagIds,
+    budgetBucket: value.type === "income" ? null : value.budgetBucket,
     note: value.note.trim() || null,
     splitShares: value.splitShares.length
       ? value.splitShares.map((share) => ({
@@ -376,6 +382,7 @@ export function getChangedTransactionInput(
     ...(JSON.stringify(value.tagIds) !== JSON.stringify(defaults.tagIds)
       ? { tagIds: data.tagIds }
       : {}),
+    ...(value.budgetBucket !== defaults.budgetBucket ? { budgetBucket: data.budgetBucket } : {}),
     ...(JSON.stringify(value.splitShares) !== JSON.stringify(defaults.splitShares)
       ? { splitShares: data.splitShares }
       : {}),
@@ -446,6 +453,7 @@ function normalizeLooseTransactionInput(value: TransactionFormValues) {
         ? false
         : value.isSettled === "true",
     tagIds: value.tagIds,
+    budgetBucket: value.type === "income" ? null : value.budgetBucket,
     note: value.note,
     splitShares: value.splitShares.length
       ? value.splitShares.map((share) => ({

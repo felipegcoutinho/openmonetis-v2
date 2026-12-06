@@ -3,6 +3,7 @@ import {
   CalendarClock,
   Circle,
   CircleCheck,
+  CircleDashed,
   CreditCard,
   Filter,
   Landmark,
@@ -11,11 +12,14 @@ import {
   Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { budgetBucketMeta } from "@/features/budget-rule/budget-rule.presentation";
+import { BudgetBucketIcon } from "@/features/budget-rule/components/budget-bucket-badge";
 import { getCategoryLabel } from "@/features/categories/categories.presentation";
 
 import { CategoryIcon } from "@/features/categories/category-icons";
 import { TagsFilter } from "@/features/tags/components/tags-filter";
 import {
+  budgetBucketFilterLabels,
   type buildFilterSlugMap,
   formatTransactionFilterAmount,
   formatTransactionFilterDate,
@@ -42,6 +46,7 @@ export function TransactionsActiveFilters({
   conditionFilter,
   paymentMethodFilter,
   settlementFilter,
+  budgetBucketFilter,
   peopleSlugMap,
   categoriesSlugMap,
   accountsSlugMap,
@@ -57,6 +62,7 @@ export function TransactionsActiveFilters({
   setConditionFilter,
   setPaymentMethodFilter,
   setSettlementFilter,
+  setBudgetBucketFilter,
   clearFilters,
   setMultipleFilter,
 }: {
@@ -71,6 +77,7 @@ export function TransactionsActiveFilters({
   conditionFilter: TransactionsSearch["condition"];
   paymentMethodFilter: TransactionsSearch["paymentMethod"];
   settlementFilter: TransactionsSearch["settlement"];
+  budgetBucketFilter: TransactionsSearch["budgetBucket"];
   peopleSlugMap: ReturnType<typeof buildFilterSlugMap>;
   categoriesSlugMap: ReturnType<typeof buildFilterSlugMap>;
   accountsSlugMap: ReturnType<typeof buildFilterSlugMap>;
@@ -86,6 +93,7 @@ export function TransactionsActiveFilters({
   setConditionFilter: (value: string) => void;
   setPaymentMethodFilter: (value: string) => void;
   setSettlementFilter: (value: string) => void;
+  setBudgetBucketFilter: (value: string) => void;
   clearFilters: () => void;
   setMultipleFilter: (
     key: "people" | "categories" | "accounts" | "cards",
@@ -151,6 +159,20 @@ export function TransactionsActiveFilters({
                 }
                 label={`Status: ${settlementFilter === "invoice" ? "Pagamento pela fatura" : settlementFilter === "paid" ? "Pagos / recebidos" : "Em aberto"}`}
                 onRemove={() => setSettlementFilter("all")}
+              />
+            ) : null}
+            {!hiddenFilterSet.has("budgetBucket") && budgetBucketFilter ? (
+              <FilterChip
+                icon={budgetBucketFilter === "unclassified" ? CircleDashed : undefined}
+                label={`Regra 50/30/20: ${budgetBucketFilterLabels[budgetBucketFilter]}`}
+                onRemove={() => setBudgetBucketFilter("all")}
+                visual={
+                  budgetBucketFilter !== "unclassified" ? (
+                    <span style={{ color: budgetBucketMeta[budgetBucketFilter].colorToken }}>
+                      <BudgetBucketIcon bucket={budgetBucketFilter} className="size-4" />
+                    </span>
+                  ) : undefined
+                }
               />
             ) : null}
             {!hiddenFilterSet.has("person") &&

@@ -19,6 +19,7 @@ import {
   aiToolEventStatuses,
   aiToolFailureCodes,
 } from "@openmonetis/domain/ai-tools";
+import { budgetBuckets } from "@openmonetis/domain/budget-rule";
 import { debtEntryKinds } from "@openmonetis/domain/debts";
 import type {
   DueDateAdjustmentDetails,
@@ -656,6 +657,7 @@ export const categories = pgTable(
 
 export const tagStatus = pgEnum("tag_status", tagStatuses);
 export const tagColor = pgEnum("tag_color", tagColors);
+export const budgetBucket = pgEnum("budget_bucket", budgetBuckets);
 
 export const tags = pgTable(
   "tags",
@@ -750,6 +752,7 @@ export const recurringTransactionRules = pgTable(
     dueDate: date("due_date", { mode: "date" }),
     dueDateRuleExcluded: boolean("due_date_rule_excluded").notNull().default(false),
     isSettled: boolean("is_settled"),
+    budgetBucket: budgetBucket("budget_bucket"),
     note: text("note"),
     status: recurringRuleStatus("status").notNull().default("active"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -895,6 +898,7 @@ export const transactions = pgTable(
     frozenDueDate: date("frozen_due_date", { mode: "date" }),
     dueDateAdjustment: jsonb("due_date_adjustment").$type<DueDateAdjustmentDetails>(),
     isSettled: boolean("is_settled"),
+    budgetBucket: budgetBucket("budget_bucket"),
     note: text("note"),
     importSourceFingerprint: varchar("import_source_fingerprint", { length: 64 }),
     importExternalId: varchar("import_external_id", { length: 255 }),
@@ -3021,6 +3025,44 @@ export const dueDateRuleVersions = pgTable(
     check("due_date_rule_versions_revision_check", sql`${table.revision} > 0`),
   ],
 );
+
+export const budgetRuleSettings = pgTable(
+  "budget_rule_settings",
+  {
+    userId: uuid("user_id")
+      .primaryKey()
+      .references(() => user.id, { onDelete: "cascade" }),
+    needsPercentage: integer("needs_percentage").notNull().default(50),
+    wantsPercentage: integer("wants_percentage").notNull().default(30),
+    savingsPercentage: integer("savings_percentage").notNull().default(20),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at")
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    check(
+      "budget_rule_settings_needs_range_check",
+      sql`${table.needsPercentage} BETWEEN 0 AND 100`,
+    ),
+    check(
+      "budget_rule_settings_wants_range_check",
+      sql`${table.wantsPercentage} BETWEEN 0 AND 100`,
+    ),
+    check(
+      "budget_rule_settings_savings_range_check",
+      sql`${table.savingsPercentage} BETWEEN 0 AND 100`,
+    ),
+    check(
+      "budget_rule_settings_sum_check",
+      sql`${table.needsPercentage} + ${table.wantsPercentage} + ${table.savingsPercentage} = 100`,
+    ),
+  ],
+);
+
+export type BudgetRuleSetting = typeof budgetRuleSettings.$inferSelect;
+export type NewBudgetRuleSetting = typeof budgetRuleSettings.$inferInsert;
 
 /** Updates of the AI service's vendor CLIs, made by the installation admin. */
 export const aiToolEvents = pgTable(

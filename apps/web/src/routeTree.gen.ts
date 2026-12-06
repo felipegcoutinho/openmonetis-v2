@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountsRouteImport } from './routes/accounts'
 import { Route as AttachmentsRouteImport } from './routes/attachments'
+import { Route as BudgetRuleRouteImport } from './routes/budget-rule'
 import { Route as BudgetsRouteImport } from './routes/budgets'
 import { Route as CalendarRouteImport } from './routes/calendar'
 import { Route as CardsRouteImport } from './routes/cards'
@@ -57,6 +58,11 @@ const AccountsRoute = AccountsRouteImport.update({
 const AttachmentsRoute = AttachmentsRouteImport.update({
   id: '/attachments',
   path: '/attachments',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BudgetRuleRoute = BudgetRuleRouteImport.update({
+  id: '/budget-rule',
+  path: '/budget-rule',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BudgetsRoute = BudgetsRouteImport.update({
@@ -222,6 +228,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/accounts': typeof AccountsRoute
   '/attachments': typeof AttachmentsRoute
+  '/budget-rule': typeof BudgetRuleRoute
   '/budgets': typeof BudgetsRoute
   '/calendar': typeof CalendarRoute
   '/cards': typeof CardsRoute
@@ -258,6 +265,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/accounts': typeof AccountsRoute
   '/attachments': typeof AttachmentsRoute
+  '/budget-rule': typeof BudgetRuleRoute
   '/budgets': typeof BudgetsRoute
   '/calendar': typeof CalendarRoute
   '/cards': typeof CardsRoute
@@ -295,6 +303,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/accounts': typeof AccountsRoute
   '/attachments': typeof AttachmentsRoute
+  '/budget-rule': typeof BudgetRuleRoute
   '/budgets': typeof BudgetsRoute
   '/calendar': typeof CalendarRoute
   '/cards': typeof CardsRoute
@@ -333,6 +342,7 @@ export interface FileRouteTypes {
     | '/'
     | '/accounts'
     | '/attachments'
+    | '/budget-rule'
     | '/budgets'
     | '/calendar'
     | '/cards'
@@ -369,6 +379,7 @@ export interface FileRouteTypes {
     | '/'
     | '/accounts'
     | '/attachments'
+    | '/budget-rule'
     | '/budgets'
     | '/calendar'
     | '/cards'
@@ -405,6 +416,7 @@ export interface FileRouteTypes {
     | '/'
     | '/accounts'
     | '/attachments'
+    | '/budget-rule'
     | '/budgets'
     | '/calendar'
     | '/cards'
@@ -442,6 +454,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccountsRoute: typeof AccountsRoute
   AttachmentsRoute: typeof AttachmentsRoute
+  BudgetRuleRoute: typeof BudgetRuleRoute
   BudgetsRoute: typeof BudgetsRoute
   CalendarRoute: typeof CalendarRoute
   CardsRoute: typeof CardsRoute
@@ -496,6 +509,13 @@ declare module '@tanstack/react-router' {
       path: '/attachments'
       fullPath: '/attachments'
       preLoaderRoute: typeof AttachmentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/budget-rule': {
+      id: '/budget-rule'
+      path: '/budget-rule'
+      fullPath: '/budget-rule'
+      preLoaderRoute: typeof BudgetRuleRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/budgets': {
@@ -722,6 +742,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountsRoute: AccountsRoute,
   AttachmentsRoute: AttachmentsRoute,
+  BudgetRuleRoute: BudgetRuleRoute,
   BudgetsRoute: BudgetsRoute,
   CalendarRoute: CalendarRoute,
   CardsRoute: CardsRoute,

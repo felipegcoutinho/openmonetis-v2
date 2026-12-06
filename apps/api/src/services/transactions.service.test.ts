@@ -52,6 +52,7 @@ function persistedTransaction(source: TransactionWithRelations) {
   return {
     ...source,
     tagIds: source.tagIds ?? [],
+    budgetBucket: source.budgetBucket ?? null,
     plannedAmount: source.plannedAmount ?? source.amount,
     settledAmount: source.settledAmount ?? null,
     settledDate: source.settledDate ?? null,
@@ -2590,6 +2591,88 @@ test("untagged filters reject conflicting tag selections and malformed switches"
   assert.equal(ListTransactionsQuerySchema.parse({ withoutTags: "true" }).withoutTags, true);
 });
 
+test("budget bucket filter matches pillars and limits unclassified to eligible entries", async () => {
+  const dependencies = new Proxy(
+    {
+      listTransactionsByPeriod: async () => [
+        transactionFixture({
+          id: "a0000000-0000-4000-8000-000000000001",
+          name: "Aluguel",
+          type: "expense",
+          budgetBucket: "needs",
+        }),
+        transactionFixture({
+          id: "a0000000-0000-4000-8000-000000000002",
+          name: "Cinema",
+          type: "expense",
+          budgetBucket: "wants",
+        }),
+        transactionFixture({
+          id: "a0000000-0000-4000-8000-000000000003",
+          name: "Aporte",
+          type: "transfer",
+          budgetBucket: "savings",
+        }),
+        transactionFixture({
+          id: "a0000000-0000-4000-8000-000000000004",
+          name: "Mercado sem marcação",
+          type: "expense",
+          budgetBucket: null,
+        }),
+        transactionFixture({
+          id: "a0000000-0000-4000-8000-000000000005",
+          name: "Salário",
+          type: "income",
+          budgetBucket: null,
+        }),
+      ],
+      listRecurringRulesForPeriod: async () => [],
+      listTransactionSplitsForUser: async () => [],
+      listRecurringSplitsForUser: async () => [],
+      listRecurringOccurrencesForUser: async () => [],
+      listTransactionIdsWithAttachmentsForUser: async () => [],
+    },
+    {
+      get(target, key) {
+        if (key in target) return target[key as keyof typeof target];
+        return async () => {
+          throw new Error(`Unexpected dependency: ${String(key)}`);
+        };
+      },
+    },
+  ) as unknown as TransactionsServiceDependencies;
+  const service = createTransactionsService(dependencies, {
+    cleanupOrphans: async () => ({ deletedCount: 0 }),
+  });
+
+  const needs = await service.listTransactions(
+    userId,
+    ListTransactionsQuerySchema.parse({ period: "2026-09", budgetBucket: "needs" }),
+  );
+  assert.deepEqual(
+    needs.items.map((item) => item.name),
+    ["Aluguel"],
+  );
+
+  const savings = await service.listTransactions(
+    userId,
+    ListTransactionsQuerySchema.parse({ period: "2026-09", budgetBucket: "savings" }),
+  );
+  assert.deepEqual(
+    savings.items.map((item) => item.name),
+    ["Aporte"],
+  );
+
+  const unclassified = await service.listTransactions(
+    userId,
+    ListTransactionsQuerySchema.parse({ period: "2026-09", budgetBucket: "unclassified" }),
+  );
+  assert.deepEqual(
+    unclassified.items.map((item) => item.name),
+    ["Mercado sem marcação"],
+  );
+});
+
 test("transaction exports preserve filters and ordering across all pages for the authenticated owner", async () => {
   const dependencies = new Proxy(
     {
@@ -3151,6 +3234,7 @@ test("copying an installment purchase creates an independent series with conserv
       ...f.source,
       ...record,
       tagIds: record.tagIds ?? [],
+      budgetBucket: record.budgetBucket ?? null,
       plannedAmount: record.amount,
       settledAmount: null,
       settledDate: null,
@@ -3232,6 +3316,7 @@ for (const selectedAmount of ["-33.34", "-33.33"]) {
         ...f.source,
         ...record,
         tagIds: record.tagIds ?? [],
+        budgetBucket: record.budgetBucket ?? null,
         plannedAmount: record.amount,
         settledAmount: null,
         settledDate: null,
@@ -3295,6 +3380,7 @@ function bulkTarget(id: string, patch: Record<string, unknown> = {}) {
     isSettled: false,
     refundedAmount: "0",
     tagIds: [],
+    belongsToAdmin: true,
     ...patch,
   };
 }
@@ -3453,6 +3539,40 @@ test("bulk renaming applies individual names only to editable transactions", asy
   });
   await assert.rejects(
     generated.renameTransactions({ items: [{ id: transactionId, name: "Fatura" }] }, userId),
+    { code: "BULK_ACTION_UNSUPPORTED" },
+  );
+});
+
+test("bulk budget bucket classification enforces admin-only ownership", async () => {
+  const updated: unknown[] = [];
+  const { service } = createBulkService({
+    listBulkTransactionTargetsForUser: async (ids: string[]) => ids.map((id) => bulkTarget(id)),
+    updateTransactionsBudgetBucketForUser: async (
+      ids: string[],
+      owner: string,
+      bucket: string | null,
+    ) => {
+      updated.push({ ids, owner, bucket });
+      return ids;
+    },
+  });
+
+  await service.classifyTransactionsBudgetBucket(
+    { ids: [transactionId], budgetBucket: "needs" },
+    userId,
+  );
+  assert.deepEqual(updated, [{ ids: [transactionId], owner: userId, bucket: "needs" }]);
+
+  const { service: externalOnly } = createBulkService({
+    listBulkTransactionTargetsForUser: async () => [
+      bulkTarget(transactionId, { belongsToAdmin: false }),
+    ],
+  });
+  await assert.rejects(
+    externalOnly.classifyTransactionsBudgetBucket(
+      { ids: [transactionId], budgetBucket: "needs" },
+      userId,
+    ),
     { code: "BULK_ACTION_UNSUPPORTED" },
   );
 });

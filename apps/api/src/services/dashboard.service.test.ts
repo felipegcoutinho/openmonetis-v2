@@ -439,7 +439,7 @@ test("dashboard upgrades only the old default order without hiding widgets", () 
   expectedCustom.splice(expectedCustom.indexOf("budgets") + 1, 0, "goals");
   expectedCustom.unshift("attention");
   // Widgets added after the layout was saved go to the end of a custom order.
-  expectedCustom.push("commitments");
+  expectedCustom.push("budget-rule", "commitments");
   assert.deepEqual(
     normalizeDashboardWidgetPreferences({ order: custom, hidden: ["external-expenses"] }),
     {

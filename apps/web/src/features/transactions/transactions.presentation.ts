@@ -1,6 +1,10 @@
 import { lateChargeCategoryName } from "@openmonetis/domain/categories";
 import type { BulkTransactionTarget } from "@openmonetis/domain/transactions";
 import { dateOnlyToSafeInstant, formatDateInBrazil } from "@openmonetis/shared/date-time";
+import {
+  type BudgetBucketFilter,
+  budgetBucketFilterValues,
+} from "@openmonetis/validators/budget-rule";
 import type { CategoryOutput } from "@openmonetis/validators/categories";
 import type {
   InstallmentOptionOutput,
@@ -67,6 +71,7 @@ export type TransactionsSearch = {
   condition?: TransactionCondition;
   paymentMethod?: PaymentMethod;
   settlement?: "paid" | "unpaid" | "invoice";
+  budgetBucket?: BudgetBucketFilter;
   sort?: "recent" | "oldest" | "dueDate" | "amount";
   people?: string;
   categories?: string;
@@ -95,6 +100,7 @@ const validSorts = new Set<NonNullable<TransactionsSearch["sort"]>>([
   "dueDate",
   "amount",
 ]);
+const validBudgetBuckets = new Set<BudgetBucketFilter>(budgetBucketFilterValues);
 
 function isValidIsoDate(value: string) {
   if (!datePattern.test(value)) return false;
@@ -171,6 +177,11 @@ export function validateTransactionsSearch(search: Record<string, unknown>): Tra
       search.settlement === "invoice"
         ? search.settlement
         : undefined,
+    budgetBucket:
+      typeof search.budgetBucket === "string" &&
+      validBudgetBuckets.has(search.budgetBucket as BudgetBucketFilter)
+        ? (search.budgetBucket as BudgetBucketFilter)
+        : undefined,
     sort:
       typeof search.sort === "string" &&
       validSorts.has(search.sort as NonNullable<TransactionsSearch["sort"]>)
@@ -232,6 +243,13 @@ export const transactionConditionLabels: Record<TransactionCondition, string> = 
   single: "Única",
   installment: "Parcelada",
   recurring: "Recorrente",
+};
+
+export const budgetBucketFilterLabels: Record<BudgetBucketFilter, string> = {
+  needs: "Essenciais",
+  wants: "Desejos",
+  savings: "Poupança",
+  unclassified: "Sem marcação",
 };
 
 export const transactionOriginLabels: Record<TransactionOrigin, string> = {

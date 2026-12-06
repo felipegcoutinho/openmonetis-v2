@@ -16,6 +16,7 @@ import {
   PieChart,
   ReceiptText,
   RefreshCw,
+  Scale,
   Tags,
   Target,
   Users,
@@ -24,6 +25,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { BillsWidget } from "@/features/bills/components/bills-widget";
+import { BudgetRuleWidget } from "@/features/budget-rule/components/budget-rule-widget";
 import { BudgetsWidget } from "@/features/budgets/components/budgets-widget";
 import { CategoryTrendsWidget } from "@/features/category-trends/components/category-trends-widget";
 import { CommitmentsWidget } from "@/features/commitments/components/commitments-widget";
@@ -140,6 +142,14 @@ export const dashboardWidgetRegistry: readonly DashboardWidgetDefinition[] = [
     description: "Progresso por categoria no período",
     icon: FolderKanban,
     render: (period) => <BudgetsWidget period={period} />,
+  },
+  {
+    id: "budget-rule",
+    section: "planning",
+    title: "Regra 50/30/20",
+    description: "Equilíbrio entre Essenciais, Desejos e Poupança",
+    icon: Scale,
+    render: (period) => <BudgetRuleWidget period={period} />,
   },
   {
     id: "goals",

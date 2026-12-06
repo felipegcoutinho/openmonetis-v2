@@ -14,6 +14,7 @@ import type { Dispatch, SetStateAction } from "react";
 import { MoneyValue } from "@/components/money-value";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { TransactionAttachments } from "@/features/attachments/components/transaction-attachments";
+import { BudgetBucketBadge } from "@/features/budget-rule/components/budget-bucket-badge";
 import { CategoryIcon } from "@/features/categories/category-icons";
 import { TransactionTags } from "@/features/tags/components/transaction-tags";
 import { formatCurrency } from "@/lib/money-presentation";
@@ -139,6 +140,16 @@ export function TransactionDetailsContent({
               </span>
             ) : (
               "Não se aplica"
+            )
+          }
+        />
+        <DetailRow
+          label="Regra 50/30/20"
+          value={
+            detail.budgetBucket ? (
+              <BudgetBucketBadge bucket={detail.budgetBucket} />
+            ) : (
+              "Não classificado"
             )
           }
         />

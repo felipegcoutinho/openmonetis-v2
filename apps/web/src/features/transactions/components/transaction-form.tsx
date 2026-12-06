@@ -234,6 +234,9 @@ export function TransactionForm({
                   />
 
                   <TransactionAdvancedFields
+                    accounts={accounts}
+                    categories={categories}
+                    people={people}
                     pendingFiles={pendingFiles}
                     setPendingFiles={setPendingFiles}
                     isAdvancedOpen={isAdvancedOpen}

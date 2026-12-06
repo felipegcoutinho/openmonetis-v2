@@ -37,6 +37,19 @@
 @import "./palettes/vesper.css";
 
 /*
+ * Dedicated purple-rose accent for the 50/30/20 "Desejos" pillar so it stays unmistakably
+ * purple/rose in both light and dark modes across every palette.
+ */
+:root {
+  --budget-rule-wants: oklch(54% 0.21 330);
+}
+
+:root.dark,
+:root:not(.dark) .dark {
+  --budget-rule-wants: oklch(75% 0.165 330);
+}
+
+/*
  * Popups always render with `.dark` tokens, so the menu shadow follows the app theme on the root
  * element instead: the darker canvas needs a denser shadow to keep the same lift.
  */

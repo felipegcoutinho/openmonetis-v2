@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { isPayable } from "@openmonetis/domain/bills";
+import { canAssignBudgetBucket } from "@openmonetis/domain/budget-rule";
 import {
   type CardClosingOffsetMode,
   type CardClosingRuleType,
@@ -79,6 +80,7 @@ import {
 } from "@openmonetis/domain/transactions";
 import { getCurrentDateInBrazil, getCurrentPeriodInBrazil } from "@openmonetis/shared/date-time";
 import type {
+  BulkBudgetBucketTransactionsInput,
   BulkCategorizeTransactionsInput,
   BulkDeleteTransactionsInput,
   BulkRenameTransactionsInput,
@@ -174,6 +176,7 @@ export type TransactionsServiceDependencies = Pick<
   dueDateRules?: DueDateRulesReader;
   transitionRecurringRuleForUser: typeof import("../repositories/recurring-transactions.repository").transitionRecurringRuleForUser;
   listTagsByIdsForUser?: (ids: string[], userId: string) => Promise<Array<{ id: string }>>;
+  updateTransactionsBudgetBucketForUser?: TransactionsRepositoryModule["updateTransactionsBudgetBucketForUser"];
   getAccountBalanceSnapshotForUser: (
     accountId: string,
     userId: string,
@@ -208,6 +211,7 @@ export type PendingDebtAgreementTransactionRecord = {
 
 type OwnershipContext = {
   person: { id: string; name: string };
+  includesAdmin: boolean;
   card: {
     id: string;
     name: string;
@@ -495,6 +499,7 @@ export function createTransactionsService(
       invoicePaymentCardName: transaction.invoicePaymentCardName,
       invoicePaymentCardLogo: transaction.invoicePaymentCardLogo,
       tagIds: transaction.tagIds ?? [],
+      budgetBucket: transaction.budgetBucket ?? null,
       categoryId: transaction.categoryId,
       categoryName: transaction.categoryName,
       categoryIcon: transaction.categoryIcon,
@@ -597,6 +602,7 @@ export function createTransactionsService(
       invoicePaymentCardName: null,
       invoicePaymentCardLogo: null,
       tagIds: rule.tagIds ?? [],
+      budgetBucket: rule.budgetBucket ?? null,
       categoryId: rule.categoryId,
       categoryName: rule.categoryName,
       categoryIcon: rule.categoryIcon,
@@ -678,6 +684,7 @@ export function createTransactionsService(
       invoicePaymentCardName: null,
       invoicePaymentCardLogo: null,
       tagIds: [],
+      budgetBucket: null,
       categoryId: item.recordedAsExpense ? (paymentsCategory?.id ?? null) : item.paymentCategoryId,
       categoryName: item.recordedAsExpense
         ? (paymentsCategory?.name ?? invoicePaymentCategoryName)
@@ -780,15 +787,23 @@ export function createTransactionsService(
       throw notFound("Card not found", "CARD_NOT_FOUND");
     }
 
+    const hasSplits = Boolean(data.splitShares?.length);
+    let includesAdmin =
+      data.type === "transfer" ||
+      (!hasSplits && (!("role" in person) || person.role !== "external"));
     for (const share of data.splitShares ?? []) {
       const splitPerson = await findPersonByIdForUser(share.personId, userId);
       if (!splitPerson || splitPerson.status === "inactive") {
         throw notFound("Split person not found", "SPLIT_PERSON_NOT_FOUND");
       }
+      if (!("role" in splitPerson) || splitPerson.role !== "external") {
+        includesAdmin = true;
+      }
     }
 
     return {
       person,
+      includesAdmin,
       card,
       category,
     };
@@ -809,6 +824,8 @@ export function createTransactionsService(
     return {
       userId: data.userId,
       tagIds: data.tagIds,
+      budgetBucket:
+        data.type === "income" || !context.includesAdmin ? null : (data.budgetBucket ?? null),
       personId: context.person.id,
       type: data.type,
       origin: "regular",
@@ -1605,6 +1622,7 @@ export function createTransactionsService(
           cardId: base.cardId,
           categoryId: base.categoryId,
           tagIds: base.tagIds,
+          budgetBucket: base.budgetBucket ?? null,
           sourceAccountId: base.sourceAccountId,
           destinationAccountId: base.destinationAccountId,
           dueDate: base.dueDate,
@@ -2287,6 +2305,10 @@ export function createTransactionsService(
     return (
       matchesSearch &&
       matchesTransactionTags(item.tagIds ?? [], query.tagIds ?? [], query.withoutTags) &&
+      (!query.budgetBucket ||
+        (query.budgetBucket === "unclassified"
+          ? (item.budgetBucket ?? null) === null && canAssignBudgetBucket(item.type, item.origin)
+          : (item.budgetBucket ?? null) === query.budgetBucket)) &&
       (!query.type || item.type === query.type) &&
       (!query.condition || item.condition === query.condition) &&
       (!query.paymentMethod || item.paymentMethod === query.paymentMethod) &&
@@ -2483,6 +2505,7 @@ export function createTransactionsService(
         cardId: source.cardId,
         categoryId: source.categoryId,
         tagIds: source.tagIds,
+        budgetBucket: source.budgetBucket ?? null,
         sourceAccountId: null,
         destinationAccountId: null,
         dueDate: null,
@@ -2623,6 +2646,12 @@ export function createTransactionsService(
       recurrenceFrequency: data.recurrenceFrequency,
       isSettled: data.isSettled === undefined ? current.isSettled : data.isSettled,
       note: data.note === undefined ? current.note : data.note,
+      budgetBucket:
+        (data.type ?? current.type) === "income"
+          ? null
+          : data.budgetBucket === undefined
+            ? (current.budgetBucket ?? null)
+            : data.budgetBucket,
       tagIds: data.tagIds ?? current.tagIds,
       splitShares:
         data.splitShares === undefined
@@ -2942,6 +2971,32 @@ export function createTransactionsService(
     return { ids: await renameTransactionsForUser(input.items, userId) };
   }
 
+  async function classifyTransactionsBudgetBucket(
+    input: BulkBudgetBucketTransactionsInput,
+    userId: string,
+  ) {
+    const targets = await listBulkTargets(input.ids, userId);
+    if (
+      !targets.every(
+        (target) =>
+          target.origin === "regular" &&
+          (input.budgetBucket === null ||
+            (target.belongsToAdmin && canAssignBudgetBucket(target.type, target.origin))),
+      )
+    ) {
+      throw badRequest("Bulk action is not supported", "BULK_ACTION_UNSUPPORTED");
+    }
+    const ids = targets.map((target) => target.id);
+    return {
+      ids:
+        (await dependencies.updateTransactionsBudgetBucketForUser?.(
+          ids,
+          userId,
+          input.budgetBucket,
+        )) ?? [],
+    };
+  }
+
   async function tagTransactions(input: BulkTagTransactionsInput, userId: string) {
     const ownedTags = await dependencies.listTagsByIdsForUser?.(input.tagIds, userId);
     if (!ownedTags || ownedTags.length !== input.tagIds.length)
@@ -3142,6 +3197,12 @@ export function createTransactionsService(
             : null
           : input.recurrenceEndDate,
       tagIds: input.tagIds ?? current.tagIds,
+      budgetBucket:
+        input.type === "income"
+          ? null
+          : input.budgetBucket === undefined
+            ? (current.budgetBucket ?? null)
+            : input.budgetBucket,
       dueDateRuleExcluded: input.dueDateRuleExcluded ?? current.dueDateRuleExcluded,
       condition: "recurring",
       recurrenceFrequency: input.recurrenceFrequency ?? current.frequency,
@@ -3223,6 +3284,7 @@ export function createTransactionsService(
           cardId: base.cardId,
           categoryId: base.categoryId,
           tagIds: input.tagIds,
+          budgetBucket: base.budgetBucket ?? null,
           ...(endDateChanged
             ? {
                 recurrenceEndDate: validated.recurrenceEndDate
@@ -3368,6 +3430,7 @@ export function createTransactionsService(
       cardId: current.cardId,
       categoryId: current.categoryId,
       tagIds: current.tagIds,
+      budgetBucket: current.budgetBucket ?? null,
       sourceAccountId: current.sourceAccountId,
       destinationAccountId: current.destinationAccountId,
       dueDate: current.dueDate ? toDateString(current.dueDate) : null,
@@ -3413,6 +3476,7 @@ export function createTransactionsService(
       cardId: rule.cardId,
       categoryId: rule.categoryId,
       tagIds: rule.tagIds,
+      budgetBucket: rule.budgetBucket ?? null,
       sourceAccountId: rule.sourceAccountId,
       destinationAccountId: rule.destinationAccountId,
       dueDate: rule.dueDate ? toDateString(rule.dueDate) : null,
@@ -3485,6 +3549,7 @@ export function createTransactionsService(
     renameTransactions,
     settleRecurringOccurrence,
     settleTransactions,
+    classifyTransactionsBudgetBucket,
     tagTransactions,
     undoTransactionImport,
     updateRecurringRule,

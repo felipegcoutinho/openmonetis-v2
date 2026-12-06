@@ -21,6 +21,7 @@ export const dashboardWidgetIds = [
   "person-settlements",
   "budgets",
   "goals",
+  "budget-rule",
   "commitments",
   "income-expense-balance",
   "expense-categories",
@@ -86,12 +87,23 @@ export function normalizeDashboardWidgetPreferences(
     ...layoutWidgetIds.slice(4),
   ];
   const previousWidgetIds = layoutWidgetIds.filter((id) => id !== "goals");
+  const previousBeforeBudgetRuleWidgetIds = layoutWidgetIds.filter((id) => id !== "budget-rule");
+  const previousBeforeBothWidgetIds = layoutWidgetIds.filter(
+    (id) => id !== "goals" && id !== "budget-rule",
+  );
   const previousRecentDefaultOrder = [
     "accounts",
     "payment-status",
     "invoices",
     "bills",
     ...previousWidgetIds.slice(4),
+  ];
+  const previousBeforeBudgetRuleRecentDefaultOrder = [
+    "accounts",
+    "payment-status",
+    "invoices",
+    "bills",
+    ...previousBeforeBudgetRuleWidgetIds.slice(4),
   ];
   const migratedPreferenceOrder = savedOrder.map(
     (widgetId) => legacyDashboardWidgetIds[widgetId] ?? widgetId,
@@ -101,19 +113,27 @@ export function normalizeDashboardWidgetPreferences(
     savedOrder.every((id, index) => id === previousDefaultDashboardWidgetOrder[index]);
   const wasRecentDefaultOrder =
     matchesWidgetOrder(migratedPreferenceOrder, recentDefaultOrder) ||
-    matchesWidgetOrder(migratedPreferenceOrder, previousRecentDefaultOrder);
+    matchesWidgetOrder(migratedPreferenceOrder, previousRecentDefaultOrder) ||
+    matchesWidgetOrder(migratedPreferenceOrder, previousBeforeBudgetRuleRecentDefaultOrder);
   const wasCanonicalDefaultOrder =
     matchesWidgetOrder(savedOrder, layoutWidgetIds) ||
-    matchesWidgetOrder(savedOrder, previousWidgetIds);
+    matchesWidgetOrder(savedOrder, previousWidgetIds) ||
+    matchesWidgetOrder(savedOrder, previousBeforeBudgetRuleWidgetIds) ||
+    matchesWidgetOrder(savedOrder, previousBeforeBothWidgetIds);
   const uxFirst = ["payment-status", "inbox", "bills", "invoices"];
   const uxDefaultOrder = [...uxFirst, ...layoutWidgetIds.filter((id) => !uxFirst.includes(id))];
   const previousUxDefaultOrder = [
     ...uxFirst,
     ...previousWidgetIds.filter((id) => !uxFirst.includes(id)),
   ];
+  const previousBeforeBudgetRuleUxDefaultOrder = [
+    ...uxFirst,
+    ...previousBeforeBudgetRuleWidgetIds.filter((id) => !uxFirst.includes(id)),
+  ];
   const wasUxDefaultOrder =
     matchesWidgetOrder(savedOrder, uxDefaultOrder) ||
-    matchesWidgetOrder(savedOrder, previousUxDefaultOrder);
+    matchesWidgetOrder(savedOrder, previousUxDefaultOrder) ||
+    matchesWidgetOrder(savedOrder, previousBeforeBudgetRuleUxDefaultOrder);
   const wasDefaultOrder =
     wasPreviousDefaultOrder ||
     wasRecentDefaultOrder ||

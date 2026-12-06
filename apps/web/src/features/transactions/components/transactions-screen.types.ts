@@ -79,7 +79,8 @@ export type TransactionsFilterKey =
   | "accountCard"
   | "category"
   | "person"
-  | "settlement";
+  | "settlement"
+  | "budgetBucket";
 
 export type TransactionsScreenHeader = {
   breadcrumbs: PageBreadcrumb[];

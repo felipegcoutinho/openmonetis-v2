@@ -155,6 +155,18 @@ test("untagged URL filters normalize booleans and clear conflicting tag selectio
   assert.equal(validateTransactionsSearch({ withoutTags: "false" }).withoutTags, undefined);
 });
 
+test("budget rule URL filters accept pillars and unclassified values only", () => {
+  assert.equal(validateTransactionsSearch({ budgetBucket: "needs" }).budgetBucket, "needs");
+  assert.equal(validateTransactionsSearch({ budgetBucket: "wants" }).budgetBucket, "wants");
+  assert.equal(validateTransactionsSearch({ budgetBucket: "savings" }).budgetBucket, "savings");
+  assert.equal(
+    validateTransactionsSearch({ budgetBucket: "unclassified" }).budgetBucket,
+    "unclassified",
+  );
+  assert.equal(validateTransactionsSearch({ budgetBucket: "other" }).budgetBucket, undefined);
+  assert.equal(validateTransactionsSearch({ budgetBucket: "" }).budgetBucket, undefined);
+});
+
 test("details summary describes settlement date and condition progress", () => {
   assert.equal(
     formatTransactionSettlementSummary({

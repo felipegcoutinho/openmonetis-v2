@@ -42,7 +42,7 @@ export type TransactionFormHandle = {
 };
 
 export type FieldShellProps = {
-  label: string;
+  label: ReactNode;
   error?: string;
   children: ReactNode;
 };

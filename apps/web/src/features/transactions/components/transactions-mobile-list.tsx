@@ -26,6 +26,7 @@ import { MoneyValue } from "@/components/money-value";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { BudgetBucketIndicator } from "@/features/budget-rule/components/budget-bucket-badge";
 import { EstablishmentLogo } from "@/features/establishments/components/establishment-logo";
 import { TransactionTags } from "@/features/tags/components/transaction-tags";
 import { cn } from "@/lib/utils";
@@ -336,6 +337,12 @@ function MobileTransactionRow({
               {isTransferPair ? null : (
                 <span className="truncate">{transaction.categoryName ?? "Sem categoria"}</span>
               )}
+              {transaction.budgetBucket ? (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <BudgetBucketIndicator bucket={transaction.budgetBucket} />
+                </>
+              ) : null}
             </span>
             {transaction.paymentMethod === "boleto" && transaction.boletoPaymentDate ? (
               <span className="mt-1 block text-muted-foreground text-xs">

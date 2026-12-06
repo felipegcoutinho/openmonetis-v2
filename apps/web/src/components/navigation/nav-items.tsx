@@ -14,6 +14,7 @@ import {
   Paperclip,
   ReceiptText,
   RefreshCw,
+  Scale,
   Sparkles,
   Tag,
   Tags,
@@ -98,6 +99,13 @@ export const navSections: NavSection[] = [
         label: "Orçamentos",
         description: "Limites mensais por categoria",
         icon: <Target className="size-4" aria-hidden="true" />,
+        preservePeriod: true,
+      },
+      {
+        href: "/budget-rule",
+        label: "Regra 50/30/20",
+        description: "Essenciais, desejos e poupança no mês",
+        icon: <Scale className="size-4" aria-hidden="true" />,
         preservePeriod: true,
       },
       {

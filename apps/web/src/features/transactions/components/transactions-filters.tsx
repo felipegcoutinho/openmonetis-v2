@@ -1,4 +1,4 @@
-import { Circle, CircleCheck, CreditCard, Filter } from "lucide-react";
+import { Circle, CircleCheck, CircleDashed, CreditCard, Filter } from "lucide-react";
 import type { ReactNode } from "react";
 import { MobileDatePicker as DatePicker } from "@/components/forms/mobile-date-picker";
 import { MobileSheetContent as SheetContent } from "@/components/forms/mobile-sheet-content";
@@ -16,11 +16,17 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import {
+  budgetBucketMeta,
+  budgetBucketOptions,
+} from "@/features/budget-rule/budget-rule.presentation";
+import { BudgetBucketIcon } from "@/features/budget-rule/components/budget-bucket-badge";
+import {
   getCategoryLabel,
   sortCategoryOptions,
 } from "@/features/categories/categories.presentation";
 import { TagsFilter } from "@/features/tags/components/tags-filter";
 import {
+  budgetBucketFilterLabels,
   type buildFilterSlugMap,
   paymentMethodIcons,
   paymentMethodLabels,
@@ -48,6 +54,7 @@ export function TransactionsFilters({
   conditionFilter,
   paymentMethodFilter,
   settlementFilter,
+  budgetBucketFilter,
   peopleSlugMap,
   categoriesSlugMap,
   accountsSlugMap,
@@ -62,6 +69,7 @@ export function TransactionsFilters({
   setConditionFilter,
   setPaymentMethodFilter,
   setSettlementFilter,
+  setBudgetBucketFilter,
   clearFilters,
   setMultipleFilter,
 }: {
@@ -75,6 +83,7 @@ export function TransactionsFilters({
   conditionFilter: TransactionsSearch["condition"];
   paymentMethodFilter: TransactionsSearch["paymentMethod"];
   settlementFilter: TransactionsSearch["settlement"];
+  budgetBucketFilter: TransactionsSearch["budgetBucket"];
   peopleSlugMap: ReturnType<typeof buildFilterSlugMap>;
   categoriesSlugMap: ReturnType<typeof buildFilterSlugMap>;
   accountsSlugMap: ReturnType<typeof buildFilterSlugMap>;
@@ -89,6 +98,7 @@ export function TransactionsFilters({
   setConditionFilter: (value: string) => void;
   setPaymentMethodFilter: (value: string) => void;
   setSettlementFilter: (value: string) => void;
+  setBudgetBucketFilter: (value: string) => void;
   clearFilters: () => void;
   setMultipleFilter: (
     key: "people" | "categories" | "accounts" | "cards",
@@ -299,6 +309,31 @@ export function TransactionsFilters({
                       ...accountSlugs.map((slug) => `account-${slug}`),
                       ...cardSlugs.map((slug) => `card-${slug}`),
                     ]}
+                  />
+                ) : null}
+                {!hiddenFilterSet.has("budgetBucket") ? (
+                  <FilterSelect
+                    className="sm:col-span-2"
+                    label="Regra 50/30/20"
+                    onChange={setBudgetBucketFilter}
+                    options={[
+                      { value: "all", label: "Todos" },
+                      ...budgetBucketOptions.map((option) => ({
+                        value: option.bucket,
+                        label: budgetBucketFilterLabels[option.bucket],
+                        visual: (
+                          <span style={{ color: budgetBucketMeta[option.bucket].colorToken }}>
+                            <BudgetBucketIcon bucket={option.bucket} className="size-4" />
+                          </span>
+                        ),
+                      })),
+                      {
+                        value: "unclassified",
+                        label: budgetBucketFilterLabels.unclassified,
+                        icon: CircleDashed,
+                      },
+                    ]}
+                    value={budgetBucketFilter ?? "all"}
                   />
                 ) : null}
                 <TagsFilter search={urlSearch} onChange={onSearchChange} />

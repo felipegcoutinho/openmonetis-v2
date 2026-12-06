@@ -1,6 +1,7 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { ok } from "@openmonetis/shared/api";
 import {
+  BulkBudgetBucketTransactionsInputSchema,
   BulkCategorizeTransactionsInputSchema,
   BulkDeleteTransactionsInputSchema,
   BulkRenameTransactionsInputSchema,
@@ -106,6 +107,7 @@ export function createTransactionsRoute(service: TransactionsService) {
     changeRecurringRuleStatus,
     applyRecurringRuleAction,
     categorizeTransactions,
+    classifyTransactionsBudgetBucket,
     copyRecurringRule,
     copyTransaction,
     createTransaction,
@@ -764,6 +766,29 @@ export function createTransactionsRoute(service: TransactionsService) {
       },
     }),
     async (c) => c.json(ok(await renameTransactions(c.req.valid("json"), c.get("userId"))), 200),
+  );
+
+  transactionsRoute.openapi(
+    createRoute({
+      method: "patch",
+      path: "/bulk/budget-bucket",
+      tags: ["Transactions"],
+      request: {
+        body: {
+          required: true,
+          content: { "application/json": { schema: BulkBudgetBucketTransactionsInputSchema } },
+        },
+      },
+      responses: {
+        200: {
+          description: "Classified transactions under 50/30/20 rule",
+          content: { "application/json": { schema: bulkTransactionsResponseSchema } },
+        },
+        ...bulkTransactionsErrorResponses,
+      },
+    }),
+    async (c) =>
+      c.json(ok(await classifyTransactionsBudgetBucket(c.req.valid("json"), c.get("userId"))), 200),
   );
 
   transactionsRoute.openapi(

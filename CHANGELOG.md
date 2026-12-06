@@ -7,6 +7,16 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+### Adicionado
+
+- Regra 50/30/20: nova tela em Finanças para acompanhar Essenciais, Desejos e Poupança, com metas
+  personalizáveis, triagem rápida, evolução de 6 meses e widget no Painel mensal.
+- Lançamentos: classificação opcional na regra 50/30/20 em despesas, parcelas, recorrências e
+  transferências, com sugestões, filtro dedicado e classificação em lote.
+- API: rotas `/budget-rule`, `/budget-rule/settings`, `/budget-rule/classify`,
+  `PATCH /transactions/bulk/budget-bucket` e filtro `budgetBucket` em `/transactions`. Migration
+  `0043_budget_rule`.
+
 ### Alterado
 
 - Visão geral: grade de widgets agora se adapta sem deixar espaços vazios, o card Precisa de
@@ -14,6 +24,17 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   de pagamento e o status Tudo certo.
 - Interface: barras de progresso padronizadas na mesma altura em todo o aplicativo e percentual de
   orçamentos movido para o lado da categoria no widget do painel.
+
+### Notas de atualização
+
+- Banco: a migration `0043_budget_rule` cria o enum `budget_bucket`, a tabela
+  `budget_rule_settings` e a coluna opcional `budget_bucket` em `transactions` e
+  `recurring_transaction_rules`. Faça backup antes de atualizar e acompanhe
+  `docker compose logs migrator`.
+- API: adicionadas as rotas autenticadas `/budget-rule`, `/budget-rule/settings`,
+  `/budget-rule/classify` e `PATCH /transactions/bulk/budget-bucket`, além do campo opcional
+  `budgetBucket` em lançamentos e do filtro `budgetBucket` em `GET /transactions` e
+  `GET /transactions/export`. Clientes com validação estrita devem aceitar o novo campo.
 
 ## [0.23.0-beta.2] - 2026-12-05
 

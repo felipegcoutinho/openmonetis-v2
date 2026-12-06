@@ -29,6 +29,7 @@ import {
   transactions,
   transactionTags,
 } from "@openmonetis/db";
+import type { BudgetBucket } from "@openmonetis/domain/budget-rule";
 import { createEstablishmentNameKey } from "@openmonetis/domain/establishments";
 import { selectNewExternalExpenseAssignmentKeys } from "@openmonetis/domain/external-expenses";
 import { importReconcilableOrigins } from "@openmonetis/domain/reconciliation";
@@ -139,7 +140,9 @@ export type TransactionCreateRecord = Omit<
   | "dueDateRuleExcluded"
   | "lateChargeSourceTransactionId"
   | "lateChargeSourceOccurrenceId"
+  | "budgetBucket"
 > & {
+  budgetBucket?: BudgetBucket | null;
   dueDateAdjustment?: import("@openmonetis/domain/due-date-rules").DueDateAdjustmentDetails | null;
   frozenDueDate?: Date | null;
   dueDateRuleExcluded?: boolean;
@@ -156,8 +159,15 @@ type InstallmentSeriesCreateRecord = {
 };
 type RecurringRuleCreateRecord = Omit<
   RecurringTransactionRule,
-  "id" | "seriesId" | "createdAt" | "updatedAt" | "recurrenceEndDate" | "dueDateRuleExcluded"
+  | "id"
+  | "seriesId"
+  | "createdAt"
+  | "updatedAt"
+  | "recurrenceEndDate"
+  | "dueDateRuleExcluded"
+  | "budgetBucket"
 > & {
+  budgetBucket?: BudgetBucket | null;
   dueDateRuleExcluded?: boolean;
   tagIds?: string[];
   recurrenceEndDate?: Date | null;
@@ -302,6 +312,7 @@ export type TransactionUpdateRecord = Partial<
     | "currentInstallment"
     | "isSettled"
     | "note"
+    | "budgetBucket"
     | "tagIds"
   >
 >;
@@ -431,7 +442,9 @@ export type TransactionWithRelations = Omit<
   | "dueDateAdjustment"
   | "lateChargeSourceTransactionId"
   | "lateChargeSourceOccurrenceId"
+  | "budgetBucket"
 > & {
+  budgetBucket?: BudgetBucket | null;
   /** Interest and fines paid with this bill, recorded as their own expense. */
   lateChargeAmount: string;
   /** Set on a late charge: the bill it was paid with, persisted or a recurring occurrence. */
@@ -467,8 +480,9 @@ export type TransactionWithRelations = Omit<
 
 export type RecurringRuleWithRelations = Omit<
   RecurringTransactionRule,
-  "recurrenceEndDate" | "dueDateRuleExcluded"
+  "recurrenceEndDate" | "dueDateRuleExcluded" | "budgetBucket"
 > & {
+  budgetBucket?: BudgetBucket | null;
   dueDateRuleExcluded?: boolean;
   occurrenceOverrides?: import("@openmonetis/domain/settlements").SettlementAwareRule["occurrenceOverrides"];
   recurrenceEndDate?: Date | null;
@@ -531,6 +545,7 @@ const transactionColumns = {
   transferId: transactions.transferId,
   recurringRuleId: transactions.recurringRuleId,
   isSettled: transactions.isSettled,
+  budgetBucket: transactions.budgetBucket,
   note: transactions.note,
   importSourceFingerprint: transactions.importSourceFingerprint,
   importExternalId: transactions.importExternalId,
@@ -646,6 +661,7 @@ const recurringRuleColumns = {
   dueDate: recurringTransactionRules.dueDate,
   dueDateRuleExcluded: recurringTransactionRules.dueDateRuleExcluded,
   isSettled: recurringTransactionRules.isSettled,
+  budgetBucket: recurringTransactionRules.budgetBucket,
   note: recurringTransactionRules.note,
   status: recurringTransactionRules.status,
   createdAt: recurringTransactionRules.createdAt,
@@ -2067,6 +2083,31 @@ export function listBulkTransactionTargetsForUser(ids: string[], userId: string)
       isSettled: transactions.isSettled,
       refundedAmount: transactionColumns.refundedAmount,
       tagIds: transactionColumns.tagIds,
+      belongsToAdmin: sql<boolean>`(
+        (
+          not exists (
+            select 1
+            from transaction_splits ts
+            where ts.transaction_id = "transactions"."id"
+              and ts.user_id = "transactions"."user_id"
+          )
+          and exists (
+            select 1
+            from people p
+            where p.id = "transactions"."person_id"
+              and p.user_id = "transactions"."user_id"
+              and p.role = 'admin'
+          )
+        )
+        or exists (
+          select 1
+          from transaction_splits ts
+          inner join people p on p.id = ts.person_id and p.user_id = ts.user_id
+          where ts.transaction_id = "transactions"."id"
+            and ts.user_id = "transactions"."user_id"
+            and p.role = 'admin'
+        )
+      )`.as("belongs_to_admin"),
     })
     .from(transactions)
     .where(and(eq(transactions.userId, userId), inArray(transactions.id, ids)));
@@ -2127,6 +2168,46 @@ export async function renameTransactionsForUser(
       if (row) renamed.push(row.id);
     }
     return renamed;
+  });
+}
+
+export async function updateTransactionsBudgetBucketForUser(
+  ids: string[],
+  userId: string,
+  budgetBucket: BudgetBucket | null,
+) {
+  if (!ids.length) return [];
+  return db.transaction(async (transaction) => {
+    const selected = await transaction
+      .select({
+        id: transactions.id,
+        transferId: transactions.transferId,
+        seriesId: transactions.seriesId,
+      })
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          inArray(transactions.id, ids),
+          eq(transactions.origin, "regular"),
+        ),
+      );
+    if (!selected.length) return [];
+    const transferIds = [
+      ...new Set(selected.map((row) => row.transferId).filter((id): id is string => Boolean(id))),
+    ];
+    const seriesIds = [
+      ...new Set(selected.map((row) => row.seriesId).filter((id): id is string => Boolean(id))),
+    ];
+    const scopeConditions = [inArray(transactions.id, ids)];
+    if (transferIds.length) scopeConditions.push(inArray(transactions.transferId, transferIds));
+    if (seriesIds.length) scopeConditions.push(inArray(transactions.seriesId, seriesIds));
+    const condition = scopeConditions.length > 1 ? or(...scopeConditions) : scopeConditions[0];
+    await transaction
+      .update(transactions)
+      .set({ budgetBucket, updatedAt: new Date() })
+      .where(and(eq(transactions.userId, userId), eq(transactions.origin, "regular"), condition));
+    return selected.map((row) => row.id);
   });
 }
 
