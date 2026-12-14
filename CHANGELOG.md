@@ -7,6 +7,14 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+## [0.24.0-beta.1] - 2026-12-13
+
+Primeira pré-release beta do ciclo 0.24.0. Traz a base para o aplicativo Android com prefixo
+`/api/v1/*`, sessões Bearer assinadas, pareamento por QR Code em Ajustes e idempotência por
+`Idempotency-Key` em lançamentos e confirmações da Caixa de entrada. Também aprimora a
+responsividade da Regra 50/30/20 e refina o topo do painel mensal, a barra de navegação e as barras
+de progresso.
+
 ### Adicionado
 
 - Integrações: pareamento por QR Code em Ajustes para conectar o aplicativo Android e gerenciar ou
