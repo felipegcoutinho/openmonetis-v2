@@ -12,7 +12,7 @@ export const headerIconButtonClassName =
  * keyboard focus).
  */
 export const desktopNavigationItemClassName =
-  "inline-flex h-8 items-center justify-center rounded-md border-0 bg-transparent px-3 text-sm font-medium text-muted-foreground transition-colors duration-150 hover:bg-foreground/6 hover:text-foreground focus:bg-transparent hover:focus:bg-foreground/6 focus-visible:bg-foreground/6 focus-visible:text-foreground data-open:bg-foreground/8 data-open:text-foreground data-popup-open:bg-foreground/8 data-popup-open:text-foreground data-open:hover:bg-foreground/8 data-popup-open:hover:bg-foreground/8 data-open:focus:bg-foreground/8 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring motion-reduce:transition-none";
+  "inline-flex h-9 items-center justify-center rounded-full border-0 bg-transparent px-4 text-sm font-medium text-muted-foreground transition-colors duration-150 hover:bg-foreground/6 hover:text-foreground focus:bg-transparent hover:focus:bg-foreground/6 focus-visible:bg-foreground/6 focus-visible:text-foreground data-open:bg-foreground/8 data-open:text-foreground data-popup-open:bg-foreground/8 data-popup-open:text-foreground data-open:hover:bg-foreground/8 data-popup-open:hover:bg-foreground/8 data-open:focus:bg-foreground/8 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring motion-reduce:transition-none";
 
 export const desktopNavigationActiveClassName =
   "bg-foreground/8 text-foreground hover:bg-foreground/8 focus:bg-foreground/8 hover:focus:bg-foreground/8";

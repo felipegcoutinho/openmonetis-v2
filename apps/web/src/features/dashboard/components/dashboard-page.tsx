@@ -42,16 +42,16 @@ export function DashboardPage({
   return (
     <ProtectedRoute>
       <AppShell className="relative isolate">
-        <div aria-hidden="true" className="dashboard-atmosphere hidden md:block" />
+        <div aria-hidden="true" className="dashboard-atmosphere" />
         <div className="app-page project-container relative z-10">
-          <div className="flex items-center justify-between gap-3 md:hidden">
+          <div className="dashboard-hero-header flex items-center justify-between gap-3 md:hidden">
             <div className="min-w-0 flex-1">
               <DashboardWelcome compactName name={session.data?.user.name} />
             </div>
-            <DashboardRestoreDefaultButton />
+            <DashboardRestoreDefaultButton className="text-(--dashboard-hero-muted) hover:text-(--dashboard-hero-fg)" />
           </div>
 
-          <div className="hidden gap-6 md:flex lg:flex-row lg:items-center lg:justify-between">
+          <div className="dashboard-hero-header hidden gap-6 md:flex lg:flex-row lg:items-center lg:justify-between">
             <DashboardWelcome name={session.data?.user.name} />
             <div className="w-full min-w-0 lg:w-auto">
               <DashboardQuickActions period={period} />

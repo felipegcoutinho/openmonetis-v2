@@ -22,7 +22,7 @@ export function OpenMonetisLogo({
         alt=""
         data-brand-mark=""
         className={cn(
-          "h-9 w-auto shrink-0 object-contain",
+          "h-9 w-auto shrink-0 object-contain transition-[filter] duration-(--duration-fast) motion-reduce:transition-none",
           onPrimary && "brightness-0 saturate-0 dark:brightness-100 dark:saturate-100",
         )}
         height={36}
@@ -32,8 +32,9 @@ export function OpenMonetisLogo({
       />
       <Image
         alt=""
+        data-brand-wordmark=""
         className={cn(
-          "h-[1.3125rem] w-auto shrink-0 object-contain dark:invert",
+          "h-[1.3125rem] w-auto shrink-0 object-contain transition-[filter] duration-(--duration-fast) motion-reduce:transition-none dark:invert",
           compactOnMobile && "hidden sm:block",
         )}
         height={21}

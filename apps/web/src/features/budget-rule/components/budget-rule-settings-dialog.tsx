@@ -175,7 +175,7 @@ function BudgetRuleSettingsForm({
 
                       <div
                         aria-hidden="true"
-                        className="flex h-2 w-full overflow-hidden bg-muted-foreground/20"
+                        className="flex h-2.5 w-full overflow-hidden bg-muted-foreground/12 dark:bg-muted-foreground/18"
                         style={progressTickMaskStyle}
                       >
                         <span

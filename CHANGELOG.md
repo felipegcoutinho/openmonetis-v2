@@ -18,6 +18,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 - Regra 50/30/20: layout da página, seletor de pilares, lista de lançamentos e gráfico ajustados
   para telas menores.
+- Visão geral: topo do painel ganhou atmosfera própria com barra de navegação transparente ao abrir,
+  além de refinamentos nos controles de mês e barras de progresso.
 
 ### Notas de atualização
 

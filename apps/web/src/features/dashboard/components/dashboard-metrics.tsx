@@ -90,7 +90,7 @@ export function DashboardMetrics({ metrics }: { metrics: DashboardMetricsOutput 
       <h2 className="sr-only" id="dashboard-metrics-title">
         Principais métricas financeiras
       </h2>
-      <Card className="relative gap-0 overflow-hidden py-0 md:hidden">
+      <Card className="dashboard-metric-card relative gap-0 overflow-hidden py-0 md:hidden">
         <div className="grid gap-4 bg-brand/8 py-5">
           <CardHeader className="gap-1 px-5">
             <CardTitle className="flex items-center gap-2 text-muted-foreground text-sm font-medium">
@@ -152,6 +152,7 @@ export function DashboardMetrics({ metrics }: { metrics: DashboardMetricsOutput 
 
           return (
             <StatCard
+              className="dashboard-metric-card"
               action={
                 card.transactionType && primarySlug ? (
                   <Link
@@ -316,7 +317,7 @@ function MetricComparison({
 export function DashboardMetricsSkeleton() {
   return (
     <div aria-label="Carregando métricas" role="status">
-      <Card className="gap-0 py-0 md:hidden">
+      <Card className="dashboard-metric-card gap-0 py-0 md:hidden">
         <div className="grid gap-4 bg-brand/8 py-5">
           <CardHeader className="gap-1 px-5">
             <Skeleton className="h-5 w-24" />
@@ -335,7 +336,7 @@ export function DashboardMetricsSkeleton() {
       </Card>
       <div className="hidden gap-4 md:grid md:grid-cols-2 xl:grid-cols-4">
         {cards.map((card) => (
-          <Card className="gap-4 px-5 py-5" key={card.key}>
+          <Card className="dashboard-metric-card gap-4 px-5 py-5" key={card.key}>
             <div className="grid gap-1">
               <Skeleton className="h-5 w-28" />
               <Skeleton className="h-4 w-40" />

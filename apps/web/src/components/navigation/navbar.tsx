@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { Calculator, Eye, EyeOff, Search, Settings } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { CalculatorDialog } from "@/components/calculator/calculator-dialog";
 import { clearCalculatorHistory } from "@/components/calculator/calculator-history";
@@ -41,6 +41,22 @@ export function Navbar() {
   const compactTitle = useCompactPageTitle();
   const showCompactTitle = Boolean(isMobile && compactTitle?.visible);
   const [openNavigationSection, setOpenNavigationSection] = useState<string | null>(null);
+  const isDashboard = location.pathname === "/dashboard";
+  const [isScrolled, setIsScrolled] = useState(false);
+
+  useEffect(() => {
+    if (!isDashboard) {
+      setIsScrolled(false);
+      return;
+    }
+
+    const updateScroll = () => setIsScrolled(window.scrollY > 8);
+    updateScroll();
+    window.addEventListener("scroll", updateScroll, { passive: true });
+    return () => window.removeEventListener("scroll", updateScroll);
+  }, [isDashboard]);
+
+  const isDashboardHero = isDashboard && !isScrolled;
 
   async function handleSignOut() {
     try {
@@ -76,7 +92,12 @@ export function Navbar() {
 
   return (
     <>
-      <header className="app-navbar material fixed inset-x-0 top-0 z-50 border-b border-border pt-(--safe-top) text-foreground">
+      <header
+        className={cn(
+          "app-navbar fixed inset-x-0 top-0 z-50 border-b pt-(--safe-top) text-foreground transition-[background-color,border-color,backdrop-filter] duration-(--duration-fast) motion-reduce:transition-none",
+          isDashboardHero ? "app-navbar-hero" : "material border-border",
+        )}
+      >
         <SkipToContent />
         <div className="project-container grid h-(--navbar-height) grid-cols-[1fr_auto] items-center gap-3 pr-[max(clamp(1rem,3.5vw,3rem),var(--safe-right))] pl-[max(clamp(1rem,3.5vw,3rem),var(--safe-left))] xl:grid-cols-[1fr_auto_1fr]">
           {/* On phones the page title takes the logo's place once the large title scrolls away. */}
@@ -90,7 +111,11 @@ export function Navbar() {
               inert={showCompactTitle}
               to="/dashboard"
             >
-              <OpenMonetisLogo className="max-md:[&>img:first-child]:h-10" compactOnMobile />
+              <OpenMonetisLogo
+                className="max-md:[&>img:first-child]:h-10"
+                compactOnMobile
+                onPrimary={isDashboardHero}
+              />
             </Link>
             {compactTitle ? (
               <button
@@ -177,7 +202,12 @@ export function Navbar() {
             </Tooltip>
 
             <NotificationPanel
-              badgeClassName="bg-primary text-primary-foreground ring-0 max-md:right-2"
+              badgeClassName={cn(
+                "ring-0 max-md:right-2",
+                isDashboardHero
+                  ? "bg-foreground text-card dark:bg-primary dark:text-primary-foreground"
+                  : "bg-primary text-primary-foreground",
+              )}
               enabled={Boolean(user)}
               triggerClassName={headerIconButtonClassName}
             />
@@ -201,6 +231,7 @@ export function Navbar() {
               <TooltipContent>Ajustes</TooltipContent>
             </Tooltip>
             <UserNavigationMenu
+              onHero={isDashboardHero}
               user={user}
               handleSignOut={handleSignOut}
               handleCopyUserId={handleCopyUserId}

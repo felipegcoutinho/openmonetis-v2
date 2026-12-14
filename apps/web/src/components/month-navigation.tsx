@@ -54,8 +54,8 @@ export function MonthNavigation({
       <PopoverTrigger
         aria-label={`Selecionar mês. Mês selecionado: ${periodLabel}`}
         className={cn(
-          "inline-flex min-w-0 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium tabular-nums outline-none transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring",
-          compact ? "h-9 border bg-card" : "h-8 md:min-w-44",
+          "inline-flex min-w-0 items-center justify-center gap-1.5 px-3 text-sm font-medium tabular-nums outline-none transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring",
+          compact ? "h-9 rounded-md border bg-card" : "h-8 rounded-sm md:min-w-44",
         )}
       >
         <CalendarDays aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
@@ -103,6 +103,7 @@ export function MonthNavigation({
       <div className="flex min-w-0 items-center">
         <Button
           aria-label="Mês anterior"
+          className="rounded-sm"
           onClick={() => selectPeriod(addMonthsToPeriod(selectedPeriod, -1))}
           size="icon-sm"
           type="button"
@@ -115,6 +116,7 @@ export function MonthNavigation({
 
         <Button
           aria-label="Próximo mês"
+          className="rounded-sm"
           onClick={() => selectPeriod(addMonthsToPeriod(selectedPeriod, 1))}
           size="icon-sm"
           type="button"
@@ -127,7 +129,7 @@ export function MonthNavigation({
       {selectedPeriod !== currentPeriod ? (
         <Button
           aria-label="Voltar ao mês atual"
-          className="absolute right-1.5 md:static md:w-auto md:gap-2 md:px-3"
+          className="absolute right-1.5 rounded-sm md:static md:w-auto md:gap-2 md:px-3"
           onClick={() => selectPeriod(currentPeriod)}
           size="icon-sm"
           type="button"

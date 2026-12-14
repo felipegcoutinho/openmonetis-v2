@@ -54,7 +54,7 @@ function FlowSummary({
             </div>
             <div className="flex items-center gap-3">
               {isPrivacyModeEnabled ? (
-                <span aria-hidden="true" className="block h-2 flex-1" />
+                <span aria-hidden="true" className="block h-2.5 flex-1" />
               ) : (
                 <Progress
                   aria-hidden="true"

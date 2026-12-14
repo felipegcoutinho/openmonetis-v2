@@ -30,10 +30,12 @@ const COPIED_FEEDBACK_DURATION_MS = 5000;
 const sponsorUrl = "https://github.com/sponsors/felipegcoutinho";
 
 export function UserNavigationMenu({
+  onHero = false,
   user,
   handleSignOut,
   handleCopyUserId,
 }: {
+  onHero?: boolean;
   user: NonNullable<ReturnType<typeof authClient.useSession>["data"]>["user"] | undefined;
   handleSignOut: () => Promise<void>;
   handleCopyUserId: () => Promise<boolean>;
@@ -72,7 +74,10 @@ export function UserNavigationMenu({
         }
         className="relative ml-2 inline-flex size-11 items-center justify-center appearance-none rounded-full border-0 bg-transparent p-0 shadow-none outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:ml-0 md:size-auto"
       >
-        <Avatar className="overflow-hidden max-md:data-[size=lg]:size-9" size="lg">
+        <Avatar
+          className="overflow-hidden ring-1 ring-black/10 max-md:data-[size=lg]:size-9 dark:ring-white/10"
+          size="lg"
+        >
           <AvatarImage
             alt={user?.name ?? "Usuário"}
             className="scale-[1.06]"
@@ -85,7 +90,11 @@ export function UserNavigationMenu({
         {updateAvailable ? (
           <span
             aria-hidden="true"
-            className="absolute right-1 bottom-1 size-3 rounded-full bg-success ring-2 ring-background md:right-0 md:bottom-0"
+            className={
+              onHero
+                ? "absolute right-1 bottom-1 size-3 rounded-full bg-success ring-2 ring-brand dark:ring-background md:right-0 md:bottom-0"
+                : "absolute right-1 bottom-1 size-3 rounded-full bg-success ring-2 ring-background md:right-0 md:bottom-0"
+            }
           />
         ) : null}
       </DropdownMenuTrigger>
