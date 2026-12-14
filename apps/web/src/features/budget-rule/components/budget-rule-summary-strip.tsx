@@ -59,100 +59,101 @@ export function BudgetRuleSummaryStrip({ report }: { report: BudgetRuleReportOut
     report.unclassifiedAmount;
   const barBase = Math.max(report.incomeAmount, totalOutflow, 1);
 
+  const breakdownItems = [
+    {
+      key: "classified",
+      label: "Classificados",
+      infoLabel: "O que entra em classificados",
+      infoBody:
+        "Soma de todos os lançamentos e transferências marcados como Essenciais, Desejos ou Poupança no mês.",
+      amount: report.classifiedAmount,
+      valueClassName: undefined,
+      caption:
+        report.incomeAmount > 0
+          ? `${formatBudgetRulePercentage((report.classifiedAmount / report.incomeAmount) * 100)} da receita`
+          : "Sem receita no período",
+    },
+    {
+      key: "unclassified",
+      label: "Sem marcação",
+      infoLabel: "O que são despesas sem marcação",
+      infoBody:
+        "Despesas do mês que ainda não receberam classificação na regra 50/30/20. Transferências sem marcação não entram aqui.",
+      amount: report.unclassifiedAmount,
+      valueClassName: report.unclassifiedCount > 0 ? "text-foreground" : "text-muted-foreground",
+      caption:
+        report.unclassifiedCount > 0
+          ? `${formatBudgetRuleCount(report.unclassifiedCount)} · ${formatBudgetRulePercentage(report.unclassifiedPercentage)}`
+          : "Todas as despesas classificadas",
+    },
+    {
+      key: "unallocated",
+      label: report.unallocatedBalanceAmount < 0 ? "Déficit no período" : "Saldo não alocado",
+      infoLabel: "O que é o saldo não alocado",
+      infoBody:
+        "Receita do mês menos gastos e lançamentos marcados como Poupança. Esse valor fica separado e só conta em Poupança quando você marcar um aporte ou transferência.",
+      amount: report.unallocatedBalanceAmount,
+      valueClassName: report.unallocatedBalanceAmount < 0 ? "text-destructive" : undefined,
+      caption:
+        report.unallocatedBalanceAmount < 0
+          ? "Saídas acima da receita do mês"
+          : report.unallocatedBalancePercentage !== null
+            ? `${formatBudgetRulePercentage(report.unallocatedBalancePercentage)} ainda livre`
+            : "Sem receita para comparar",
+    },
+  ];
+
   return (
     <section
       aria-label="Resumo da composição da receita"
-      className="grid gap-4 rounded-2xl border bg-card p-5"
+      className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 rounded-2xl border bg-card p-4 sm:p-5"
     >
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="grid gap-1">
-          <span className="inline-flex items-center gap-1.5 text-muted-foreground text-xs">
-            <span>Receita base (100%)</span>
-            <InfoTip label="Como a receita base é calculada">
-              Total de receitas líquidas do período selecionado. Todas as metas em R$ e percentuais
-              são calculados sobre este valor.
-            </InfoTip>
-          </span>
+      <div className="grid min-w-0 gap-3">
+        <div className="grid min-w-0 gap-1">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <span className="inline-flex items-center gap-1.5 text-muted-foreground text-xs">
+              <span>Receita base (100%)</span>
+              <InfoTip label="Como a receita base é calculada">
+                Total de receitas líquidas do período selecionado. Todas as metas em R$ e
+                percentuais são calculados sobre este valor.
+              </InfoTip>
+            </span>
+            <span className="hidden text-muted-foreground text-xs sm:inline">
+              Base dos percentuais do mês
+            </span>
+          </div>
           <MoneyValue
             amount={report.incomeAmount}
-            className="font-semibold text-xl tabular-nums tracking-tight"
+            className="kpi-value font-semibold text-2xl tabular-nums tracking-tight sm:text-3xl"
           />
-          <span className="text-muted-foreground text-xs">Base dos percentuais do mês</span>
         </div>
 
-        <div className="grid gap-1">
-          <span className="inline-flex items-center gap-1.5 text-muted-foreground text-xs">
-            <span>Classificados na regra</span>
-            <InfoTip label="O que entra em classificados">
-              Soma de todos os lançamentos e transferências marcados como Essenciais, Desejos ou
-              Poupança no mês.
-            </InfoTip>
-          </span>
-          <MoneyValue
-            amount={report.classifiedAmount}
-            className="font-semibold text-xl tabular-nums tracking-tight"
-          />
-          <span className="text-muted-foreground text-xs tabular-nums">
-            {report.incomeAmount > 0
-              ? `${formatBudgetRulePercentage((report.classifiedAmount / report.incomeAmount) * 100)} da receita`
-              : "Sem receita no período"}
-          </span>
-        </div>
+        {!isPrivacyModeEnabled && (report.incomeAmount > 0 || totalOutflow > 0) ? (
+          <div className="grid min-w-0 gap-2">
+            <div
+              aria-label="Barra proporcional da distribuição 50/30/20"
+              className="flex h-2.5 w-full overflow-hidden bg-muted-foreground/12 dark:bg-muted-foreground/18"
+              role="img"
+              style={progressTickMaskStyle}
+            >
+              {segments.map((segment) => {
+                const width = Math.max(0.5, (segment.amount / barBase) * 100);
+                return (
+                  <div
+                    className="h-full transition-[width] duration-300 ease-out motion-reduce:transition-none"
+                    key={segment.key}
+                    style={{
+                      width: `${width}%`,
+                      backgroundColor: segment.color,
+                      opacity: segment.key === "unclassified" ? 0.45 : 1,
+                    }}
+                    title={`${segment.label}: ${formatBudgetRulePercentage(segment.percentage)}`}
+                  />
+                );
+              })}
+            </div>
 
-        <div className="grid gap-1">
-          <span className="inline-flex items-center gap-1.5 text-muted-foreground text-xs">
-            <span>Despesas sem marcação</span>
-            <InfoTip label="O que são despesas sem marcação">
-              Despesas do mês que ainda não receberam classificação na regra 50/30/20.
-              Transferências sem marcação não entram aqui.
-            </InfoTip>
-          </span>
-          <MoneyValue
-            amount={report.unclassifiedAmount}
-            className={cn(
-              "font-semibold text-xl tabular-nums tracking-tight",
-              report.unclassifiedCount > 0 ? "text-foreground" : "text-muted-foreground",
-            )}
-          />
-          <span className="text-muted-foreground text-xs tabular-nums">
-            {report.unclassifiedCount > 0
-              ? `${formatBudgetRuleCount(report.unclassifiedCount)} (${formatBudgetRulePercentage(report.unclassifiedPercentage)})`
-              : "Todas as despesas classificadas"}
-          </span>
-        </div>
-
-        <div className="grid gap-1">
-          <span className="inline-flex items-center gap-1.5 text-muted-foreground text-xs">
-            <span>
-              {report.unallocatedBalanceAmount < 0 ? "Déficit no período" : "Saldo não alocado"}
-            </span>
-            <InfoTip label="O que é o saldo não alocado">
-              Receita do mês menos gastos e lançamentos marcados como Poupança. Esse valor fica
-              separado e só conta em Poupança quando você marcar um aporte ou transferência.
-            </InfoTip>
-          </span>
-          <MoneyValue
-            amount={report.unallocatedBalanceAmount}
-            className={cn(
-              "font-semibold text-xl tabular-nums tracking-tight",
-              report.unallocatedBalanceAmount < 0 && "text-destructive",
-            )}
-          />
-          <span className="text-muted-foreground text-xs tabular-nums">
-            {report.unallocatedBalanceAmount < 0
-              ? "Saídas acima da receita do mês"
-              : report.unallocatedBalancePercentage !== null
-                ? `${formatBudgetRulePercentage(report.unallocatedBalancePercentage)} ainda livre`
-                : "Sem receita para comparar"}
-          </span>
-        </div>
-      </div>
-
-      {!isPrivacyModeEnabled && (report.incomeAmount > 0 || totalOutflow > 0) ? (
-        <div className="grid gap-2 border-t pt-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-medium text-foreground">Distribuição visual da receita</span>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-muted-foreground text-xs">
               {segments.map((segment) => (
                 <span className="inline-flex items-center gap-1.5" key={segment.key}>
                   <ChartLegendMarker
@@ -160,41 +161,50 @@ export function BudgetRuleSummaryStrip({ report }: { report: BudgetRuleReportOut
                     color={segment.color}
                   />
                   <span>{segment.label}</span>
+                  <span className="font-medium text-foreground/80 tabular-nums">
+                    {formatBudgetRulePercentage(segment.percentage)}
+                  </span>
                 </span>
               ))}
-              {report.unallocatedBalanceAmount > 0 ? (
+              {report.unallocatedBalanceAmount > 0 &&
+              report.unallocatedBalancePercentage !== null ? (
                 <span className="inline-flex items-center gap-1.5">
-                  <ChartLegendMarker className="text-muted" />
+                  <ChartLegendMarker className="opacity-25" color="var(--muted-foreground)" />
                   <span>Livre</span>
+                  <span className="font-medium text-foreground/80 tabular-nums">
+                    {formatBudgetRulePercentage(report.unallocatedBalancePercentage)}
+                  </span>
                 </span>
               ) : null}
             </div>
           </div>
+        ) : null}
+      </div>
 
+      <dl className="grid min-w-0 divide-y rounded-xl border border-border/80 bg-muted/25 md:grid-cols-3 md:divide-x md:divide-y-0">
+        {breakdownItems.map((item) => (
           <div
-            aria-label="Barra proporcional da distribuição 50/30/20"
-            className="flex h-2 w-full overflow-hidden bg-muted-foreground/20"
-            role="img"
-            style={progressTickMaskStyle}
+            className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-3.5 py-3 md:grid-cols-1 md:content-start md:gap-1 md:px-4 md:py-3.5"
+            key={item.key}
           >
-            {segments.map((segment) => {
-              const width = Math.max(0.5, (segment.amount / barBase) * 100);
-              return (
-                <div
-                  className="h-full transition-[width] duration-300 ease-out motion-reduce:transition-none"
-                  key={segment.key}
-                  style={{
-                    width: `${width}%`,
-                    backgroundColor: segment.color,
-                    opacity: segment.key === "unclassified" ? 0.45 : 1,
-                  }}
-                  title={`${segment.label}: ${formatBudgetRulePercentage(segment.percentage)}`}
-                />
-              );
-            })}
+            <dt className="flex min-w-0 items-center gap-1.5 text-muted-foreground text-xs">
+              <span className="truncate font-medium text-foreground/85">{item.label}</span>
+              <InfoTip label={item.infoLabel}>{item.infoBody}</InfoTip>
+            </dt>
+            <dd
+              className={cn(
+                "row-span-2 shrink-0 justify-self-end font-semibold text-base tabular-nums tracking-tight md:row-span-1 md:justify-self-start md:text-lg",
+                item.valueClassName,
+              )}
+            >
+              <MoneyValue amount={item.amount} />
+            </dd>
+            <dd className="min-w-0 text-muted-foreground text-xs leading-snug tabular-nums">
+              {item.caption}
+            </dd>
           </div>
-        </div>
-      ) : null}
+        ))}
+      </dl>
     </section>
   );
 }

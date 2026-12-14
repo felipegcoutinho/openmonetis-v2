@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useIsMobile } from "@/hooks/useIsMobile";
 import { cn } from "@/lib/utils";
 import { formatBudgetRuleRuleTitle } from "../budget-rule.presentation";
 import { budgetRuleReportQueryOptions } from "../budget-rule.queries";
@@ -32,6 +33,7 @@ export function BudgetRulePage({
   onChange: (next: BudgetRuleFilters) => void;
 }) {
   const reportQuery = useQuery(budgetRuleReportQueryOptions(filters));
+  const isMobile = useIsMobile();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [itemFilter, setItemFilter] = useState<BudgetRuleItemFilter>("unclassified");
   const itemsPanelRef = useRef<HTMLElement | null>(null);
@@ -44,9 +46,12 @@ export function BudgetRulePage({
     setItemFilter(nextFilter);
     if (nextFilter !== "all") {
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      itemsPanelRef.current?.scrollIntoView({
-        behavior: reduceMotion ? "auto" : "smooth",
-        block: "nearest",
+      const behavior = reduceMotion ? "auto" : "smooth";
+      itemsPanelRef.current?.scrollIntoView({ behavior, block: "nearest" });
+      window.requestAnimationFrame(() => {
+        itemsPanelRef.current
+          ?.querySelector<HTMLElement>('[data-slot="tabs-trigger"][data-active]')
+          ?.scrollIntoView({ behavior, block: "nearest", inline: "nearest" });
       });
     }
   }
@@ -86,9 +91,10 @@ export function BudgetRulePage({
 
           <section
             aria-label="Filtros da regra 50/30/20"
-            className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border bg-card px-4 py-3"
+            className="flex min-w-0 flex-col gap-2.5 rounded-2xl border bg-card p-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-2 sm:px-4 sm:py-3"
           >
             <Tabs
+              className="w-full sm:w-auto"
               onValueChange={(value) => {
                 if (value === "actual" || value === "forecast") {
                   onChange({ ...filters, mode: value });
@@ -96,37 +102,46 @@ export function BudgetRulePage({
               }}
               value={filters.mode}
             >
-              <TabsList aria-label="Composição dos valores">
+              <TabsList
+                aria-label="Composição dos valores"
+                className="grid w-full grid-cols-2 sm:inline-flex sm:w-fit"
+              >
                 <TabsTrigger value="actual">Lançados</TabsTrigger>
                 <TabsTrigger value="forecast">Com previsões</TabsTrigger>
               </TabsList>
             </Tabs>
 
-            <p
-              aria-live="polite"
-              className="min-w-0 flex-1 text-pretty text-muted-foreground text-xs leading-snug"
-            >
-              {filters.mode === "actual"
-                ? "Considera apenas suas receitas, despesas e transferências já lançadas no mês."
-                : "Inclui suas recorrências previstas e parcelas pendentes de dívidas."}
-            </p>
-
-            {filters.mode !== "actual" ? (
-              <Button
-                className="sm:ml-auto"
-                onClick={() => onChange({ ...filters, mode: "actual" })}
-                size="sm"
-                type="button"
-                variant="ghost"
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+              <p
+                aria-live="polite"
+                className="min-w-0 flex-1 text-pretty text-muted-foreground text-xs leading-snug"
               >
-                <RotateCcw aria-hidden="true" className="size-3.5" />
-                Limpar filtros
-              </Button>
-            ) : null}
+                {filters.mode === "actual"
+                  ? "Considera apenas suas receitas, despesas e transferências já lançadas no mês."
+                  : "Inclui suas recorrências previstas e parcelas pendentes de dívidas."}
+              </p>
+
+              {filters.mode !== "actual" ? (
+                <Button
+                  className="w-fit shrink-0 self-start sm:self-auto"
+                  onClick={() => onChange({ ...filters, mode: "actual" })}
+                  size="sm"
+                  type="button"
+                  variant="ghost"
+                >
+                  <RotateCcw aria-hidden="true" className="size-3.5" />
+                  Limpar filtros
+                </Button>
+              ) : null}
+            </div>
           </section>
 
           {reportQuery.isLoading ? (
-            <div aria-label="Carregando regra 50/30/20" className="grid gap-4" role="status">
+            <div
+              aria-label="Carregando regra 50/30/20"
+              className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4"
+              role="status"
+            >
               <Skeleton className="h-32 w-full rounded-2xl" />
               <div className="grid gap-4 md:grid-cols-3">
                 <Skeleton className="h-60 rounded-2xl" />
@@ -158,12 +173,12 @@ export function BudgetRulePage({
             <div
               aria-busy={reportQuery.isFetching}
               className={cn(
-                "grid gap-5 transition-opacity duration-150 motion-reduce:transition-none",
+                "grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 transition-opacity duration-150 sm:gap-5 motion-reduce:transition-none",
                 reportQuery.isFetching && "opacity-70",
               )}
             >
               <BudgetRuleGuideCard
-                defaultOpen={report.classifiedAmount === 0}
+                defaultOpen={report.classifiedAmount === 0 && isMobile === false}
                 targets={report.targets}
               />
 

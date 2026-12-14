@@ -149,20 +149,20 @@ export function BudgetRuleItemsPanel({
   return (
     <section
       aria-label="Lançamentos da regra 50/30/20"
-      className="grid gap-4 rounded-2xl border bg-card p-5"
+      className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3.5 rounded-2xl border bg-card p-3.5 sm:gap-4 sm:p-5"
       ref={panelRef}
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
           <h2 className="font-semibold text-base text-balance">
             Classificação rápida de lançamentos
           </h2>
           <p className="text-pretty text-muted-foreground text-xs">
-            Clique em um pilar para classificar ou clique novamente no ativo para limpar. A marcação
+            Selecione um pilar para classificar ou toque novamente no ativo para limpar. A marcação
             é sempre opcional.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
           {suggestedItemsInView.length > 0 ? (
             <Button
               disabled={isApplyingBatch || pendingItemId !== null}
@@ -185,8 +185,8 @@ export function BudgetRuleItemsPanel({
         </div>
       </div>
 
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="overflow-x-auto pb-1 lg:pb-0">
+      <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="scroll-fade-x -mx-3.5 min-w-0 max-w-full snap-x overflow-x-auto px-3.5 scrollbar-none sm:mx-0 sm:px-0 lg:shrink-0 [&::-webkit-scrollbar]:hidden [&_[data-slot=tabs-trigger]]:snap-start">
           <Tabs
             onValueChange={(value) => onFilterChange(value as BudgetRuleItemFilter)}
             value={activeFilter}
@@ -230,7 +230,7 @@ export function BudgetRuleItemsPanel({
             />
             <Input
               aria-label="Buscar lançamento por nome ou categoria"
-              className="h-9 pr-8 pl-8 text-xs"
+              className="h-9 pr-8 pl-8 md:text-xs"
               onChange={(event) => setSearchQuery(event.target.value)}
               placeholder="Buscar lançamento ou categoria…"
               type="search"
@@ -270,7 +270,7 @@ export function BudgetRuleItemsPanel({
           </p>
         </div>
       ) : (
-        <ul className="divide-y rounded-xl border">
+        <ul className="-mx-3.5 divide-y border-y sm:mx-0 sm:rounded-xl sm:border">
           {filteredItems.map((item) => {
             const isSaving = pendingItemId === item.id || isApplyingBatch;
             const suggestionMeta =
@@ -281,92 +281,93 @@ export function BudgetRuleItemsPanel({
             return (
               <li
                 className={cn(
-                  "flex flex-col gap-3 p-3.5 transition-colors duration-150 hover:bg-muted/25 lg:flex-row lg:items-center lg:justify-between",
+                  "grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2.5 px-3.5 py-3 transition-colors duration-150 hover:bg-muted/25 lg:flex lg:items-center lg:justify-between lg:gap-3 lg:p-3.5",
                   isSaving && "opacity-70",
                 )}
                 key={item.id}
               >
-                <div className="flex min-w-0 flex-1 items-start gap-3">
+                <div className="col-start-1 row-start-1 shrink-0 pt-0.5 lg:pt-0">
                   {item.type === "transfer" ? (
-                    <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
+                    <span className="grid size-9 place-items-center rounded-full bg-muted text-muted-foreground">
                       <ArrowLeftRight aria-hidden="true" className="size-4" />
                     </span>
                   ) : (
                     <EstablishmentLogo
                       categoryIcon={item.categoryIcon}
-                      className="mt-0.5"
                       editable={false}
                       name={item.name}
                       size={36}
                     />
                   )}
-
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="truncate font-medium text-sm">{item.name}</span>
-                      {item.condition === "recurring" ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
-                          <RefreshCw aria-hidden="true" className="size-3" />
-                          Recorrente
-                        </span>
-                      ) : null}
-                      {item.condition === "installment" ? (
-                        <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
-                          Parcelado
-                        </span>
-                      ) : null}
-                      {item.type === "transfer" ? (
-                        <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
-                          Transferência
-                        </span>
-                      ) : null}
-                    </div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-muted-foreground text-xs">
-                      <span className="tabular-nums">{formatCompactDate(item.date)}</span>
-                      {item.categoryName ? (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="truncate">{item.categoryName}</span>
-                        </>
-                      ) : null}
-                      {suggestionMeta && item.editable ? (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <button
-                            className="inline-flex items-center gap-1 rounded-md py-0.5 font-medium underline-offset-2 transition-[opacity,transform] duration-150 ease-out hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 active:scale-[0.96] disabled:pointer-events-none disabled:opacity-50"
-                            data-hit-slop=""
-                            disabled={isSaving}
-                            onClick={() => void handleClassify(item, suggestionMeta.bucket)}
-                            style={{ color: suggestionMeta.colorToken }}
-                            type="button"
-                          >
-                            <Lightbulb aria-hidden="true" className="size-3" />
-                            <span>Sugestão: {suggestionMeta.shortLabel}</span>
-                          </button>
-                        </>
-                      ) : null}
-                    </div>
-                  </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3 lg:justify-end">
-                  <MoneyValue
-                    amount={item.amount}
-                    className={cn(
-                      "font-semibold text-sm tabular-nums",
-                      item.type === "income" && "text-success",
-                    )}
-                    showPositiveSign={item.type === "income"}
-                  />
+                <div className="col-start-2 row-start-1 min-w-0 lg:flex-1">
+                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                    <span className="min-w-0 font-medium text-sm leading-snug lg:truncate">
+                      {item.name}
+                    </span>
+                    {item.condition === "recurring" ? (
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+                        <RefreshCw aria-hidden="true" className="size-3" />
+                        Recorrente
+                      </span>
+                    ) : null}
+                    {item.condition === "installment" ? (
+                      <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+                        Parcelado
+                      </span>
+                    ) : null}
+                    {item.type === "transfer" ? (
+                      <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+                        Transferência
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="mt-0.5 flex min-w-0 items-center gap-x-1.5 text-muted-foreground text-xs">
+                    <span className="shrink-0 tabular-nums">{formatCompactDate(item.date)}</span>
+                    {item.categoryName ? (
+                      <>
+                        <span aria-hidden="true" className="shrink-0">
+                          ·
+                        </span>
+                        <span className="min-w-0 truncate">{item.categoryName}</span>
+                      </>
+                    ) : null}
+                  </div>
+                  {suggestionMeta && item.editable ? (
+                    <button
+                      className="mt-1 inline-flex items-center gap-1 rounded-md py-0.5 font-medium text-xs underline-offset-2 transition-[opacity,transform] duration-150 ease-out hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 active:scale-[0.96] disabled:pointer-events-none disabled:opacity-50"
+                      disabled={isSaving}
+                      onClick={() => void handleClassify(item, suggestionMeta.bucket)}
+                      style={{ color: suggestionMeta.colorToken }}
+                      type="button"
+                    >
+                      <Lightbulb aria-hidden="true" className="size-3 shrink-0" />
+                      <span>Sugestão: {suggestionMeta.shortLabel}</span>
+                    </button>
+                  ) : null}
+                </div>
 
-                  {item.type === "income" ? (
+                <MoneyValue
+                  amount={item.amount}
+                  className={cn(
+                    "col-start-3 row-start-1 shrink-0 justify-self-end pt-0.5 font-semibold text-sm tabular-nums lg:pt-0",
+                    item.type === "income" && "text-success",
+                  )}
+                  showPositiveSign={item.type === "income"}
+                />
+
+                {item.type === "income" ? (
+                  <div className="col-span-2 col-start-2 row-start-2 lg:shrink-0">
                     <span
-                      className="rounded-full border border-success/30 bg-success/10 px-2.5 py-1 font-medium text-success text-xs"
+                      className="inline-flex rounded-full border border-success/30 bg-success/10 px-2.5 py-1 font-medium text-success text-xs"
                       title="Receitas compõem a base de 100% da regra e não precisam de classificação."
                     >
                       Base 100%
                     </span>
-                  ) : item.editable ? (
+                  </div>
+                ) : item.editable ? (
+                  <div className="col-span-3 row-start-2 min-w-0 lg:shrink-0">
                     <BudgetBucketSelector
                       compact
                       disabled={isSaving}
@@ -375,12 +376,14 @@ export function BudgetRuleItemsPanel({
                       suggestedBucket={item.suggestedBucket}
                       value={item.budgetBucket}
                     />
-                  ) : (
-                    <span className="rounded-lg bg-muted/60 px-2.5 py-1 text-muted-foreground text-xs">
+                  </div>
+                ) : (
+                  <div className="col-span-2 col-start-2 row-start-2 lg:shrink-0">
+                    <span className="inline-flex rounded-lg bg-muted/60 px-2.5 py-1 text-muted-foreground text-xs">
                       Classifique ao pagar a parcela
                     </span>
-                  )}
-                </div>
+                  </div>
+                )}
               </li>
             );
           })}

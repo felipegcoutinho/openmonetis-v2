@@ -97,13 +97,13 @@ export function BudgetRuleHistoryChart({
   return (
     <section
       aria-label="Evolução dos últimos meses"
-      className="grid gap-4 rounded-2xl border bg-card p-5"
+      className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3.5 rounded-2xl border bg-card px-3 py-4 sm:gap-4 sm:p-5"
     >
-      <div>
+      <div className="px-0.5 sm:px-0">
         <h2 className="font-semibold text-base text-balance">Evolução dos últimos meses</h2>
         <p className="text-pretty text-muted-foreground text-xs">
           Barras: distribuição entre os pilares. Linha: receita base do mês.
-          {onSelectPeriod ? " Clique em um mês para abrir seus detalhes." : ""}
+          {onSelectPeriod ? " Selecione um mês para abrir seus detalhes." : ""}
         </p>
       </div>
 
@@ -112,29 +112,31 @@ export function BudgetRuleHistoryChart({
           Ainda não há movimentações suficientes nos últimos meses para montar o histórico.
         </div>
       ) : (
-        <div>
+        <div className="min-w-0">
           <ChartContainer
             aria-hidden={isPrivacyModeEnabled || undefined}
             className={cn(
-              "h-60 w-full transition-[filter] sm:h-72",
+              "h-60 w-full transition-[filter] sm:h-72 [&_.recharts-cartesian-axis-tick_text]:text-[11px] sm:[&_.recharts-cartesian-axis-tick_text]:text-xs",
               isPrivacyModeEnabled && "pointer-events-none blur-sm select-none",
             )}
             config={chartConfig}
           >
-            <ComposedChart accessibilityLayer data={data} margin={{ left: 0, right: 0, top: 14 }}>
+            <ComposedChart accessibilityLayer data={data} margin={{ left: 0, right: 4, top: 14 }}>
               <CartesianGrid vertical={false} />
               <XAxis
                 axisLine={false}
                 dataKey="label"
-                minTickGap={18}
+                minTickGap={14}
+                tick={{ fontSize: 11 }}
                 tickLine={false}
                 tickMargin={8}
               />
               <YAxis
                 axisLine={false}
+                tick={{ fontSize: 11 }}
                 tickFormatter={(value) => formatChartAxisAmount(Number(value))}
                 tickLine={false}
-                width={68}
+                width={72}
               />
               <ChartTooltip
                 content={({ active, payload }) => {

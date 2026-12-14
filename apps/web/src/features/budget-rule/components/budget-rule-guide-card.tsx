@@ -27,11 +27,11 @@ export function BudgetRuleGuideCard({
   return (
     <section
       aria-label="Como funciona a regra 50/30/20"
-      className="overflow-hidden rounded-2xl border bg-card transition-colors duration-150"
+      className="min-w-0 overflow-hidden rounded-2xl border bg-card transition-colors duration-150"
     >
       <button
         aria-expanded={open}
-        className="flex min-h-12 w-full items-center justify-between gap-3 px-5 py-3.5 text-left transition-colors duration-150 hover:bg-muted/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset"
+        className="flex min-h-12 w-full items-center justify-between gap-3 px-3.5 py-3 text-left transition-colors duration-150 hover:bg-muted/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset sm:px-5 sm:py-3.5"
         onClick={() => setOpen((current) => !current)}
         type="button"
       >
@@ -67,13 +67,13 @@ export function BudgetRuleGuideCard({
         )}
       >
         <div className="overflow-hidden">
-          <div className="grid gap-4 border-t px-5 py-4">
-            <div className="grid gap-3 md:grid-cols-3">
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3.5 border-t px-3.5 py-3.5 sm:gap-4 sm:px-5 sm:py-4">
+            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-3">
               {budgetBucketOptions.map((item) => {
                 const targetPct = targetByBucket[item.bucket];
                 return (
                   <div
-                    className="grid gap-2 rounded-xl border p-4"
+                    className="grid min-w-0 gap-2 rounded-xl border p-3.5 sm:p-4"
                     key={item.bucket}
                     style={{
                       borderColor: `color-mix(in oklch, ${item.colorToken} 30%, transparent)`,

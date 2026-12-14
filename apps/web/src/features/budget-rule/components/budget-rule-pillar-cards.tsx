@@ -28,7 +28,10 @@ export function BudgetRulePillarCards({
   onSelectBucket: (bucket: BudgetBucket) => void;
 }) {
   return (
-    <section aria-label="Pilares da regra" className="grid gap-4 md:grid-cols-3">
+    <section
+      aria-label="Pilares da regra"
+      className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3.5 sm:gap-4 md:grid-cols-3"
+    >
       {buckets.map((summary) => {
         const meta = budgetBucketMeta[summary.bucket];
         const progressWidth = getBudgetBucketProgressWidth(
@@ -41,7 +44,7 @@ export function BudgetRulePillarCards({
         return (
           <article
             className={cn(
-              "group flex flex-col gap-4 rounded-2xl border bg-card p-5 transition-[border-color,background-color,box-shadow] duration-150 ease-out",
+              "group flex min-w-0 flex-col gap-3.5 rounded-2xl border bg-card p-4 transition-[border-color,background-color,box-shadow] duration-150 ease-out sm:gap-4 sm:p-5",
               isSelected && "ring-1",
             )}
             key={summary.bucket}
@@ -83,12 +86,14 @@ export function BudgetRulePillarCards({
                       </div>
                     </InfoTip>
                   </div>
-                  <p className="truncate text-muted-foreground text-xs">{meta.summary}</p>
+                  <p className="line-clamp-2 text-muted-foreground text-xs leading-snug sm:truncate">
+                    {meta.summary}
+                  </p>
                 </div>
               </div>
 
               <span
-                className="shrink-0 rounded-full px-2.5 py-1 font-semibold text-xs tabular-nums"
+                className="shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 font-semibold text-xs tabular-nums"
                 style={{
                   color: meta.colorToken,
                   backgroundColor: `color-mix(in oklch, ${meta.colorToken} 12%, transparent)`,

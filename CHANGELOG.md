@@ -14,6 +14,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - API: prefixo `/api/v1/*`, sessões Bearer assinadas (`sessionBearer`), rotas `/mobile-pairing` e
   `/api/auth/mobile/pair/exchange` e header `Idempotency-Key`. Migration `0044_mobile_auth_and_idempotency`.
 
+### Alterado
+
+- Regra 50/30/20: layout da página, seletor de pilares, lista de lançamentos e gráfico ajustados
+  para telas menores.
+
 ### Notas de atualização
 
 - Banco: a migration `0044_mobile_auth_and_idempotency` cria as tabelas `mobile_pairing_codes` e

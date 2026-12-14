@@ -31,7 +31,7 @@ export function BudgetBucketSelector({
     return (
       <fieldset
         aria-label="Classificação na regra 50/30/20"
-        className="flex flex-wrap items-center gap-2 border-0 p-0"
+        className="grid w-full min-w-0 grid-cols-3 gap-1.5 border-0 p-0 lg:flex lg:w-auto lg:flex-wrap lg:items-center lg:gap-2"
       >
         {budgetBucketOptions.map((option) => {
           const selected = value === option.bucket;
@@ -40,12 +40,11 @@ export function BudgetBucketSelector({
             <button
               aria-pressed={selected}
               className={cn(
-                "inline-flex min-h-8 items-center gap-1.5 rounded-lg border py-1 pr-2.5 pl-2 font-medium text-xs transition-[background-color,border-color,color,transform] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 active:scale-[0.96] disabled:pointer-events-none disabled:opacity-50",
+                "inline-flex min-h-10 min-w-0 items-center justify-center gap-1 rounded-lg border px-1.5 py-1.5 font-medium text-[13px] transition-[background-color,border-color,color,transform] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 active:scale-[0.96] disabled:pointer-events-none disabled:opacity-50 lg:min-h-8 lg:justify-start lg:gap-1.5 lg:py-1 lg:pr-2.5 lg:pl-2 lg:text-xs pointer-coarse:min-h-11",
                 selected
                   ? "shadow-xs"
                   : "border-border bg-background text-muted-foreground hover:bg-muted/60 hover:text-foreground",
               )}
-              data-hit-slop=""
               disabled={disabled}
               key={option.bucket}
               onClick={() => onChange(selected ? null : option.bucket)}
@@ -66,7 +65,7 @@ export function BudgetBucketSelector({
               type="button"
             >
               <BudgetBucketIcon active={selected} bucket={option.bucket} className="size-3.5" />
-              <span>{option.shortLabel}</span>
+              <span className="truncate">{option.shortLabel}</span>
             </button>
           );
         })}
