@@ -27,6 +27,7 @@ import {
   TransactionInputSchema,
   TransactionOutputSchema,
 } from "@openmonetis/validators/transactions";
+import type { IdempotencyService } from "../services/idempotency.service";
 import type { InboxService } from "../services/inbox.service";
 import type { ApiVariables } from "../types/context";
 import {
@@ -51,7 +52,10 @@ const errorResponses = {
   },
 } as const;
 
-export function createInboxRoute(service: InboxService) {
+export function createInboxRoute(
+  service: InboxService,
+  options: { idempotency?: IdempotencyService } = {},
+) {
   const route = new OpenAPIHono<{ Variables: ApiVariables }>({ defaultHook: validationHook });
 
   route.openapi(
@@ -243,6 +247,12 @@ export function createInboxRoute(service: InboxService) {
       tags: ["Inbox"],
       request: {
         params: InboxItemParamsSchema,
+        headers: z.object({
+          "idempotency-key": z.string().optional().openapi({
+            description:
+              "Optional client-generated key (8-128 chars) so retries do not duplicate confirmation.",
+          }),
+        }),
         body: {
           required: true,
           content: { "application/json": { schema: TransactionInputSchema } },
@@ -260,17 +270,28 @@ export function createInboxRoute(service: InboxService) {
         ...errorResponses,
       },
     }),
-    async (context) =>
-      context.json(
-        ok(
-          await service.confirm(
-            context.req.valid("param").id,
-            context.req.valid("json"),
-            context.get("userId"),
-          ),
-        ),
-        201,
-      ),
+    async (context) => {
+      const id = context.req.valid("param").id;
+      const body = context.req.valid("json");
+      const userId = context.get("userId");
+      const rawKey = context.req.header("idempotency-key");
+
+      if (!options.idempotency) {
+        return context.json(ok(await service.confirm(id, body, userId)), 201);
+      }
+
+      const result = await options.idempotency.execute({
+        userId,
+        scope: `POST:/inbox/${id}/confirm`,
+        rawKey,
+        payload: body,
+        statusCode: 201,
+        run: () => service.confirm(id, body, userId),
+      });
+
+      if (result.replayed) context.header("Idempotency-Replayed", "true");
+      return context.json(ok(result.body), 201);
+    },
   );
 
   route.openapi(

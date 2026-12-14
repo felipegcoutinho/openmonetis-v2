@@ -192,7 +192,12 @@ test("assembled API protects financial endpoints and persists transfers and refu
         assert.equal(response.status, 200);
         const document = await response.json();
         assert.ok(document.paths["/transactions"]?.post);
-        const publicPaths = new Set(["/health", "/api/health", "/auth-config"]);
+        const publicPaths = new Set([
+          "/health",
+          "/api/health",
+          "/auth-config",
+          "/api/auth/mobile/pair/exchange",
+        ]);
         for (const [path, operations] of Object.entries(
           document.paths as Record<string, Record<string, unknown>>,
         )) {
@@ -213,6 +218,16 @@ test("assembled API protects financial endpoints and persists transfers and refu
             });
           }
         }
+        await t.test(
+          "POST /api/auth/mobile/pair/exchange rejects invalid pairing codes",
+          async () => {
+            const result = await request("/api/auth/mobile/pair/exchange", undefined, "POST", {
+              code: "opmp_invalid",
+            });
+            assert.equal(result.status, 401, await result.clone().text());
+            assert.equal(result.headers.get("cache-control"), "private, no-store");
+          },
+        );
       },
     );
 

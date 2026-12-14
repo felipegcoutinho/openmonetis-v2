@@ -209,6 +209,8 @@ detalhes e as convenções no [`guia de arquitetura`](docs/architecture.md).
 - [`docs/inbox-rules.md`](docs/inbox-rules.md): regras de sugestão de categoria e pessoa na Caixa de entrada;
 - [`docs/attachments.md`](docs/attachments.md): anexos de lançamentos e anotações com storage S3;
 - [`docs/companion-api.md`](docs/companion-api.md): contrato do Companion;
+- [`docs/mobile-auth.md`](docs/mobile-auth.md): autenticação mobile por sessão Bearer, `/api/v1/*`,
+  pareamento por QR Code e `Idempotency-Key`;
 - [`docs/device-token-secret.md`](docs/device-token-secret.md): geração e rotação do segredo do Companion;
 - [`docs/ai-diagnoses.md`](docs/ai-diagnoses.md): assistente de IA, permissões de dados, serviço
   `openmonetis-ai` e atualização das CLIs;

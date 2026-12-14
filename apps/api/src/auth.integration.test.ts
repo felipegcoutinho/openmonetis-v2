@@ -204,6 +204,111 @@ test("closed registration blocks password and Google provisioning while existing
     assert.equal(existingCallback.headers.get("location"), "http://localhost:7002/dashboard");
     assert.ok(existingCallback.headers.get("set-cookie"));
     assert.equal((await db.select().from(user)).length, 2);
+
+    // Native mobile email sign-in (without browser Origin header) returns a signed bearer token.
+    const mobileLogin = await closed.handler(
+      new Request("http://localhost:7002/api/auth/sign-in/email", {
+        method: "POST",
+        headers: { "content-type": "application/json", "user-agent": "OpenMonetisAndroid/0.1.0" },
+        body: JSON.stringify({ email: credentials.email, password: credentials.password }),
+      }),
+    );
+    assert.equal(mobileLogin.status, 200);
+    const signedBearer = mobileLogin.headers.get("set-auth-token");
+    assert.ok(signedBearer?.includes("."));
+    const mobileLoginBody = (await mobileLogin.json()) as { token?: string };
+    assert.ok(mobileLoginBody.token);
+
+    // Signed bearer token authenticates getSession; unsigned raw token is rejected (requireSignature).
+    const signedSession = await closed.api.getSession({
+      headers: new Headers({ authorization: `Bearer ${signedBearer}` }),
+    });
+    assert.equal(signedSession?.user.email, credentials.email);
+    const unsignedSession = await closed.api.getSession({
+      headers: new Headers({ authorization: `Bearer ${mobileLoginBody.token}` }),
+    });
+    assert.equal(unsignedSession, null);
+
+    // End-to-end mobile pairing code flow: create -> exchange -> Bearer session -> revoke.
+    const { mobilePairingRepository } = await import("./repositories/mobile-pairing.repository");
+    const { createMobilePairingService } = await import("./services/mobile-pairing.service");
+    const { createMobileSession } = await import("./auth");
+    const ownerUser = (await db.select().from(user)).find((u) => u.email === credentials.email);
+    assert.ok(ownerUser);
+    const pairingService = createMobilePairingService(
+      mobilePairingRepository,
+      { createMobileSession },
+      { secret: "integration-test-mobile-pairing-secret-0123456789" },
+    );
+    const createdCode = await pairingService.create({ deviceName: "Pixel 8" }, ownerUser.id);
+    assert.equal((await pairingService.getStatus(createdCode.id, ownerUser.id)).status, "pending");
+
+    const exchanged = await pairingService.exchange(
+      { code: createdCode.code },
+      { userAgent: "OpenMonetisAndroid/0.1.0 (Pixel 8)" },
+    );
+    assert.equal(exchanged.user.email, credentials.email);
+    assert.equal((await pairingService.getStatus(createdCode.id, ownerUser.id)).status, "consumed");
+
+    const pairedSession = await closed.api.getSession({
+      headers: new Headers({ authorization: `Bearer ${exchanged.sessionToken}` }),
+    });
+    assert.equal(pairedSession?.user.email, credentials.email);
+
+    // Single-use pairing code cannot be exchanged twice.
+    await assert.rejects(() => pairingService.exchange({ code: createdCode.code }));
+
+    const listedSessions = await pairingService.listSessions(ownerUser.id);
+    assert.equal(listedSessions.length, 1);
+    assert.equal(listedSessions[0].deviceName, "Pixel 8");
+
+    await pairingService.revokeSession(listedSessions[0].id, ownerUser.id);
+    const afterRevoke = await closed.api.getSession({
+      headers: new Headers({ authorization: `Bearer ${exchanged.sessionToken}` }),
+    });
+    assert.equal(afterRevoke, null);
+
+    // Idempotency-Key persistence, replay and mismatch detection against PostgreSQL.
+    const { idempotencyRepository } = await import("./repositories/idempotency.repository");
+    const { createIdempotencyService } = await import("./services/idempotency.service");
+    const idempotencyService = createIdempotencyService(idempotencyRepository);
+    let executionCount = 0;
+    const firstWrite = await idempotencyService.execute({
+      userId: ownerUser.id,
+      scope: "POST:/transactions",
+      rawKey: "550e8400-e29b-41d4-a716-446655440000",
+      payload: { name: "Padaria", amount: 18.5 },
+      statusCode: 201,
+      run: async () => {
+        executionCount += 1;
+        return { id: "tx-idempotent-1" };
+      },
+    });
+    assert.equal(firstWrite.replayed, false);
+    const replayedWrite = await idempotencyService.execute({
+      userId: ownerUser.id,
+      scope: "POST:/transactions",
+      rawKey: "550e8400-e29b-41d4-a716-446655440000",
+      payload: { amount: 18.5, name: "Padaria" },
+      statusCode: 201,
+      run: async () => {
+        executionCount += 1;
+        return { id: "tx-idempotent-2" };
+      },
+    });
+    assert.equal(replayedWrite.replayed, true);
+    assert.deepEqual(replayedWrite.body, firstWrite.body);
+    assert.equal(executionCount, 1);
+    await assert.rejects(() =>
+      idempotencyService.execute({
+        userId: ownerUser.id,
+        scope: "POST:/transactions",
+        rawKey: "550e8400-e29b-41d4-a716-446655440000",
+        payload: { name: "Outro gasto", amount: 99 },
+        statusCode: 201,
+        run: async () => ({ id: "tx-idempotent-3" }),
+      }),
+    );
   } finally {
     await applicationPool?.end();
     for (const [key, value] of previous) {

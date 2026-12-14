@@ -1,9 +1,11 @@
+import { createHmac } from "node:crypto";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { passkey } from "@better-auth/passkey";
 import { db } from "@openmonetis/db";
 import * as schema from "@openmonetis/db/schema";
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware, freshSessionMiddleware } from "better-auth/api";
+import { bearer } from "better-auth/plugins";
 import type { GoogleProfile } from "better-auth/social-providers";
 import { enforcePasswordChangePolicy } from "./middlewares/password-change";
 import { categoriesRepository } from "./repositories/categories.repository";
@@ -206,6 +208,7 @@ export function createAuth(options: { disableSignup?: boolean } = {}) {
       updateAge: sessionUpdateAgeHours * 60 * 60,
     },
     plugins: [
+      bearer({ requireSignature: true }),
       passkey({
         rpID: passkeyOrigin.rpID,
         rpName: "OpenMonetis",
@@ -280,3 +283,24 @@ export function createAuth(options: { disableSignup?: boolean } = {}) {
 }
 
 export const auth = createAuth();
+
+export function signSessionBearerToken(rawToken: string) {
+  const signature = createHmac("sha256", authSecret).update(rawToken, "utf8").digest("base64");
+  return `${rawToken}.${signature}`;
+}
+
+export async function createMobileSession(
+  userId: string,
+  options: { userAgent?: string | null; ipAddress?: string | null } = {},
+) {
+  const context = await auth.$context;
+  const created = await context.internalAdapter.createSession(userId, false, {
+    userAgent: options.userAgent ?? undefined,
+    ipAddress: options.ipAddress ?? undefined,
+  });
+  return {
+    id: created.id,
+    sessionToken: signSessionBearerToken(created.token),
+    expiresAt: created.expiresAt,
+  };
+}

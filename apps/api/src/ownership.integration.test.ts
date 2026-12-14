@@ -362,5 +362,49 @@ test("authenticated users cannot read or mutate foreign financial resources", {
         assert.equal(strangerTools.allowed, false);
       },
     );
+
+    await t.test(
+      "mobile pairing codes and paired sessions remain isolated between users",
+      async () => {
+        const created = await api.data<{ id: string; code: string }>(
+          await api.request("/mobile-pairing", owner, "POST", { deviceName: "Pixel Owner" }),
+          201,
+        );
+
+        await api.error(
+          await api.request(`/mobile-pairing/${created.id}`, stranger),
+          404,
+          "mobile_pairing_not_found",
+        );
+
+        await api.data(
+          await api.request("/api/auth/mobile/pair/exchange", undefined, "POST", {
+            code: created.code,
+          }),
+          200,
+        );
+
+        const ownerSessions = await api.data<Array<{ id: string }>>(
+          await api.request("/mobile-pairing/sessions", owner),
+        );
+        assert.equal(ownerSessions.length, 1);
+
+        const strangerSessions = await api.data<Array<{ id: string }>>(
+          await api.request("/mobile-pairing/sessions", stranger),
+        );
+        assert.deepEqual(strangerSessions, []);
+
+        await api.error(
+          await api.request(`/mobile-pairing/sessions/${ownerSessions[0].id}`, stranger, "DELETE"),
+          404,
+          "mobile_session_not_found",
+        );
+
+        const ownerSessionsAfter = await api.data<Array<{ id: string }>>(
+          await api.request("/mobile-pairing/sessions", owner),
+        );
+        assert.equal(ownerSessionsAfter.length, 1);
+      },
+    );
   });
 });

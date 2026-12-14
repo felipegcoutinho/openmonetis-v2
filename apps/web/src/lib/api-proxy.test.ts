@@ -122,3 +122,41 @@ test("the API proxy stops the upstream request when the client disconnects", asy
     else process.env.API_INTERNAL_URL = previousUrl;
   }
 });
+
+test("the API proxy preserves Authorization and Idempotency-Key headers for /api/v1 requests", async () => {
+  const previousUrl = process.env.API_INTERNAL_URL;
+  const previousFetch = globalThis.fetch;
+  process.env.API_INTERNAL_URL = "http://api.internal:7001";
+
+  let forwardedUrl = "";
+  let forwardedHeaders = new Headers();
+  globalThis.fetch = (async (input, init) => {
+    forwardedUrl = String(input);
+    forwardedHeaders = new Headers(init?.headers);
+    return Response.json({ data: { ok: true }, error: null });
+  }) as typeof fetch;
+
+  try {
+    const response = await proxyApiRequest(
+      new Request("https://web.example/api/v1/transactions?period=2026-12", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer session.signature",
+          "Content-Type": "application/json",
+          "Idempotency-Key": "550e8400-e29b-41d4-a716-446655440000",
+        },
+        body: JSON.stringify({ name: "Café" }),
+      }),
+      "transactions",
+    );
+
+    assert.equal(response.status, 200);
+    assert.equal(forwardedUrl, "http://api.internal:7001/transactions?period=2026-12");
+    assert.equal(forwardedHeaders.get("authorization"), "Bearer session.signature");
+    assert.equal(forwardedHeaders.get("idempotency-key"), "550e8400-e29b-41d4-a716-446655440000");
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (previousUrl === undefined) delete process.env.API_INTERNAL_URL;
+    else process.env.API_INTERNAL_URL = previousUrl;
+  }
+});

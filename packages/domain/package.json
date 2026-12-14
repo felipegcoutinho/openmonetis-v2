@@ -36,6 +36,8 @@
     "./inbox": "./src/inbox.ts",
     "./inbox-rules": "./src/inbox-rules.ts",
     "./device-tokens": "./src/device-tokens.ts",
+    "./mobile-pairing": "./src/mobile-pairing.ts",
+    "./idempotency": "./src/idempotency.ts",
     "./tags": "./src/tags.ts",
     "./recurring-transactions": "./src/recurring-transactions.ts",
     "./reconciliation": "./src/reconciliation.ts",

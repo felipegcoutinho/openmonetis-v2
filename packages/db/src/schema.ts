@@ -2620,6 +2620,8 @@ export const userRelations = relations(user, ({ many, one }) => ({
   notes: many(notes),
   noteItems: many(noteItems),
   deviceTokens: many(deviceTokens),
+  mobilePairingCodes: many(mobilePairingCodes),
+  idempotencyKeys: many(idempotencyKeys),
   inboxItems: many(inboxItems),
   inboxRules: many(inboxRules),
   dashboardPreferences: one(dashboardPreferences),
@@ -3086,3 +3088,63 @@ export const aiToolEvents = pgTable(
   },
   (table) => [index("ai_tool_events_created_at_idx").on(table.createdAt)],
 );
+
+/** Short-lived, single-use pairing codes that let a mobile app open an authenticated session. */
+export const mobilePairingCodes = pgTable(
+  "mobile_pairing_codes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    deviceName: varchar("device_name", { length: 80 }).notNull(),
+    codeDigest: varchar("code_digest", { length: 64 }).notNull(),
+    sessionId: uuid("session_id").references(() => session.id, { onDelete: "set null" }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    consumedAt: timestamp("consumed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("mobile_pairing_codes_code_digest_unique").on(table.codeDigest),
+    index("mobile_pairing_codes_user_id_created_at_idx").on(table.userId, table.createdAt),
+    index("mobile_pairing_codes_session_id_idx").on(table.sessionId),
+    check(
+      "mobile_pairing_codes_device_name_not_blank_check",
+      sql`btrim(${table.deviceName}) <> ''`,
+    ),
+    check("mobile_pairing_codes_expiration_check", sql`${table.expiresAt} > ${table.createdAt}`),
+  ],
+);
+
+export const mobilePairingCodesRelations = relations(mobilePairingCodes, ({ one }) => ({
+  user: one(user, { fields: [mobilePairingCodes.userId], references: [user.id] }),
+  session: one(session, { fields: [mobilePairingCodes.sessionId], references: [session.id] }),
+}));
+
+/** Stored mutation responses keyed by Idempotency-Key so unstable mobile retries never duplicate writes. */
+export const idempotencyKeys = pgTable(
+  "idempotency_keys",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    scope: varchar("scope", { length: 120 }).notNull(),
+    key: varchar("key", { length: 128 }).notNull(),
+    requestHash: varchar("request_hash", { length: 64 }).notNull(),
+    statusCode: integer("status_code").notNull(),
+    responseBody: jsonb("response_body").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("idempotency_keys_user_scope_key_unique").on(table.userId, table.scope, table.key),
+    index("idempotency_keys_expires_at_idx").on(table.expiresAt),
+    check("idempotency_keys_key_not_blank_check", sql`btrim(${table.key}) <> ''`),
+    check("idempotency_keys_expiration_check", sql`${table.expiresAt} > ${table.createdAt}`),
+  ],
+);
+
+export const idempotencyKeysRelations = relations(idempotencyKeys, ({ one }) => ({
+  user: one(user, { fields: [idempotencyKeys.userId], references: [user.id] }),
+}));

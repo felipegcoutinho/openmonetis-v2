@@ -44,6 +44,7 @@ import { Route as ReportsInstallmentsRouteImport } from './routes/reports/instal
 import { Route as ReportsRecurringExpensesRouteImport } from './routes/reports/recurring-expenses'
 import { Route as ReportsRecurringTransactionsRouteImport } from './routes/reports/recurring-transactions'
 import { Route as TransactionsImportRouteImport } from './routes/transactions_.import'
+import { Route as ApiV1SplatRouteImport } from './routes/api.v1.$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -223,6 +224,11 @@ const TransactionsImportRoute = TransactionsImportRouteImport.update({
   path: '/transactions/import',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1SplatRoute = ApiV1SplatRouteImport.update({
+  id: '/api/v1/$',
+  path: '/api/v1/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -260,6 +266,7 @@ export interface FileRoutesByFullPath {
   '/reports/recurring-expenses': typeof ReportsRecurringExpensesRoute
   '/reports/recurring-transactions': typeof ReportsRecurringTransactionsRoute
   '/transactions/import': typeof TransactionsImportRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -297,6 +304,7 @@ export interface FileRoutesByTo {
   '/reports/recurring-expenses': typeof ReportsRecurringExpensesRoute
   '/reports/recurring-transactions': typeof ReportsRecurringTransactionsRoute
   '/transactions/import': typeof TransactionsImportRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -335,6 +343,7 @@ export interface FileRoutesById {
   '/reports/recurring-expenses': typeof ReportsRecurringExpensesRoute
   '/reports/recurring-transactions': typeof ReportsRecurringTransactionsRoute
   '/transactions_/import': typeof TransactionsImportRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -374,6 +383,7 @@ export interface FileRouteTypes {
     | '/reports/recurring-expenses'
     | '/reports/recurring-transactions'
     | '/transactions/import'
+    | '/api/v1/$'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -411,6 +421,7 @@ export interface FileRouteTypes {
     | '/reports/recurring-expenses'
     | '/reports/recurring-transactions'
     | '/transactions/import'
+    | '/api/v1/$'
   id:
     | '__root__'
     | '/'
@@ -448,6 +459,7 @@ export interface FileRouteTypes {
     | '/reports/recurring-expenses'
     | '/reports/recurring-transactions'
     | '/transactions_/import'
+    | '/api/v1/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -486,6 +498,7 @@ export interface RootRouteChildren {
   ReportsRecurringExpensesRoute: typeof ReportsRecurringExpensesRoute
   ReportsRecurringTransactionsRoute: typeof ReportsRecurringTransactionsRoute
   TransactionsImportRoute: typeof TransactionsImportRoute
+  ApiV1SplatRoute: typeof ApiV1SplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -735,6 +748,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TransactionsImportRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/$': {
+      id: '/api/v1/$'
+      path: '/api/v1/$'
+      fullPath: '/api/v1/$'
+      preLoaderRoute: typeof ApiV1SplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -774,6 +794,7 @@ const rootRouteChildren: RootRouteChildren = {
   ReportsRecurringExpensesRoute: ReportsRecurringExpensesRoute,
   ReportsRecurringTransactionsRoute: ReportsRecurringTransactionsRoute,
   TransactionsImportRoute: TransactionsImportRoute,
+  ApiV1SplatRoute: ApiV1SplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

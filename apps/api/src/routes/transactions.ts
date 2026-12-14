@@ -39,6 +39,7 @@ import {
   UpdateRecurringRuleQuerySchema,
   UpdateTransactionInputSchema,
 } from "@openmonetis/validators/transactions";
+import type { IdempotencyService } from "../services/idempotency.service";
 import type { TransactionsService } from "../services/transactions.service";
 import type { ApiVariables } from "../types/context";
 import { ErrorResponseSchema as errorSchema, validationHook } from "../utils/openapi";
@@ -102,7 +103,10 @@ const importResultResponseSchema = z.object({
   error: z.null(),
 });
 
-export function createTransactionsRoute(service: TransactionsService) {
+export function createTransactionsRoute(
+  service: TransactionsService,
+  options: { idempotency?: IdempotencyService } = {},
+) {
   const {
     changeRecurringRuleStatus,
     applyRecurringRuleAction,
@@ -523,6 +527,12 @@ export function createTransactionsRoute(service: TransactionsService) {
       path: "/",
       tags: ["Transactions"],
       request: {
+        headers: z.object({
+          "idempotency-key": z.string().optional().openapi({
+            description:
+              "Optional client-generated key (8-128 chars) so retries do not duplicate creation.",
+          }),
+        }),
         body: {
           required: true,
           content: { "application/json": { schema: TransactionInputSchema } },
@@ -545,13 +555,33 @@ export function createTransactionsRoute(service: TransactionsService) {
           description: "Linked resource not found",
           content: { "application/json": { schema: errorSchema } },
         },
+        409: {
+          description: "Idempotency-Key reused with different payload",
+          content: { "application/json": { schema: errorSchema } },
+        },
       },
     }),
     async (c) => {
       const body = c.req.valid("json");
-      const transaction = await createTransaction({ ...body, userId: c.get("userId") });
+      const userId = c.get("userId");
+      const rawKey = c.req.header("idempotency-key");
 
-      return c.json(ok(transaction), 201);
+      if (!options.idempotency) {
+        const transaction = await createTransaction({ ...body, userId });
+        return c.json(ok(transaction), 201);
+      }
+
+      const result = await options.idempotency.execute({
+        userId,
+        scope: "POST:/transactions",
+        rawKey,
+        payload: body,
+        statusCode: 201,
+        run: () => createTransaction({ ...body, userId }),
+      });
+
+      if (result.replayed) c.header("Idempotency-Replayed", "true");
+      return c.json(ok(result.body), 201);
     },
   );
 

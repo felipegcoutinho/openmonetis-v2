@@ -7,6 +7,24 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+### Adicionado
+
+- Integrações: pareamento por QR Code em Ajustes para conectar o aplicativo Android e gerenciar ou
+  encerrar sessões pareadas.
+- API: prefixo `/api/v1/*`, sessões Bearer assinadas (`sessionBearer`), rotas `/mobile-pairing` e
+  `/api/auth/mobile/pair/exchange` e header `Idempotency-Key`. Migration `0044_mobile_auth_and_idempotency`.
+
+### Notas de atualização
+
+- Banco: a migration `0044_mobile_auth_and_idempotency` cria as tabelas `mobile_pairing_codes` e
+  `idempotency_keys` sem alterar registros existentes. Faça backup do PostgreSQL antes de
+  atualizar e acompanhe `docker compose logs migrator`; desfazer a migration exige restaurar o
+  backup anterior.
+- API: adicionado o prefixo `/api/v1/*`, autenticação `sessionBearer` para clientes nativos, rotas
+  `/mobile-pairing` e `/api/auth/mobile/pair/exchange`, e suporte opcional ao header
+  `Idempotency-Key` em `POST /transactions` e `POST /inbox/{id}/confirm` (retornando `409` em caso
+  de reuso com payload diferente). Clientes web existentes não exigem adaptação.
+
 ## [0.23.0] - 2026-12-06
 
 Chega a Regra 50/30/20 com página dedicada, classificação em Lançamentos e widget no Painel mensal,
