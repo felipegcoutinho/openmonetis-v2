@@ -57,6 +57,8 @@
   --elevation-3:
     0 4px 8px color-mix(in srgb, var(--foreground) 5%, transparent),
     0 24px 48px -12px color-mix(in srgb, var(--foreground) 24%, transparent);
+  /* Cards: a faint ink-tinted hairline and no shadow, so the white sheet sits flat on the sand. */
+  --card-border: color-mix(in srgb, var(--foreground) 8%, transparent);
   /* Fallback press feedback for tappable elements without their own pressed state. */
   --tap-highlight: color-mix(in srgb, var(--primary) 14%, transparent);
   --pressed: color-mix(in srgb, var(--foreground) 7%, transparent);
@@ -105,4 +107,5 @@
   --elevation-1: 0 0 transparent;
   --elevation-2: 0 8px 24px -6px oklch(0% 0 0 / 0.45);
   --elevation-3: 0 24px 56px -12px oklch(0% 0 0 / 0.6);
+  --card-border: var(--border);
 }

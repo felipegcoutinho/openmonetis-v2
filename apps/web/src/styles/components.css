@@ -55,6 +55,13 @@
   box-shadow: none;
 }
 
+/* The hairline colour sits in the base layer, so `border-*` utilities still win. */
+@layer base {
+  [data-slot="card"] {
+    border-color: var(--card-border);
+  }
+}
+
 [data-slot="card-title"],
 [data-slot="dialog-title"],
 [data-slot="sheet-title"] {
@@ -164,15 +171,18 @@
   overflow: hidden;
   contain: layout paint;
   height: calc(var(--navbar-height) + var(--safe-top) + 22rem);
+  /* Solid brand behind the navbar, then a quick fade: the pale middle of a long, thin wash reads
+     as salmon over the sand, so the colour keeps its saturation and simply leaves sooner. Solid
+     under the navbar keeps `--brand-foreground` text legible on every palette. */
+  --atmosphere-solid: calc(var(--navbar-height) + var(--safe-top));
   background: linear-gradient(
     to bottom,
-    var(--brand) 0%,
-    var(--brand) 20%,
-    color-mix(in oklch, var(--brand) 78%, transparent) 38%,
-    color-mix(in oklch, var(--brand) 46%, transparent) 58%,
-    color-mix(in oklch, var(--brand) 18%, transparent) 78%,
-    color-mix(in oklch, var(--brand) 4%, transparent) 91%,
-    transparent 100%
+    var(--brand) 0,
+    var(--brand) calc(var(--atmosphere-solid) - 1rem),
+    color-mix(in oklch, var(--brand) 60%, transparent) calc(var(--atmosphere-solid) + 4rem),
+    color-mix(in oklch, var(--brand) 22%, transparent) calc(var(--atmosphere-solid) + 10rem),
+    color-mix(in oklch, var(--brand) 7%, transparent) calc(var(--atmosphere-solid) + 15rem),
+    transparent calc(var(--atmosphere-solid) + 19rem)
   );
   pointer-events: none;
 }
@@ -184,7 +194,7 @@
   inset: 0;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.78' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='1.9' intercept='-0.45'/%3E%3CfeFuncG type='linear' slope='1.9' intercept='-0.45'/%3E%3CfeFuncB type='linear' slope='1.9' intercept='-0.45'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
   background-size: 220px 220px;
-  opacity: 0.22;
+  opacity: 0.14;
   mix-blend-mode: soft-light;
   -webkit-mask-image: linear-gradient(to bottom, black 0%, black 34%, transparent 92%);
   mask-image: linear-gradient(to bottom, black 0%, black 34%, transparent 92%);
@@ -250,7 +260,7 @@
 
 :root:not(.dark) .app-navbar-hero {
   --foreground: var(--brand-foreground);
-  --muted-foreground: color-mix(in oklch, var(--brand-foreground) 84%, transparent);
+  --muted-foreground: color-mix(in oklch, var(--brand-foreground) 92%, transparent);
 }
 
 /* Light palettes whose brand color is dark need an inverted logo over the transparent hero navbar. */
@@ -268,35 +278,19 @@
   filter: brightness(0) invert(1);
 }
 
-.dashboard-hero-header {
-  --dashboard-hero-fg: var(--brand-foreground);
-  --dashboard-hero-muted: color-mix(in oklch, var(--brand-foreground) 84%, transparent);
-}
-
-:root:not(.dark) :is(.app-navbar-hero, .dashboard-hero-header) ::selection {
+:root:not(.dark) .app-navbar-hero ::selection {
   background-color: var(--brand-foreground);
   color: var(--brand);
 }
 
-/* Metric cards sit across the lower edge of the hero wash in light mode, so their hairline dissolves at the top. */
-:root:not(.dark) .dashboard-metric-card {
-  border-color: transparent;
-  background-color: transparent;
-  background-image:
-    linear-gradient(var(--card), var(--card)),
-    linear-gradient(
-      to bottom,
-      transparent 0%,
-      color-mix(in oklch, var(--border) 35%, transparent) 32%,
-      var(--border) 72%,
-      var(--border) 100%
-    );
-  background-origin: border-box;
-  background-clip: padding-box, border-box;
+/* The greeting sits where the wash is already fading, so it uses the page ink, a shade darker
+   than the usual muted grey to hold contrast over the tint. */
+.dashboard-hero-header {
+  --dashboard-hero-fg: var(--foreground);
+  --dashboard-hero-muted: color-mix(in oklch, var(--foreground) 74%, transparent);
 }
 
 .dark .dashboard-hero-header {
-  --dashboard-hero-fg: var(--foreground);
   --dashboard-hero-muted: var(--muted-foreground);
 }
 

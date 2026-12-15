@@ -74,12 +74,14 @@
   :where(:root),
   [data-palette$="-light"] {
     --border: color-mix(in oklch, var(--foreground) 45%, transparent);
+    --card-border: var(--border);
   }
 
   :where(:root.dark, :root:not(.dark) .dark),
   [data-palette$="-dark"],
   [data-palette$="-light"] .dark {
     --border: color-mix(in oklch, var(--foreground) 30%, transparent);
+    --card-border: var(--border);
   }
 }
 

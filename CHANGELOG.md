@@ -13,6 +13,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   no topo da página inicial.
 - API: campo `dashboardAtmosphere` em `/preferences`. Migration `0045_dashboard_atmosphere`.
 
+### Alterado
+
+- Visão geral: no modo claro, a cor do tema fica cheia atrás da navegação e some mais cedo, com
+  cabeçalho mais escuro e grão mais leve; cartões do tema OpenMonetis claro têm contorno suave.
+
 ### Corrigido
 
 - Navegação por mês: o realce ao passar o mouse nos controles voltou a ser visível sobre a barra
