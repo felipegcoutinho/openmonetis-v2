@@ -20,12 +20,6 @@ export function getBudgetRuleReport(query: Partial<GetBudgetRuleReportQuery>) {
   });
 }
 
-export function getBudgetRuleSettings() {
-  return requestApi<BudgetRuleSettingsOutput>("/budget-rule/settings", undefined, {
-    useResponseMessage: true,
-  });
-}
-
 export function updateBudgetRuleSettings(input: UpdateBudgetRuleSettingsInput) {
   return requestApi<BudgetRuleSettingsOutput>("/budget-rule/settings", {
     method: "PUT",

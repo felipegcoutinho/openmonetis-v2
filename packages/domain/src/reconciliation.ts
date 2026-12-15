@@ -21,7 +21,6 @@ const millisecondsPerDay = 86_400_000;
 export const reconciliationStatuses = ["none", "single", "multiple"] as const;
 /** What an imported statement row becomes: a new transaction or a link to an existing one. */
 export const importRowResolutions = ["create", "reconcile"] as const;
-export type ImportRowResolution = (typeof importRowResolutions)[number];
 export type ReconciliationStatus = (typeof reconciliationStatuses)[number];
 
 export type ReconciliationTarget = {
