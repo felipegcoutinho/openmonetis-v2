@@ -2,6 +2,7 @@ import { fail } from "@openmonetis/shared/api";
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import type { ApiVariables } from "../types/context";
+import { parseBooleanEnv, parsePositiveNumberEnv } from "../utils/env";
 
 const MUTATION_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
@@ -9,6 +10,18 @@ type RateLimitEntry = {
   count: number;
   resetAt: number;
 };
+
+export type MutationRateLimitConfig = {
+  enabled: boolean;
+  multiplier: number;
+};
+
+export function resolveMutationRateLimitConfig(): MutationRateLimitConfig {
+  return {
+    enabled: parseBooleanEnv("API_RATE_LIMIT_ENABLED", true),
+    multiplier: parsePositiveNumberEnv("API_RATE_LIMIT_MULTIPLIER", 1),
+  };
+}
 
 export const securityHeaders = createMiddleware(async (context, next) => {
   await next();
@@ -34,8 +47,21 @@ export function createMutationRateLimit(options: {
   max: number;
   key: (context: Context<{ Variables: ApiVariables }>) => string | null;
   maxEntries?: number;
+  enabled?: boolean;
+  multiplier?: number;
   onLimit?: (context: Context<{ Variables: ApiVariables }>, retryAfter: number) => Response;
 }) {
+  if (options.enabled === false) {
+    return createMiddleware<{ Variables: ApiVariables }>(async (_context, next) => {
+      await next();
+    });
+  }
+
+  const multiplier = options.multiplier ?? 1;
+  const effectiveMax = Math.min(
+    Number.MAX_SAFE_INTEGER,
+    Math.max(1, Math.round(options.max * multiplier)),
+  );
   const entries = new Map<string, RateLimitEntry>();
 
   return createMiddleware<{ Variables: ApiVariables }>(async (context, next) => {
@@ -69,7 +95,7 @@ export function createMutationRateLimit(options: {
       return;
     }
 
-    if (entry.count >= options.max) {
+    if (entry.count >= effectiveMax) {
       const retryAfter = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
       context.header("Retry-After", String(retryAfter));
       if (options.onLimit) return options.onLimit(context, retryAfter);

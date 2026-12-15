@@ -7,6 +7,21 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+### Adicionado
+
+- API: variáveis de ambiente `API_RATE_LIMIT_ENABLED` e `API_RATE_LIMIT_MULTIPLIER` para ajustar ou
+  desativar o rate limit de mutações em automações, mantendo os limites de autenticação ativos
+  (#12, @andrericos).
+
+### Notas de atualização
+
+- Ambiente: adicionadas as variáveis opcionais `API_RATE_LIMIT_ENABLED` (padrão `true`) e
+  `API_RATE_LIMIT_MULTIPLIER` (padrão `1`). Os limites de autenticação (`/api/auth/*` e
+  `/api/auth/mobile/*`) permanecem sempre ativos. Para aplicar alterações feitas no `.env`, recrie o
+  serviço `api` (`docker compose up -d --no-deps --force-recreate api`).
+- Compose: `compose.yml` passa a repassar `API_RATE_LIMIT_ENABLED` e `API_RATE_LIMIT_MULTIPLIER`
+  para o serviço `api` com os padrões `true` e `1`, sem exigir alterações em instalações existentes.
+
 ## [0.24.0-beta.1] - 2026-12-13
 
 Primeira pré-release beta do ciclo 0.24.0. Traz a base para o aplicativo Android com prefixo

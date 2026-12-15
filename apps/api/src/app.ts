@@ -9,7 +9,12 @@ import { auth, authConfiguration, createMobileSession } from "./auth";
 import { requireAuth } from "./middlewares/auth";
 import { createRequireDeviceToken } from "./middlewares/device-auth";
 import { errorHandler, notFoundHandler } from "./middlewares/errors";
-import { createMutationRateLimit, privateCache, securityHeaders } from "./middlewares/security";
+import {
+  createMutationRateLimit,
+  privateCache,
+  resolveMutationRateLimitConfig,
+  securityHeaders,
+} from "./middlewares/security";
 import { accountsRepository, findAccountByIdForUser } from "./repositories/accounts.repository";
 import { aiChatsRepository } from "./repositories/ai-chats.repository";
 import { aiDataSharingRepository } from "./repositories/ai-data-sharing.repository";
@@ -487,6 +492,23 @@ if (corsOrigins.includes("*")) {
   throw new Error("CORS_ORIGIN cannot include wildcard origins when credentials are enabled");
 }
 
+const mutationRateLimitConfig = resolveMutationRateLimitConfig();
+if (!mutationRateLimitConfig.enabled) {
+  console.warn(
+    "[Security] API mutation rate limiting is disabled (API_RATE_LIMIT_ENABLED=false). Authentication rate limits remain active.",
+  );
+}
+
+function createApiMutationRateLimit(
+  options: Omit<Parameters<typeof createMutationRateLimit>[0], "enabled" | "multiplier">,
+) {
+  return createMutationRateLimit({
+    ...options,
+    enabled: mutationRateLimitConfig.enabled,
+    multiplier: mutationRateLimitConfig.multiplier,
+  });
+}
+
 app.use("*", securityHeaders);
 
 app.use(
@@ -518,7 +540,7 @@ app.use("/budget-rule", requireAuth);
 app.use("/budget-rule/*", requireAuth);
 app.use(
   "/budget-rule/*",
-  createMutationRateLimit({
+  createApiMutationRateLimit({
     windowMs: 60_000,
     max: 60,
     key: (context) => `budget-rule:${context.get("userId")}`,
@@ -530,7 +552,7 @@ app.use("/goals", requireAuth);
 app.use("/goals/*", requireAuth);
 app.use(
   "/goals/*",
-  createMutationRateLimit({
+  createApiMutationRateLimit({
     windowMs: 60_000,
     max: 60,
     key: (context) => `goals:${context.get("userId")}`,
@@ -542,7 +564,7 @@ app.use("/debts", requireAuth);
 app.use("/debts/*", requireAuth);
 app.use(
   "/debts/*",
-  createMutationRateLimit({
+  createApiMutationRateLimit({
     windowMs: 60_000,
     max: 60,
     key: (context) => `debts:${context.get("userId")}`,
@@ -570,7 +592,7 @@ app.use("/person-reports/*", privateCache);
 app.use("/person-reports/*", requireAuth);
 app.use(
   "/person-reports/*",
-  createMutationRateLimit({
+  createApiMutationRateLimit({
     windowMs: 10 * 60_000,
     max: 10,
     // Emails sent and schedule changes have separate budgets, so editing the rules never uses up
@@ -589,7 +611,7 @@ app.use("/person-connections", requireAuth);
 app.use("/person-connections/*", requireAuth);
 app.use(
   "/person-connections/*",
-  createMutationRateLimit({
+  createApiMutationRateLimit({
     windowMs: 60_000,
     max: 10,
     key: (context) => `connection:${context.get("userId")}`,
@@ -601,7 +623,7 @@ app.use("/external-expenses", requireAuth);
 app.use("/external-expenses/*", requireAuth);
 app.use(
   "/external-expenses",
-  createMutationRateLimit({
+  createApiMutationRateLimit({
     windowMs: 60_000,
     max: 30,
     key: (context) => `external-expenses:${context.get("userId")}`,
@@ -609,7 +631,7 @@ app.use(
 );
 app.use(
   "/external-expenses/*",
-  createMutationRateLimit({
+  createApiMutationRateLimit({
     windowMs: 60_000,
     max: 30,
     key: (context) => `external-expenses:${context.get("userId")}`,
@@ -631,7 +653,7 @@ app.use("/transactions", requireAuth);
 app.use("/transactions/*", requireAuth);
 app.use(
   "/transactions/bulk/*",
-  createMutationRateLimit({
+  createApiMutationRateLimit({
     windowMs: 60_000,
     max: 30,
     key: (context) => `transactions-bulk:${context.get("userId")}`,
@@ -658,7 +680,7 @@ for (const path of [
 }
 app.use(
   "/ai-providers/*",
-  createMutationRateLimit({
+  createApiMutationRateLimit({
     windowMs: 60_000,
     max: 10,
     key: (context) => `ai-providers:${context.get("userId")}`,
@@ -666,7 +688,7 @@ app.use(
 );
 app.use(
   "/ai-tools/*",
-  createMutationRateLimit({
+  createApiMutationRateLimit({
     windowMs: 60_000,
     max: 10,
     key: (context) => `ai-tools:${context.get("userId")}`,
@@ -674,7 +696,7 @@ app.use(
 );
 app.use(
   "/ai-chats/*",
-  createMutationRateLimit({
+  createApiMutationRateLimit({
     windowMs: 60_000,
     max: 30,
     key: (context) => `ai-chats:${context.get("userId")}`,
@@ -683,7 +705,7 @@ app.use(
 for (const path of ["/ai-data-sharing", "/ai-data-sharing/*"]) {
   app.use(
     path,
-    createMutationRateLimit({
+    createApiMutationRateLimit({
       windowMs: 60_000,
       max: 20,
       key: (context) => `ai-data-sharing:${context.get("userId")}`,
@@ -692,7 +714,7 @@ for (const path of ["/ai-data-sharing", "/ai-data-sharing/*"]) {
 }
 app.use(
   "/ai-diagnoses",
-  createMutationRateLimit({
+  createApiMutationRateLimit({
     windowMs: 60_000,
     max: 3,
     key: (context) => `ai-diagnoses:${context.get("userId")}`,
@@ -700,7 +722,7 @@ app.use(
 );
 app.use(
   "/ai-diagnoses/*",
-  createMutationRateLimit({
+  createApiMutationRateLimit({
     windowMs: 60_000,
     max: 20,
     key: (context) => `ai-diagnoses-changes:${context.get("userId")}`,
@@ -726,7 +748,7 @@ app.use("/settings", requireAuth);
 app.use("/settings/*", requireAuth);
 app.use(
   "/settings/*",
-  createMutationRateLimit({
+  createApiMutationRateLimit({
     windowMs: 60_000,
     max: 5,
     key: (context) => `settings:${context.get("userId")}`,
@@ -737,7 +759,7 @@ for (const path of ["/due-date-rules", "/due-date-rules/*"]) {
   app.use(path, requireAuth);
   app.use(
     path,
-    createMutationRateLimit({
+    createApiMutationRateLimit({
       windowMs: 60_000,
       max: 30,
       key: (context) => `due-date-rules:${context.get("userId")}`,
@@ -754,7 +776,7 @@ app.use("/device-tokens", requireAuth);
 app.use("/device-tokens/*", requireAuth);
 app.use(
   "/device-tokens",
-  createMutationRateLimit({
+  createApiMutationRateLimit({
     windowMs: 60_000,
     max: 5,
     key: (context) => `user:${context.get("userId")}`,
@@ -762,7 +784,7 @@ app.use(
 );
 app.use(
   "/device-tokens/*",
-  createMutationRateLimit({
+  createApiMutationRateLimit({
     windowMs: 60_000,
     max: 5,
     key: (context) => `user:${context.get("userId")}`,
@@ -774,7 +796,7 @@ app.use("/mobile-pairing", requireAuth);
 app.use("/mobile-pairing/*", requireAuth);
 app.use(
   "/mobile-pairing",
-  createMutationRateLimit({
+  createApiMutationRateLimit({
     windowMs: 60_000,
     max: 10,
     key: (context) => `mobile-pairing:${context.get("userId")}`,
@@ -782,13 +804,14 @@ app.use(
 );
 app.use(
   "/mobile-pairing/*",
-  createMutationRateLimit({
+  createApiMutationRateLimit({
     windowMs: 60_000,
     max: 10,
     key: (context) => `mobile-pairing:${context.get("userId")}`,
   }),
 );
 app.use("/api/auth/mobile/*", privateCache);
+// Keep unauthenticated mobile pairing exchange rate-limited even when API_RATE_LIMIT_ENABLED=false.
 app.use(
   "/api/auth/mobile/*",
   createMutationRateLimit({
@@ -808,7 +831,7 @@ app.use("/inbox-rules", requireAuth);
 app.use("/inbox-rules/*", requireAuth);
 app.use(
   "/inbox-rules",
-  createMutationRateLimit({
+  createApiMutationRateLimit({
     windowMs: 60_000,
     max: 30,
     key: (context) => `inbox-rules:${context.get("userId")}`,
@@ -816,7 +839,7 @@ app.use(
 );
 app.use(
   "/inbox-rules/*",
-  createMutationRateLimit({
+  createApiMutationRateLimit({
     windowMs: 60_000,
     max: 30,
     key: (context) => `inbox-rules:${context.get("userId")}`,
@@ -850,7 +873,7 @@ app.use(
 app.use("/api/auth/device/verify", requireDeviceToken);
 app.use(
   "/api/auth/device/verify",
-  createMutationRateLimit({
+  createApiMutationRateLimit({
     windowMs: 60_000,
     max: 20,
     key: (context) => `device:${context.get("deviceTokenId")}`,
@@ -862,7 +885,7 @@ app.use("/api/inbox", requireDeviceToken);
 app.use("/api/inbox/*", requireDeviceToken);
 app.use(
   "/api/inbox",
-  createMutationRateLimit({
+  createApiMutationRateLimit({
     windowMs: 60_000,
     max: 100,
     key: (context) => `device:${context.get("deviceTokenId")}`,
@@ -871,7 +894,7 @@ app.use(
 );
 app.use(
   "/api/inbox/batch",
-  createMutationRateLimit({
+  createApiMutationRateLimit({
     windowMs: 60_000,
     max: 20,
     key: (context) => `device:${context.get("deviceTokenId")}`,
@@ -881,7 +904,7 @@ app.use(
 
 app.use(
   "*",
-  createMutationRateLimit({
+  createApiMutationRateLimit({
     windowMs: 60_000,
     max: 120,
     key: (context) => {

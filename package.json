@@ -47,6 +47,7 @@
     "test:late-charges:integration": "LATE_CHARGES_INTEGRATION_TEST=1 tsx --test apps/api/src/late-charges.integration.test.ts",
     "test:settlements:integration": "SETTLEMENTS_INTEGRATION_TEST=1 tsx --test apps/api/src/repositories/settlements.repository.integration.test.ts",
     "test:auth:integration": "AUTH_INTEGRATION_TEST=1 tsx --test apps/api/src/auth.integration.test.ts",
+    "test:rate-limit:integration": "RATE_LIMIT_INTEGRATION_TEST=1 tsx --test apps/api/src/rate-limit.integration.test.ts",
     "test:transactions:integration": "TRANSACTIONS_INTEGRATION_TEST=1 tsx --test apps/api/src/transactions.integration.test.ts",
     "test:connections:integration": "CONNECTIONS_INTEGRATION_TEST=1 tsx --test apps/api/src/person-connections.integration.test.ts",
     "test:imports:integration": "IMPORTS_INTEGRATION_TEST=1 tsx --test apps/api/src/imports.integration.test.ts",

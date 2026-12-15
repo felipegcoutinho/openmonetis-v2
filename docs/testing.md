@@ -47,6 +47,7 @@ por módulo não significa cobertura completa das suas funções ou ramificaçõ
 
 ```bash
 pnpm test:auth:integration
+pnpm test:rate-limit:integration
 pnpm test:categories:integration
 pnpm test:tags:integration
 pnpm test:recurring:integration
@@ -103,6 +104,7 @@ ou valor de estorno. Eles são regressões de concorrência, não testes de carg
 | Importação | Arquivos OFX e Excel, formatos brasileiros, datas, duplicidades concorrentes por usuário, ownership e desfazimento isolado de lotes. |
 | Caixa de entrada (`inbox`) | Correspondência por dia no Brasil (`GET /inbox/{id}/matches` e `GET /inbox/matches`), conciliação 1:1 com bloqueio de duplicidade (`409`), rejeição de alvos não conciliáveis, desfazimento (`POST /inbox/{id}/unlink`) e constraint de `resolution` no banco. |
 | Ajustes | Confirmação explícita, falha de storage antes de alterar o banco, limpeza de agregados no reset, preservação de outro usuário e revogação da sessão na exclusão. |
+| Rate limit | `API_RATE_LIMIT_ENABLED=false` libera mutações autenticadas sem desativar `/api/auth/*` nem `/api/auth/mobile/*`; `API_RATE_LIMIT_MULTIPLIER=2` dobra limites de mutação da API sem alterar limites de autenticação. |
 | Ownership | Leitura e alterações de contas, cartões, pessoas, categorias, etiquetas, orçamentos, metas e notas, além dos vínculos usados na criação; diagnósticos, conversas, permissões e histórico da IA de outra pessoa (404) e ferramentas da IA restritas à primeira conta (403). |
 | Migrations | Base até a migration 0010 com dados financeiros; upgrade incremental até a atual, preservação de valores, rateios, âncoras e baixas antigas; conversão de regras de vencimento, migração de conciliação da Caixa de entrada (`0036_inbox_reconciliation`, preservando apenas o vínculo mais antigo) e reaplicação idempotente. |
 | Services adicionais | Notificações, releases, estabelecimentos e conexões: ownership, estados inválidos, expiração, respostas públicas sem segredos, indisponibilidade e falhas de persistência. Notas e inbox incluem versões concorrentes, itens arquivados e transições rejeitadas sem gravação. |

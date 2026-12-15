@@ -177,6 +177,31 @@ O proxy deve:
 Não encaminhe `/api-proxy` diretamente para o container da API. O web implementa o proxy same-origin
 e adiciona o contexto esperado pela aplicação.
 
+## Rate limit da API e automações
+
+Por padrão, a API limita mutações autenticadas (`POST`, `PUT`, `PATCH`, `DELETE`) em `120 req/min`
+por usuário, além de limites menores em rotas específicas (como operações em lote, regras, envios de
+e-mail e IA). Automações que executam muitas gravações em sequência podem receber HTTP `429` com o
+cabeçalho `Retry-After`.
+
+Para ajustar sem abrir mão da proteção, configure no `.env` e recrie a API:
+
+- **Recomendado em instâncias expostas à internet:** defina `API_RATE_LIMIT_MULTIPLIER` (por
+  exemplo, `API_RATE_LIMIT_MULTIPLIER=5`) para escalar proporcionalmente todos os limites de
+  mutação, mantendo a relação entre as rotas.
+- **Instâncias privadas (VPN/LAN) ou atrás de rate limit no proxy reverso:** é possível definir
+  `API_RATE_LIMIT_ENABLED=false` para desativar o rate limit das mutações da API. A API registra um
+  aviso no log ao iniciar nesse modo.
+
+Em ambos os casos, os limites de autenticação (`/api/auth/*` e `/api/auth/mobile/*`) continuam
+sempre ativos contra força bruta. Consulte os detalhes em
+[variáveis de ambiente — Rate limit da API](environment-variables.md#rate-limit-da-api).
+
+```bash
+docker compose config --quiet
+docker compose up -d --no-deps --force-recreate api
+```
+
 ## Storage privado e CORS dos anexos
 
 O navegador pede uma URL assinada à API, envia o arquivo diretamente ao storage por `PUT` e pede à

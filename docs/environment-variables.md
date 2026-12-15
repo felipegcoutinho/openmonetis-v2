@@ -155,6 +155,34 @@ desativado com uma explicação. As respostas da pessoa vão para o e-mail do do
 O serviço `ai` só sobe com `docker compose --profile ai up -d`. Use segredos exclusivos, diferentes
 dos demais. Consulte o [assistente de IA](ai-diagnoses.md) para o fluxo completo.
 
+## Rate limit da API
+
+As rotas de mutação da API (`POST`, `PUT`, `PATCH`, `DELETE`) aplicam limites por usuário ou token
+de dispositivo (teto global de `120 req/min` mais tetos específicos por recurso) e retornam HTTP
+`429` com cabeçalho `Retry-After` quando excedidos. Requisições `GET` não passam por esse
+middleware.
+
+| Variável | Padrão | Descrição |
+| --- | --- | --- |
+| `API_RATE_LIMIT_ENABLED` | `true` | `false` desativa o rate limit das rotas de mutação da API, útil para scripts e automações em instâncias privadas. Aceita apenas `true` ou `false`; valores inválidos impedem a inicialização. |
+| `API_RATE_LIMIT_MULTIPLIER` | `1` | Fator multiplicador aplicado ao teto de requisições por janela de todas as rotas de mutação da API (por exemplo, `5` eleva `120/min` para `600/min`, `30/min` para `150/min` e `100/min` para `500/min`). Aceita qualquer número positivo (o limite efetivo nunca cai abaixo de `1`); valores inválidos impedem a inicialização. |
+
+Os limites de **autenticação** (`/api/auth/*` no Better Auth e `/api/auth/mobile/*`) permanecem
+sempre ativos e inalterados, mesmo com `API_RATE_LIMIT_ENABLED=false` ou
+`API_RATE_LIMIT_MULTIPLIER` diferente de `1`, para manter a proteção contra força bruta.
+
+Quando `API_RATE_LIMIT_ENABLED=false`, a API registra um aviso no log de inicialização. Em
+instâncias expostas à internet, prefira aumentar `API_RATE_LIMIT_MULTIPLIER` (ou aplicar rate limit
+no proxy reverso) em vez de desativar completamente.
+
+As duas variáveis já são repassadas ao serviço `api` no `compose.yml`. Depois de alterá-las no
+`.env`, recrie a API:
+
+```bash
+docker compose config --quiet
+docker compose up -d --no-deps --force-recreate api
+```
+
 ## Configurações de execução
 
 | Variável | Serviço | Padrão | Descrição |

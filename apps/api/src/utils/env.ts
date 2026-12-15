@@ -39,6 +39,18 @@ export function assertProductionSecret(name: string, unsafeValues: string[]) {
   return value;
 }
 
+export function parsePositiveNumberEnv(name: string, fallback: number) {
+  const value = process.env[name]?.trim();
+  if (value === undefined || value === "") return fallback;
+
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    throw new Error(`${name} must be a positive number`);
+  }
+
+  return parsed;
+}
+
 export function parsePositiveIntegerEnv(name: string, fallback: number) {
   const value = process.env[name];
 
