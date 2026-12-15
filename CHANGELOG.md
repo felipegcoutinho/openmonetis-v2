@@ -17,6 +17,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 - Visão geral: no modo claro, a cor do tema fica cheia atrás da navegação e some mais cedo, com
   cabeçalho mais escuro e grão mais leve; cartões do tema OpenMonetis claro têm contorno suave.
+- Aplicativo Android: no celular, o pareamento ganhou o botão Abrir no app neste celular, e a
+  legenda do QR Code explica onde escanear.
 
 ### Corrigido
 

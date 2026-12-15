@@ -11,6 +11,7 @@ import {
   LoaderCircle,
   QrCode,
   Smartphone,
+  SquareArrowOutUpRight,
   Trash2,
 } from "lucide-react";
 import { useId, useState } from "react";
@@ -42,6 +43,7 @@ import {
 } from "../mobile-pairing.mutations";
 import {
   formatMobilePairingLifetimeLabel,
+  formatMobilePairingQrCodeValue,
   formatMobileSessionDate,
 } from "../mobile-pairing.presentation";
 import {
@@ -235,12 +237,23 @@ export function MobilePairingSettings() {
               {pairingStatus === "pending" && serverOrigin ? (
                 <>
                   <MobilePairingQrCode code={createdCode.code} serverOrigin={serverOrigin} />
+                  {/* A phone cannot scan its own screen: on small screens the same pairing link
+                      opens the Android app directly. */}
+                  <Button asChild className="md:hidden">
+                    <a href={formatMobilePairingQrCodeValue(serverOrigin, createdCode.code)}>
+                      <SquareArrowOutUpRight aria-hidden="true" /> Abrir no app neste celular
+                    </a>
+                  </Button>
                   <div className="rounded-lg border bg-muted/40 p-3">
                     <code className="block break-all font-mono text-xs select-all">
                       {createdCode.code}
                     </code>
                   </div>
-                  <Button onClick={() => void copyCode(createdCode.code)} type="button">
+                  <Button
+                    onClick={() => void copyCode(createdCode.code)}
+                    type="button"
+                    variant="outline"
+                  >
                     <Clipboard aria-hidden="true" /> Copiar código
                   </Button>
                 </>
