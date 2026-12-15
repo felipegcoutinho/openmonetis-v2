@@ -19,6 +19,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   cabeçalho mais escuro e grão mais leve; cartões do tema OpenMonetis claro têm contorno suave.
 - Aplicativo Android: no celular, o pareamento ganhou o botão Abrir no app neste celular, e a
   legenda do QR Code explica onde escanear.
+- Pessoas: nova arte para o avatar padrão, também usado como ícone de origem na Caixa de entrada.
 
 ### Corrigido
 
