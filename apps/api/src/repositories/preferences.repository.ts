@@ -9,6 +9,7 @@ export const preferencesRepository = {
         theme: userPreferences.theme,
         lightPalette: userPreferences.lightPalette,
         darkPalette: userPreferences.darkPalette,
+        dashboardAtmosphere: userPreferences.dashboardAtmosphere,
         hideValuesOnStart: userPreferences.hideValuesOnStart,
         defaultPaymentMethod: userPreferences.defaultPaymentMethod,
         defaultAccountId: financialAccounts.id,

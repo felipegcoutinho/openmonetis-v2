@@ -75,6 +75,14 @@ test("saving a palette for each mode keeps both across preference updates", asyn
   assert.equal(updated.darkPalette, "nord");
 });
 
+test("turning off the dashboard wash keeps it off across preference updates", async () => {
+  const { service } = setup();
+  const saved = await service.update({ dashboardAtmosphere: false }, "user-a");
+  assert.equal(saved.dashboardAtmosphere, false);
+  const updated = await service.update({ lightPalette: "github" }, "user-a");
+  assert.equal(updated.dashboardAtmosphere, false);
+});
+
 test("a palette unknown in its mode falls back to the OpenMonetis palette", async () => {
   const { service } = setup();
   const saved = await service.update(

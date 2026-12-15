@@ -5,10 +5,12 @@ import {
   lightPalettes,
 } from "@openmonetis/domain/preferences";
 import { Contrast, Monitor, Moon, Sun } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { SettingsSection } from "@/components/settings-panel";
 import { type ResolvedMode, useTheme } from "@/components/theme-provider";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { cn } from "@/lib/utils";
 import {
@@ -79,6 +81,11 @@ export function PreferencesAppearanceSection({ disabled }: { disabled: boolean }
           variantLabels={darkPaletteVariantLabels}
         />
       </div>
+      <DashboardAtmosphereControl
+        checked={appearance.dashboardAtmosphere}
+        disabled={disabled}
+        onChange={(dashboardAtmosphere) => saveAppearance({ dashboardAtmosphere })}
+      />
       {pair ? (
         <Suggestion
           acceptLabel="Usar"
@@ -109,6 +116,40 @@ export function PreferencesAppearanceSection({ disabled }: { disabled: boolean }
         }}
       />
     </SettingsSection>
+  );
+}
+
+function DashboardAtmosphereControl({
+  checked,
+  disabled,
+  onChange,
+}: {
+  checked: boolean;
+  disabled: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  const id = useId();
+
+  return (
+    <div className="mt-6 flex items-start justify-between gap-6 border-border border-t pt-5">
+      <div className="min-w-0">
+        <Label className="cursor-pointer normal-case text-sm tracking-normal" htmlFor={id}>
+          Fundo colorido na Visão geral
+        </Label>
+        <p className="mt-1 text-muted-foreground text-sm leading-relaxed" id={`${id}-description`}>
+          Pinta o topo da página inicial com a cor do tema. Desligado, o topo fica com o fundo
+          neutro.
+        </p>
+      </div>
+      <Switch
+        aria-describedby={`${id}-description`}
+        checked={checked}
+        className="mt-0.5 shrink-0"
+        disabled={disabled}
+        id={id}
+        onCheckedChange={onChange}
+      />
+    </div>
   );
 }
 

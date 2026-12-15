@@ -579,6 +579,7 @@ export const userPreferences = pgTable(
     // needs no migration, and a retired palette reads back as the default.
     lightPalette: text("light_palette").notNull().default("openmonetis"),
     darkPalette: text("dark_palette").notNull().default("openmonetis"),
+    dashboardAtmosphere: boolean("dashboard_atmosphere").notNull().default(true),
     hideValuesOnStart: boolean("hide_values_on_start").notNull().default(false),
     defaultPaymentMethod: paymentMethod("default_payment_method").notNull().default("credit_card"),
     defaultAccountId: uuid("default_account_id").references(() => financialAccounts.id, {

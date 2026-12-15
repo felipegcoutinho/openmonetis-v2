@@ -1,0 +1,1 @@
+ALTER TABLE "user_preferences" ADD COLUMN "dashboard_atmosphere" boolean DEFAULT true NOT NULL;

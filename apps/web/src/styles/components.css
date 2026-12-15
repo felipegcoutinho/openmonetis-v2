@@ -236,6 +236,11 @@
   opacity: 0.1;
 }
 
+/* Turned off in Preferences > Appearance: the dashboard top keeps the plain page canvas. */
+:root[data-dashboard-atmosphere="off"] .dashboard-atmosphere {
+  display: none;
+}
+
 .app-navbar-hero {
   background-color: transparent;
   border-color: transparent;

@@ -8,6 +8,7 @@ import { clearCalculatorHistory } from "@/components/calculator/calculator-histo
 import { CommandMenu } from "@/components/command-menu/command-menu";
 import { OpenMonetisLogo } from "@/components/openmonetis-logo";
 import { usePrivacyMode } from "@/components/privacy-provider";
+import { useTheme } from "@/components/theme-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -56,7 +57,10 @@ export function Navbar() {
     return () => window.removeEventListener("scroll", updateScroll);
   }, [isDashboard]);
 
-  const isDashboardHero = isDashboard && !isScrolled;
+  const { appearance } = useTheme();
+  // Without the dashboard wash, the top of the dashboard is a plain page: the navbar keeps its
+  // usual material instead of the transparent, on-brand hero treatment.
+  const isDashboardHero = isDashboard && !isScrolled && appearance.dashboardAtmosphere;
 
   async function handleSignOut() {
     try {

@@ -78,6 +78,8 @@ export type UserPreferences = {
   theme: ApplicationTheme;
   lightPalette: LightPalette;
   darkPalette: DarkPalette;
+  /** Paints the theme's colour wash behind the top of the dashboard. */
+  dashboardAtmosphere: boolean;
   hideValuesOnStart: boolean;
   defaultPaymentMethod: PaymentMethod;
   defaultAccountId: string | null;
@@ -92,6 +94,7 @@ export type UserPreferencesRecord = {
   theme: string;
   lightPalette: string;
   darkPalette: string;
+  dashboardAtmosphere: boolean;
   hideValuesOnStart: boolean;
   defaultPaymentMethod: string;
   defaultAccountId: string | null;
@@ -116,6 +119,7 @@ export function createDefaultUserPreferences(): UserPreferences {
     theme: "system",
     lightPalette: "openmonetis",
     darkPalette: "openmonetis",
+    dashboardAtmosphere: true,
     hideValuesOnStart: false,
     defaultPaymentMethod: "credit_card",
     defaultAccountId: null,
@@ -143,6 +147,10 @@ export function normalizeUserPreferences(
     darkPalette: darkPaletteSet.has(preferences.darkPalette ?? "")
       ? (preferences.darkPalette as DarkPalette)
       : defaults.darkPalette,
+    dashboardAtmosphere:
+      typeof preferences.dashboardAtmosphere === "boolean"
+        ? preferences.dashboardAtmosphere
+        : defaults.dashboardAtmosphere,
     hideValuesOnStart:
       typeof preferences.hideValuesOnStart === "boolean"
         ? preferences.hideValuesOnStart

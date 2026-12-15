@@ -7,10 +7,24 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+### Adicionado
+
+- Preferências > Aparência: opção Fundo colorido na Visão geral, que liga ou desliga a cor do tema
+  no topo da página inicial.
+- API: campo `dashboardAtmosphere` em `/preferences`. Migration `0045_dashboard_atmosphere`.
+
 ### Corrigido
 
 - Navegação por mês: o realce ao passar o mouse nos controles voltou a ser visível sobre a barra
   translúcida, nos temas claro e escuro.
+
+### Notas de atualização
+
+- Banco: a migration `0045_dashboard_atmosphere` adiciona a coluna `dashboard_atmosphere` (booleana,
+  padrão `true`) em `user_preferences`, sem alterar registros existentes. Faça backup do PostgreSQL
+  antes de atualizar e acompanhe `docker compose logs migrator`.
+- API: `GET /preferences` e `PATCH /preferences` passam a incluir o campo opcional
+  `dashboardAtmosphere`. Mudança retrocompatível; clientes existentes não exigem adaptação.
 
 ## [0.24.0-beta.2] - 2026-12-14
 

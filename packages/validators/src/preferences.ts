@@ -32,6 +32,7 @@ export const UserPreferencesOutputSchema = z
     theme: z.enum(applicationThemes),
     lightPalette: z.enum(lightPalettes),
     darkPalette: z.enum(darkPalettes),
+    dashboardAtmosphere: z.boolean(),
     hideValuesOnStart: z.boolean(),
     defaultPaymentMethod: z.enum(paymentMethods),
     defaultAccountId: z.uuid().nullable(),

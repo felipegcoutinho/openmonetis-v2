@@ -20,11 +20,15 @@ import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { browserThemeColors } from "@/lib/browser-theme-colors";
 import { prefersReducedMotion } from "@/lib/pwa";
 
-/** What the app looks like: the mode, and the palette used in each mode. */
+/**
+ * What the app looks like: the mode, the palette used in each mode, and whether the dashboard
+ * paints the theme's colour wash behind its top.
+ */
 export type Appearance = {
   theme: ApplicationTheme;
   lightPalette: LightPalette;
   darkPalette: DarkPalette;
+  dashboardAtmosphere: boolean;
 };
 
 export type ResolvedMode = "light" | "dark";
@@ -46,18 +50,21 @@ const defaultAppearance: Appearance = {
   theme: "system",
   lightPalette: "openmonetis",
   darkPalette: "openmonetis",
+  dashboardAtmosphere: true,
 };
 
 const storageKeys = {
   theme: "openmonetis-theme",
   lightPalette: "openmonetis-light-palette",
   darkPalette: "openmonetis-dark-palette",
+  dashboardAtmosphere: "openmonetis-dashboard-atmosphere",
 } as const satisfies Record<keyof Appearance, string>;
 
 function readStoredAppearance(): Appearance {
   const theme = localStorage.getItem(storageKeys.theme);
   const lightPalette = localStorage.getItem(storageKeys.lightPalette);
   const darkPalette = localStorage.getItem(storageKeys.darkPalette);
+  const dashboardAtmosphere = localStorage.getItem(storageKeys.dashboardAtmosphere);
 
   return {
     theme: applicationThemes.includes(theme as ApplicationTheme)
@@ -69,6 +76,10 @@ function readStoredAppearance(): Appearance {
     darkPalette: darkPalettes.includes(darkPalette as DarkPalette)
       ? (darkPalette as DarkPalette)
       : defaultAppearance.darkPalette,
+    dashboardAtmosphere:
+      dashboardAtmosphere === null
+        ? defaultAppearance.dashboardAtmosphere
+        : dashboardAtmosphere !== "false",
   };
 }
 
@@ -90,7 +101,7 @@ function getAppearanceScript() {
     colors: browserThemeColors,
   });
 
-  return `(function(){try{var c=${config};function r(k,l){var v=localStorage.getItem(c.keys[k]);return l.indexOf(v)>=0?v:c.defaults[k]}var t=r("theme",c.themes);var m=t==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):t;var p=m==="dark"?r("darkPalette",c.darkPalettes):r("lightPalette",c.lightPalettes);var e=document.documentElement;e.classList.add(m);e.style.colorScheme=m;e.setAttribute("data-palette",p+"-"+m);var b=document.head.querySelector('meta[name="theme-color"]');if(!b){b=document.createElement("meta");b.name="theme-color";document.head.appendChild(b)}b.content=c.colors[m][p]}catch(e){}})();`;
+  return `(function(){try{var c=${config};function r(k,l){var v=localStorage.getItem(c.keys[k]);return l.indexOf(v)>=0?v:c.defaults[k]}var t=r("theme",c.themes);var m=t==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):t;var p=m==="dark"?r("darkPalette",c.darkPalettes):r("lightPalette",c.lightPalettes);var e=document.documentElement;e.classList.add(m);e.style.colorScheme=m;e.setAttribute("data-palette",p+"-"+m);if(localStorage.getItem(c.keys.dashboardAtmosphere)==="false")e.setAttribute("data-dashboard-atmosphere","off");var b=document.head.querySelector('meta[name="theme-color"]');if(!b){b=document.createElement("meta");b.name="theme-color";document.head.appendChild(b)}b.content=c.colors[m][p]}catch(e){}})();`;
 }
 
 function resolveMode(theme: ApplicationTheme): ResolvedMode {
@@ -107,6 +118,8 @@ function applyAppearance(appearance: Appearance) {
   root.classList.add(mode);
   root.style.colorScheme = mode;
   root.dataset.palette = `${palette}-${mode}`;
+  if (appearance.dashboardAtmosphere) delete root.dataset.dashboardAtmosphere;
+  else root.dataset.dashboardAtmosphere = "off";
   paintStatusBar(
     mode === "dark"
       ? browserThemeColors.dark[appearance.darkPalette]
@@ -140,6 +153,7 @@ function applyAppearanceSmoothly(appearance: Appearance) {
   const root = document.documentElement;
   const mode = resolveMode(appearance.theme);
   const palette = mode === "dark" ? appearance.darkPalette : appearance.lightPalette;
+  // The dashboard wash is not a theme change: it switches without the cross-fade.
   const unchanged = root.classList.contains(mode) && root.dataset.palette === `${palette}-${mode}`;
   const canAnimate =
     typeof document.startViewTransition === "function" &&
@@ -155,7 +169,7 @@ function applyAppearanceSmoothly(appearance: Appearance) {
 
 function storeAppearance(appearance: Appearance) {
   for (const key of Object.keys(storageKeys) as (keyof Appearance)[]) {
-    localStorage.setItem(storageKeys[key], appearance[key]);
+    localStorage.setItem(storageKeys[key], String(appearance[key]));
   }
 }
 
@@ -189,7 +203,8 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
       const merged = { ...current, ...next };
       return merged.theme === current.theme &&
         merged.lightPalette === current.lightPalette &&
-        merged.darkPalette === current.darkPalette
+        merged.darkPalette === current.darkPalette &&
+        merged.dashboardAtmosphere === current.dashboardAtmosphere
         ? current
         : merged;
     });
