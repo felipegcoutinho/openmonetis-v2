@@ -26,6 +26,11 @@ function formatCompactPeriod(period: string) {
   return `${label.charAt(0).toLocaleUpperCase("pt-BR")}${label.slice(1)}`;
 }
 
+/* The translucent nav material washes out the default muted hover, so controls use a
+   foreground-based tint that keeps contrast across palettes. */
+const navControlHoverClassName =
+  "hover:bg-foreground/8 hover:text-foreground aria-expanded:bg-foreground/8 dark:hover:bg-foreground/12 dark:aria-expanded:bg-foreground/12";
+
 type MonthNavigationProps = {
   className?: string;
   compact?: boolean;
@@ -54,7 +59,8 @@ export function MonthNavigation({
       <PopoverTrigger
         aria-label={`Selecionar mês. Mês selecionado: ${periodLabel}`}
         className={cn(
-          "inline-flex min-w-0 items-center justify-center gap-1.5 px-3 text-sm font-medium tabular-nums outline-none transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring",
+          "inline-flex min-w-0 items-center justify-center gap-1.5 px-3 text-sm font-medium tabular-nums outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring",
+          navControlHoverClassName,
           compact ? "h-9 rounded-md border bg-card" : "h-8 rounded-sm md:min-w-44",
         )}
       >
@@ -103,7 +109,7 @@ export function MonthNavigation({
       <div className="flex min-w-0 items-center">
         <Button
           aria-label="Mês anterior"
-          className="rounded-sm"
+          className={cn("rounded-sm", navControlHoverClassName)}
           onClick={() => selectPeriod(addMonthsToPeriod(selectedPeriod, -1))}
           size="icon-sm"
           type="button"
@@ -116,7 +122,7 @@ export function MonthNavigation({
 
         <Button
           aria-label="Próximo mês"
-          className="rounded-sm"
+          className={cn("rounded-sm", navControlHoverClassName)}
           onClick={() => selectPeriod(addMonthsToPeriod(selectedPeriod, 1))}
           size="icon-sm"
           type="button"
@@ -129,7 +135,10 @@ export function MonthNavigation({
       {selectedPeriod !== currentPeriod ? (
         <Button
           aria-label="Voltar ao mês atual"
-          className="absolute right-1.5 rounded-sm md:static md:w-auto md:gap-2 md:px-3"
+          className={cn(
+            "absolute right-1.5 rounded-sm md:static md:w-auto md:gap-2 md:px-3",
+            navControlHoverClassName,
+          )}
           onClick={() => selectPeriod(currentPeriod)}
           size="icon-sm"
           type="button"

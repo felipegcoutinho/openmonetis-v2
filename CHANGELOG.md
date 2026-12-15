@@ -7,6 +7,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+### Corrigido
+
+- Navegação por mês: o realce ao passar o mouse nos controles voltou a ser visível sobre a barra
+  translúcida, nos temas claro e escuro.
+
 ## [0.24.0-beta.2] - 2026-12-14
 
 Segunda pré-release beta do ciclo 0.24.0. Traz a confirmação em lote de capturas sugeridas por
