@@ -318,14 +318,55 @@ test("cycle comparison by person counts a split purchase for each person by thei
   });
 
   assert.deepEqual(
-    people.map(({ personId, totalAmount, comparison }) => ({
+    people.map(({ personId, totalAmount, peakDay, comparison, daily }) => ({
       personId,
       totalAmount,
+      peakDay,
       previousAmount: comparison?.previousAmount,
+      dailyTotals: daily
+        .filter((entry) => entry.amount > 0)
+        .map(({ date, amount, cumulativeAmount, previousCumulativeAmount }) => ({
+          date,
+          amount,
+          cumulativeAmount,
+          previousCumulativeAmount,
+        })),
     })),
     [
-      { personId: "ana", totalAmount: 45.9, previousAmount: 35.9 },
-      { personId: "bia", totalAmount: 20, previousAmount: 20 },
+      {
+        personId: "ana",
+        totalAmount: 45.9,
+        peakDay: { date: "2026-06-01", amount: 35.9 },
+        previousAmount: 35.9,
+        dailyTotals: [
+          {
+            date: "2026-06-01",
+            amount: 35.9,
+            cumulativeAmount: 35.9,
+            previousCumulativeAmount: 35.9,
+          },
+          {
+            date: "2026-06-02",
+            amount: 10,
+            cumulativeAmount: 45.9,
+            previousCumulativeAmount: 35.9,
+          },
+        ],
+      },
+      {
+        personId: "bia",
+        totalAmount: 20,
+        peakDay: { date: "2026-06-01", amount: 20 },
+        previousAmount: 20,
+        dailyTotals: [
+          {
+            date: "2026-06-01",
+            amount: 20,
+            cumulativeAmount: 20,
+            previousCumulativeAmount: 20,
+          },
+        ],
+      },
     ],
   );
 });

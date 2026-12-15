@@ -17,6 +17,13 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   desativar o rate limit de mutações em automações, mantendo os limites de autenticação ativos
   (#12, @andrericos).
 
+### Alterado
+
+- Cartões: o seletor de pessoa no gráfico Gastos do cartão agora filtra a curva diária, o total, o
+  maior gasto e os valores acumulados pela pessoa selecionada.
+- API: cada item de `cycleSpending.peopleComparisons` em `/cards` passa a incluir `openingAmount`,
+  `peakDay` e `daily`.
+
 ### Notas de atualização
 
 - Ambiente: adicionadas as variáveis opcionais `API_RATE_LIMIT_ENABLED` (padrão `true`) e
@@ -25,7 +32,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   serviço `api` (`docker compose up -d --no-deps --force-recreate api`).
 - Compose: `compose.yml` passa a repassar `API_RATE_LIMIT_ENABLED` e `API_RATE_LIMIT_MULTIPLIER`
   para o serviço `api` com os padrões `true` e `1`, sem exigir alterações em instalações existentes.
-- API: adicionadas as rotas `GET /inbox/suggested-confirmations` e `POST /inbox/confirm-suggested`.
+- API: adicionadas as rotas `GET /inbox/suggested-confirmations` e `POST /inbox/confirm-suggested`,
+  além de `openingAmount`, `peakDay` e `daily` em `cycleSpending.peopleComparisons` de `/cards`.
   Mudanças retrocompatíveis; clientes existentes não exigem adaptação.
 
 ## [0.24.0-beta.1] - 2026-12-13

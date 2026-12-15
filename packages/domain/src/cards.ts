@@ -183,12 +183,19 @@ export function compareCardCycleSpendingByPerson(input: {
       movements: cycle.movements.filter((movement) => movement.personId === personId),
     });
     const currentSpending = calculateCardCycleSpending(ofPerson(current));
-    const { comparison } = compareCardCycleSpending({
+    const { daily, comparison } = compareCardCycleSpending({
       current: currentSpending,
       previous: calculateCardCycleSpending(ofPerson(previous)),
       today: input.today,
     });
-    return { personId, totalAmount: currentSpending.totalAmount, comparison };
+    return {
+      personId,
+      openingAmount: currentSpending.openingAmount,
+      totalAmount: currentSpending.totalAmount,
+      peakDay: currentSpending.peakDay,
+      comparison,
+      daily,
+    };
   });
 }
 

@@ -262,11 +262,13 @@ test("the card invoice comparison can be narrowed to each person's share", async
 
   await selector.click();
   await page.getByRole("option", { name: /Bia comparação/ }).click();
-  await expect(page.getByText("sem gastos na anterior para comparar")).toBeVisible();
+  await expect(page.getByText("Sem gastos na fatura anterior para comparar")).toBeVisible();
+  await expect(page.getByText(/de\s+R\$\s*75,00\s+na fatura/)).toBeVisible();
 
   await selector.click();
   await page.getByRole("option", { name: /Browser user/ }).click();
-  await expect(page.getByText(/nesta fatura, .*acima da fatura anterior/)).toBeVisible();
+  await expect(page.getByText(/R\$\s*20,00\s+acima da fatura anterior/)).toBeVisible();
+  await expect(page.getByText(/de\s+R\$\s*75,00\s+na fatura/)).toBeVisible();
 });
 
 test("tag reports count transfers once on desktop and mobile without changing the result", async ({

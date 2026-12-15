@@ -225,21 +225,48 @@ test("card cycle spending includes recurring purchases on their day in the selec
     trend: "above",
   });
   // Each person is compared on their own share; no previous spending means no comparison.
-  assert.deepEqual(result.cycleSpending.peopleComparisons, [
-    {
-      personId,
-      totalAmount: 70,
-      comparison: {
-        isClosed: true,
-        dayOfCycle: 28,
-        currentAmount: 70,
-        previousAmount: 50,
-        differenceAmount: 20,
-        trend: "above",
+  assert.deepEqual(
+    result.cycleSpending.peopleComparisons.map(
+      ({ personId: id, openingAmount, totalAmount, peakDay, comparison, daily }) => ({
+        personId: id,
+        openingAmount,
+        totalAmount,
+        peakDay,
+        comparison,
+        nonZeroDays: daily
+          .filter((day) => day.amount > 0)
+          .map(({ date, amount, cumulativeAmount }) => ({ date, amount, cumulativeAmount })),
+      }),
+    ),
+    [
+      {
+        personId,
+        openingAmount: 0,
+        totalAmount: 70,
+        peakDay: { date: "2026-03-05", amount: 50 },
+        comparison: {
+          isClosed: true,
+          dayOfCycle: 28,
+          currentAmount: 70,
+          previousAmount: 50,
+          differenceAmount: 20,
+          trend: "above",
+        },
+        nonZeroDays: [
+          { date: "2026-03-05", amount: 50, cumulativeAmount: 50 },
+          { date: "2026-03-08", amount: 20, cumulativeAmount: 70 },
+        ],
       },
-    },
-    { personId: otherPersonId, totalAmount: 10, comparison: null },
-  ]);
+      {
+        personId: otherPersonId,
+        openingAmount: 10,
+        totalAmount: 10,
+        peakDay: null,
+        comparison: null,
+        nonZeroDays: [],
+      },
+    ],
+  );
 
   const history = await service.history(cardId, "user-1", "2026-04");
   assert.equal(history.items.length, 12);

@@ -30,9 +30,15 @@ import {
 } from "../cards.presentation";
 import { CardInvoiceHistoryChart } from "./card-invoice-history-chart";
 
-const chartConfig = {
+const defaultChartConfig = {
   amount: { label: "No dia", color: "var(--brand)" },
   cumulativeAmount: { label: "Acumulado", color: "var(--brand-strong)" },
+  previousCumulativeAmount: { label: "Fatura anterior", color: "var(--muted-foreground)" },
+} satisfies ChartConfig;
+
+const personChartConfig = {
+  amount: { label: "No dia", color: "var(--chart-2)" },
+  cumulativeAmount: { label: "Acumulado", color: "var(--chart-2)" },
   previousCumulativeAmount: { label: "Fatura anterior", color: "var(--muted-foreground)" },
 } satisfies ChartConfig;
 
@@ -102,10 +108,25 @@ export function CardSpendingFlow({
 
 function CardCycleSpending({ cycle }: { cycle: CardCycle }) {
   const { isPrivacyModeEnabled } = usePrivacyMode();
-  const hasSpending = cycle.openingAmount !== 0 || cycle.daily.some((entry) => entry.amount !== 0);
+  const peopleQuery = useQuery(peopleQueryOptions());
+  const [selectedPersonId, setSelectedPersonId] = useState(ALL_PEOPLE);
+  const peopleOptions = (peopleQuery.data ?? []).flatMap((person) => {
+    const share = cycle.peopleComparisons.find((entry) => entry.personId === person.id);
+    return share ? [{ person, share }] : [];
+  });
+  const showPersonSelector = peopleOptions.length > 1;
+  // A person without movements in the viewed invoice (or a single-person cycle) falls back to all.
+  const selected = showPersonSelector
+    ? peopleOptions.find((option) => option.person.id === selectedPersonId)
+    : undefined;
+  const activeCycle = selected ? selected.share : cycle;
+  const activeComparison = activeCycle.comparison;
+  const activeChartConfig = selected ? personChartConfig : defaultChartConfig;
+  const hasSpending =
+    activeCycle.openingAmount !== 0 || activeCycle.daily.some((entry) => entry.amount !== 0);
   const today = getCardCycleToday(cycle.startDate, cycle.endDate);
   // The running total stops at today: future days of an open cycle have no spending yet.
-  const chartData = cycle.daily.map((entry) => ({
+  const chartData = activeCycle.daily.map((entry) => ({
     ...entry,
     cumulativeAmount: today && entry.date > today ? null : entry.cumulativeAmount,
   }));
@@ -126,32 +147,86 @@ function CardCycleSpending({ cycle }: { cycle: CardCycle }) {
             <span aria-hidden="true"> · </span>
             {formatCardCycleClosing(cycle.endDate)}
           </p>
-          <MoneyValue amount={cycle.totalAmount} className="kpi-value text-3xl" />
-          {cycle.comparison ? (
-            <CardCycleComparisonSummary comparison={cycle.comparison} cycle={cycle} />
+          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+            <MoneyValue amount={activeCycle.totalAmount} className="kpi-value text-3xl" />
+            {selected && cycle.totalAmount > 0 ? (
+              <span className="text-muted-foreground text-xs">
+                de <MoneyValue amount={cycle.totalAmount} className="font-medium text-foreground" />{" "}
+                na fatura
+              </span>
+            ) : null}
+          </div>
+          {activeComparison || selected || showPersonSelector ? (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              {activeComparison ? (
+                <CardCycleComparisonLine comparison={activeComparison} />
+              ) : selected ? (
+                <p className="text-pretty text-muted-foreground text-xs leading-relaxed">
+                  <Minus
+                    aria-hidden="true"
+                    className="me-1 inline size-3.5 -translate-y-px align-middle"
+                  />
+                  Sem gastos na fatura anterior para comparar
+                </p>
+              ) : null}
+              {showPersonSelector ? (
+                <Select
+                  onValueChange={(value) => setSelectedPersonId(value ?? ALL_PEOPLE)}
+                  value={selected?.person.id ?? ALL_PEOPLE}
+                >
+                  <SelectTrigger
+                    aria-label="Pessoa da comparação"
+                    className={cn(
+                      "-my-1.5 -ms-2 gap-1.5 border-transparent bg-transparent pr-1.5 pl-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground data-popup-open:bg-muted data-popup-open:text-foreground",
+                      selected && "border-border/70 bg-muted/60 text-foreground",
+                    )}
+                    size="sm"
+                  >
+                    <SelectValue>
+                      <span className="max-w-48 min-w-0">
+                        <PersonOption person={selected?.person} placeholder="Todas as pessoas" />
+                      </span>
+                    </SelectValue>
+                  </SelectTrigger>
+                  {/* The list sizes to its own content, since the trigger is only as wide as its label. */}
+                  <SelectContent
+                    align="start"
+                    alignItemWithTrigger={false}
+                    className="w-auto min-w-56"
+                  >
+                    <SelectItem value={ALL_PEOPLE}>Todas as pessoas</SelectItem>
+                    {peopleOptions.map(({ person }) => (
+                      <SelectItem key={person.id} value={person.id}>
+                        <PersonOption person={person} />
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : null}
+            </div>
           ) : null}
         </div>
-        {cycle.peakDay || cycle.openingAmount !== 0 ? (
+        {activeCycle.peakDay || activeCycle.openingAmount !== 0 ? (
           <dl className="grid gap-1.5 border-t pt-3 text-xs sm:flex sm:gap-8 lg:border-t-0 lg:pt-0">
-            {cycle.peakDay ? (
+            {activeCycle.peakDay ? (
               <div className="flex items-baseline justify-between gap-4 sm:grid sm:gap-0.5 lg:justify-items-end">
                 <dt className="text-muted-foreground">
-                  Maior gasto · {formatInvoiceDate(cycle.peakDay.date)}
+                  Maior gasto · {formatInvoiceDate(activeCycle.peakDay.date)}
                 </dt>
                 <dd>
                   <MoneyValue
-                    amount={cycle.peakDay.amount}
+                    amount={activeCycle.peakDay.amount}
                     className="font-medium tabular-nums sm:text-sm"
                   />
                 </dd>
               </div>
             ) : null}
-            {cycle.openingAmount !== 0 ? (
+            {activeCycle.openingAmount !== 0 ? (
               <div className="flex items-baseline justify-between gap-4 sm:grid sm:gap-0.5 lg:justify-items-end">
                 <dt className="text-muted-foreground">Parcelas e outras datas</dt>
                 <dd>
                   <MoneyValue
-                    amount={cycle.openingAmount}
+                    amount={activeCycle.openingAmount}
                     className="font-medium tabular-nums sm:text-sm"
                   />
                 </dd>
@@ -164,12 +239,16 @@ function CardCycleSpending({ cycle }: { cycle: CardCycle }) {
       {hasSpending ? (
         <div className="min-w-0">
           <ChartContainer
-            aria-label={`Gastos diários do ciclo de ${formatCardCycleDate(cycle.startDate)} a ${formatCardCycleDate(cycle.endDate)}`}
+            aria-label={
+              selected
+                ? `Gastos diários de ${selected.person.name} no ciclo de ${formatCardCycleDate(cycle.startDate)} a ${formatCardCycleDate(cycle.endDate)}`
+                : `Gastos diários do ciclo de ${formatCardCycleDate(cycle.startDate)} a ${formatCardCycleDate(cycle.endDate)}`
+            }
             className={cn(
               "h-52 w-full transition-[filter] sm:h-60",
               isPrivacyModeEnabled && "pointer-events-none blur-sm select-none",
             )}
-            config={chartConfig}
+            config={activeChartConfig}
           >
             <ComposedChart
               accessibilityLayer
@@ -210,7 +289,7 @@ function CardCycleSpending({ cycle }: { cycle: CardCycle }) {
                     formatter={(value, name) => (
                       <div className="flex min-w-44 items-center justify-between gap-5">
                         <span className="text-muted-foreground">
-                          {chartConfig[name as keyof typeof chartConfig]?.label}
+                          {activeChartConfig[name as keyof typeof activeChartConfig]?.label}
                         </span>
                         <MoneyValue amount={Number(value)} className="font-medium" />
                       </div>
@@ -221,12 +300,12 @@ function CardCycleSpending({ cycle }: { cycle: CardCycle }) {
               <Bar
                 dataKey="amount"
                 fill="var(--color-amount)"
-                fillOpacity={0.7}
+                fillOpacity={selected ? 0.9 : 0.7}
                 maxBarSize={24}
                 radius={[2, 2, 0, 0]}
                 yAxisId="daily"
               />
-              {cycle.comparison ? (
+              {activeComparison ? (
                 <Line
                   activeDot={false}
                   dataKey="previousCumulativeAmount"
@@ -244,7 +323,7 @@ function CardCycleSpending({ cycle }: { cycle: CardCycle }) {
                 dataKey="cumulativeAmount"
                 dot={false}
                 stroke="var(--color-cumulativeAmount)"
-                strokeWidth={2}
+                strokeWidth={selected ? 2.5 : 2}
                 type="stepAfter"
                 yAxisId="cumulative"
               />
@@ -252,14 +331,22 @@ function CardCycleSpending({ cycle }: { cycle: CardCycle }) {
           </ChartContainer>
           <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 font-mono text-muted-foreground text-xs">
             <span className="flex items-center gap-1.5">
-              <ChartLegendMarker className="text-brand/70" />
+              {selected ? (
+                <ChartLegendMarker color="var(--chart-2)" />
+              ) : (
+                <ChartLegendMarker className="text-brand/70" />
+              )}
               No dia
             </span>
             <span className="flex items-center gap-1.5">
-              <ChartLegendMarker className="text-brand-strong" variant="line" />
+              {selected ? (
+                <ChartLegendMarker color="var(--chart-2)" variant="line" />
+              ) : (
+                <ChartLegendMarker className="text-brand-strong" variant="line" />
+              )}
               Acumulado
             </span>
-            {cycle.comparison ? (
+            {activeComparison ? (
               <span className="flex items-center gap-1.5">
                 <ChartLegendMarker className="text-muted-foreground" variant="dashed" />
                 Fatura anterior
@@ -272,82 +359,16 @@ function CardCycleSpending({ cycle }: { cycle: CardCycle }) {
         </div>
       ) : (
         <div className="grid min-h-40 place-items-center text-center text-muted-foreground text-sm">
-          Nenhum lançamento registrado neste ciclo.
+          {selected
+            ? `Nenhum lançamento registrado para ${selected.person.name} neste ciclo.`
+            : "Nenhum lançamento registrado neste ciclo."}
         </div>
       )}
     </CardContent>
   );
 }
 
-/** The invoice comparison, narrowed to one person's share when more than one spent on the card. */
-function CardCycleComparisonSummary({
-  comparison,
-  cycle,
-}: {
-  comparison: CardCycleComparison;
-  cycle: CardCycle;
-}) {
-  const peopleQuery = useQuery(peopleQueryOptions());
-  const [selectedPersonId, setSelectedPersonId] = useState(ALL_PEOPLE);
-  const options = (peopleQuery.data ?? []).flatMap((person) => {
-    const share = cycle.peopleComparisons.find((entry) => entry.personId === person.id);
-    return share ? [{ person, share }] : [];
-  });
-  // A person without movements in the viewed invoice falls back to the whole invoice.
-  const selected = options.find((option) => option.person.id === selectedPersonId);
-
-  return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      {!selected ? (
-        <CardCycleComparisonLine comparison={comparison} />
-      ) : selected.share.comparison ? (
-        <CardCycleComparisonLine comparison={selected.share.comparison} showCurrentAmount />
-      ) : (
-        <p className="text-pretty text-muted-foreground text-xs leading-relaxed">
-          <Minus aria-hidden="true" className="me-1 inline size-3.5 -translate-y-px align-middle" />
-          <MoneyValue amount={selected.share.totalAmount} className="font-medium text-foreground" />{" "}
-          nesta fatura, sem gastos na anterior para comparar
-        </p>
-      )}
-      {options.length > 1 ? (
-        <Select
-          onValueChange={(value) => setSelectedPersonId(value ?? ALL_PEOPLE)}
-          value={selected?.person.id ?? ALL_PEOPLE}
-        >
-          <SelectTrigger
-            aria-label="Pessoa da comparação"
-            className="-my-1.5 -ms-2 gap-1.5 border-transparent bg-transparent pr-1.5 pl-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground data-popup-open:bg-muted data-popup-open:text-foreground"
-            size="sm"
-          >
-            <SelectValue>
-              <span className="max-w-48 min-w-0">
-                <PersonOption person={selected?.person} placeholder="Todas as pessoas" />
-              </span>
-            </SelectValue>
-          </SelectTrigger>
-          {/* The list sizes to its own content, since the trigger is only as wide as its label. */}
-          <SelectContent align="start" alignItemWithTrigger={false} className="w-auto min-w-56">
-            <SelectItem value={ALL_PEOPLE}>Todas as pessoas</SelectItem>
-            {options.map(({ person }) => (
-              <SelectItem key={person.id} value={person.id}>
-                <PersonOption person={person} />
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      ) : null}
-    </div>
-  );
-}
-
-function CardCycleComparisonLine({
-  comparison,
-  showCurrentAmount = false,
-}: {
-  comparison: CardCycleComparison;
-  /** A person's share is not the headline total, so its own amount is spelled out. */
-  showCurrentAmount?: boolean;
-}) {
+function CardCycleComparisonLine({ comparison }: { comparison: CardCycleComparison }) {
   const { icon: TrendIcon, className } = comparisonTrendStyles[comparison.trend];
   const label = formatCardCycleComparison(comparison);
 
@@ -358,12 +379,6 @@ function CardCycleComparisonLine({
         aria-hidden="true"
         className={cn("me-1 inline size-3.5 -translate-y-px align-middle", className)}
       />
-      {showCurrentAmount ? (
-        <>
-          <MoneyValue amount={comparison.currentAmount} className="font-medium text-foreground" />{" "}
-          nesta fatura,{" "}
-        </>
-      ) : null}
       {comparison.trend === "equal" ? null : (
         <>
           <MoneyValue

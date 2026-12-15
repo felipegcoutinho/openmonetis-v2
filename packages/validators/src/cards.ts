@@ -184,6 +184,18 @@ const CardCycleComparisonSchema = z.object({
   trend: z.enum(cardCycleComparisonTrends),
 });
 
+const CardCyclePeakDaySchema = z.object({
+  date: z.iso.date(),
+  amount: z.number(),
+});
+
+const CardCycleDailyEntrySchema = z.object({
+  date: z.iso.date(),
+  amount: z.number(),
+  cumulativeAmount: z.number(),
+  previousCumulativeAmount: z.number().nullable(),
+});
+
 export const CardOutputSchema = z
   .object({
     id: z.uuid(),
@@ -206,23 +218,19 @@ export const CardOutputSchema = z
       endDate: z.iso.date(),
       openingAmount: z.number(),
       totalAmount: z.number(),
-      peakDay: z.object({ date: z.iso.date(), amount: z.number() }).nullable(),
+      peakDay: CardCyclePeakDaySchema.nullable(),
       comparison: CardCycleComparisonSchema.nullable(),
       peopleComparisons: z.array(
         z.object({
           personId: z.uuid(),
+          openingAmount: z.number(),
           totalAmount: z.number(),
+          peakDay: CardCyclePeakDaySchema.nullable(),
           comparison: CardCycleComparisonSchema.nullable(),
+          daily: z.array(CardCycleDailyEntrySchema),
         }),
       ),
-      daily: z.array(
-        z.object({
-          date: z.iso.date(),
-          amount: z.number(),
-          cumulativeAmount: z.number(),
-          previousCumulativeAmount: z.number().nullable(),
-        }),
-      ),
+      daily: z.array(CardCycleDailyEntrySchema),
     }),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
