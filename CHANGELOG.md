@@ -7,6 +7,12 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+## [0.24.0-beta.2] - 2026-12-14
+
+Segunda pré-release beta do ciclo 0.24.0. Traz a confirmação em lote de capturas sugeridas por
+regras na Caixa de entrada, configuração do rate limit de mutações da API por variáveis de ambiente
+para automações e filtro por pessoa na curva diária do gráfico Gastos do cartão.
+
 ### Adicionado
 
 - Caixa de entrada: confirmação em lote de capturas sugeridas por regras com revisão prévia
