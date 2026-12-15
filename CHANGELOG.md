@@ -7,6 +7,12 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+## [0.24.0-beta.3] - 2026-12-15
+
+Terceira pré-release beta do ciclo 0.24.0. Traz a opção de desligar o fundo colorido da Visão geral,
+um topo mais nítido no modo claro e o botão para abrir o aplicativo Android direto pelo celular no
+pareamento. Também corrige o realce dos controles de mês e renova a arte do avatar padrão.
+
 ### Adicionado
 
 - Preferências > Aparência: opção Fundo colorido na Visão geral, que liga ou desliga a cor do tema
