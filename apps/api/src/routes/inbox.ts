@@ -9,6 +9,8 @@ import {
   CompanionInboxBatchOutputSchema,
   CompanionInboxErrorSchema,
   CompanionInboxItemInputSchema,
+  ConfirmSuggestedInboxItemsInputSchema,
+  ConfirmSuggestedInboxItemsOutputSchema,
   DiscardInboxItemsInputSchema,
   DiscardInboxItemsOutputSchema,
   InboxItemOutputSchema,
@@ -20,6 +22,8 @@ import {
   InboxPageOutputSchema,
   InboxSnapshotOutputSchema,
   InboxSnapshotQuerySchema,
+  InboxSuggestedConfirmationsOutputSchema,
+  InboxSuggestedConfirmationsQuerySchema,
   ListInboxItemsQuerySchema,
   ProcessInboxItemInputSchema,
 } from "@openmonetis/validators/inbox";
@@ -129,6 +133,96 @@ export function createInboxRoute(
         ok(await service.listMatchStatuses(context.req.valid("query").ids, context.get("userId"))),
         200,
       ),
+  );
+
+  route.openapi(
+    createRoute({
+      method: "get",
+      path: "/suggested-confirmations",
+      tags: ["Inbox"],
+      request: { query: InboxSuggestedConfirmationsQuerySchema },
+      responses: {
+        200: {
+          description:
+            "Preview pending inbox captures ready for batch confirmation based on active rules",
+          content: {
+            "application/json": {
+              schema: z.object({
+                data: InboxSuggestedConfirmationsOutputSchema,
+                error: z.null(),
+              }),
+            },
+          },
+        },
+        ...errorResponses,
+      },
+    }),
+    async (context) =>
+      context.json(
+        ok(
+          await service.previewSuggestedConfirmations(
+            context.req.valid("query"),
+            context.get("userId"),
+          ),
+        ),
+        200,
+      ),
+  );
+
+  route.openapi(
+    createRoute({
+      method: "post",
+      path: "/confirm-suggested",
+      tags: ["Inbox"],
+      request: {
+        headers: z.object({
+          "idempotency-key": z.string().optional().openapi({
+            description:
+              "Optional client-generated key (8-128 chars) so retries do not duplicate batch confirmation.",
+          }),
+        }),
+        body: {
+          required: true,
+          content: { "application/json": { schema: ConfirmSuggestedInboxItemsInputSchema } },
+        },
+      },
+      responses: {
+        200: {
+          description:
+            "Confirm suggested pending inbox captures in batch with per-item revalidation",
+          content: {
+            "application/json": {
+              schema: z.object({
+                data: ConfirmSuggestedInboxItemsOutputSchema,
+                error: z.null(),
+              }),
+            },
+          },
+        },
+        ...errorResponses,
+      },
+    }),
+    async (context) => {
+      const body = context.req.valid("json");
+      const userId = context.get("userId");
+      const rawKey = context.req.header("idempotency-key");
+
+      if (!options.idempotency) {
+        return context.json(ok(await service.confirmSuggested(body.ids, userId)), 200);
+      }
+
+      const result = await options.idempotency.execute({
+        userId,
+        scope: "POST:/inbox/confirm-suggested",
+        rawKey,
+        payload: body,
+        statusCode: 200,
+        run: () => service.confirmSuggested(body.ids, userId),
+      });
+
+      if (result.replayed) context.header("Idempotency-Replayed", "true");
+      return context.json(ok(result.body), 200);
+    },
   );
 
   route.openapi(

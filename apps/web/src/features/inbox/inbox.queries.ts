@@ -5,6 +5,7 @@ import {
   getInboxItems,
   getInboxMatchStatuses,
   getInboxSnapshot,
+  getInboxSuggestedConfirmations,
 } from "./inbox.api";
 
 export const inboxKeys = {
@@ -29,6 +30,18 @@ export const inboxKeys = {
   detail: (id: string) => ["inbox", "detail", id] as const,
   matches: (id: string) => ["inbox", "matches", id] as const,
   matchStatuses: (ids: readonly string[]) => ["inbox", "match-statuses", ...ids] as const,
+  suggestedConfirmations: (
+    sourceAppName: string | undefined,
+    notificationDate: string | undefined,
+    ruleId: string | undefined,
+  ) =>
+    [
+      "inbox",
+      "suggested-confirmations",
+      sourceAppName ?? "all",
+      notificationDate ?? "all",
+      ruleId ?? "all",
+    ] as const,
 };
 
 export function inboxItemsQueryOptions(
@@ -74,6 +87,27 @@ export function inboxMatchStatusesQueryOptions(ids: readonly string[]) {
     queryKey: inboxKeys.matchStatuses(ids),
     queryFn: () => getInboxMatchStatuses([...ids]),
     enabled: ids.length > 0,
+    staleTime: 0,
+  });
+}
+
+/** Always fresh: rules, limits, paid invoices, or reconciliations may have just changed. */
+export function inboxSuggestedConfirmationsQueryOptions(
+  search: {
+    sourceAppName?: string;
+    notificationDate?: string;
+    ruleId?: string;
+  },
+  enabled: boolean,
+) {
+  return queryOptions({
+    queryKey: inboxKeys.suggestedConfirmations(
+      search.sourceAppName,
+      search.notificationDate,
+      search.ruleId,
+    ),
+    queryFn: () => getInboxSuggestedConfirmations(search),
+    enabled,
     staleTime: 0,
   });
 }

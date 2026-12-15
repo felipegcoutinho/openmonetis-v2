@@ -1,4 +1,13 @@
-import { cards, db, financialAccounts, inboxItems, transactions } from "@openmonetis/db";
+import {
+  cards,
+  categories,
+  db,
+  financialAccounts,
+  inboxItems,
+  invoices,
+  people,
+  transactions,
+} from "@openmonetis/db";
 import type { InboxItemStatus } from "@openmonetis/domain/inbox";
 import { inboxReconcilableOrigins } from "@openmonetis/domain/reconciliation";
 import {
@@ -10,13 +19,14 @@ import {
   eq,
   inArray,
   isNotNull,
+  isNull,
   ne,
   notExists,
   or,
   sql,
 } from "drizzle-orm";
 import type { InboxRepository } from "../services/inbox.service";
-import { lateChargeAmountSql } from "./settlements.repository";
+import { effectiveTransactionAmountSql, lateChargeAmountSql } from "./settlements.repository";
 
 export const inboxRepository: InboxRepository = {
   async insertOrFind(draft) {
@@ -327,6 +337,136 @@ export const inboxRepository: InboxRepository = {
       .where(and(eq(inboxItems.userId, userId), eq(inboxItems.status, status)))
       .returning({ id: inboxItems.id });
     return deleted.length;
+  },
+
+  async listSuggestedConfirmationContextForUser(userId, filters) {
+    return db.transaction(
+      async (transaction) => {
+        const notificationDate = sql<string>`((${inboxItems.notificationTimestamp} AT TIME ZONE 'America/Sao_Paulo')::date)::text`;
+        const pendingItems = await transaction
+          .select()
+          .from(inboxItems)
+          .where(
+            and(
+              eq(inboxItems.userId, userId),
+              eq(inboxItems.status, "pending"),
+              filters?.sourceAppName
+                ? eq(inboxItems.sourceAppName, filters.sourceAppName)
+                : undefined,
+              filters?.notificationDate
+                ? eq(notificationDate, filters.notificationDate)
+                : undefined,
+            ),
+          )
+          .orderBy(
+            asc(inboxItems.notificationTimestamp),
+            asc(inboxItems.createdAt),
+            asc(inboxItems.id),
+          );
+
+        const rawCards = await transaction
+          .select({
+            id: cards.id,
+            name: cards.name,
+            logo: cards.logo,
+            limit: cards.limit,
+            closingDay: cards.closingDay,
+            closingRuleType: cards.closingRuleType,
+            closingOffsetDays: cards.closingOffsetDays,
+            closingOffsetMode: cards.closingOffsetMode,
+            closingDayPurchasesNextInvoice: cards.closingDayPurchasesNextInvoice,
+            dueDay: cards.dueDay,
+          })
+          .from(cards)
+          .where(and(eq(cards.userId, userId), eq(cards.status, "active")))
+          .orderBy(asc(cards.name));
+
+        const cardIds = rawCards.map((card) => card.id);
+        const cardUsageById = new Map<string, string>();
+        const paidPeriodsByCardId = new Map<string, string[]>();
+
+        if (cardIds.length > 0) {
+          const usageRows = await transaction
+            .select({
+              cardId: transactions.cardId,
+              total: sql<string>`greatest(-coalesce(sum(${effectiveTransactionAmountSql}), 0), 0)`,
+            })
+            .from(transactions)
+            .leftJoin(
+              invoices,
+              and(
+                eq(invoices.userId, userId),
+                eq(invoices.cardId, transactions.cardId),
+                eq(invoices.period, transactions.period),
+              ),
+            )
+            .where(
+              and(
+                eq(transactions.userId, userId),
+                inArray(transactions.cardId, cardIds),
+                or(isNull(invoices.paymentStatus), eq(invoices.paymentStatus, "pending")),
+              ),
+            )
+            .groupBy(transactions.cardId);
+
+          for (const row of usageRows) {
+            if (row.cardId) cardUsageById.set(row.cardId, row.total);
+          }
+
+          const paidInvoiceRows = await transaction
+            .select({ cardId: invoices.cardId, period: invoices.period })
+            .from(invoices)
+            .where(
+              and(
+                eq(invoices.userId, userId),
+                inArray(invoices.cardId, cardIds),
+                eq(invoices.paymentStatus, "paid"),
+              ),
+            );
+
+          for (const row of paidInvoiceRows) {
+            const list = paidPeriodsByCardId.get(row.cardId) ?? [];
+            list.push(row.period);
+            paidPeriodsByCardId.set(row.cardId, list);
+          }
+        }
+
+        const activeAccounts = await transaction
+          .select({
+            id: financialAccounts.id,
+            name: financialAccounts.name,
+            logo: financialAccounts.logo,
+          })
+          .from(financialAccounts)
+          .where(and(eq(financialAccounts.userId, userId), eq(financialAccounts.isArchived, false)))
+          .orderBy(asc(financialAccounts.name));
+
+        const expenseCategories = await transaction
+          .select({ id: categories.id, name: categories.name })
+          .from(categories)
+          .where(and(eq(categories.userId, userId), eq(categories.type, "expense")))
+          .orderBy(asc(categories.name));
+
+        const activePeople = await transaction
+          .select({ id: people.id, name: people.name, role: people.role })
+          .from(people)
+          .where(and(eq(people.userId, userId), eq(people.status, "active")))
+          .orderBy(asc(people.name));
+
+        return {
+          pendingItems,
+          activeCards: rawCards.map((card) => ({
+            ...card,
+            usedAmount: cardUsageById.get(card.id) ?? "0",
+            paidInvoicePeriods: paidPeriodsByCardId.get(card.id) ?? [],
+          })),
+          activeAccounts,
+          expenseCategories,
+          activePeople,
+        };
+      },
+      { isolationLevel: "repeatable read", accessMode: "read only" },
+    );
   },
 };
 

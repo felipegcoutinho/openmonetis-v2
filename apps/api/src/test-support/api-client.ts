@@ -15,13 +15,20 @@ export async function createTestApiClient() {
   const { app } = await import("../app");
   const { db, people, categories } = await import("@openmonetis/db");
   const { and, eq } = await import("drizzle-orm");
-  function request(path: string, identity?: TestIdentity, method = "GET", body?: unknown) {
+  function request(
+    path: string,
+    identity?: TestIdentity,
+    method = "GET",
+    body?: unknown,
+    extraHeaders?: Record<string, string>,
+  ) {
     return app.request(`http://localhost:7001${path}`, {
       method,
       headers: {
         origin: "http://localhost:7002",
         ...(identity ? { cookie: identity.cookie } : {}),
         ...(body === undefined ? {} : { "content-type": "application/json" }),
+        ...extraHeaders,
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });

@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { TransactionOutput } from "@openmonetis/validators/transactions";
-import { createInboxService, type InboxItemRecord, type InboxRepository } from "./inbox.service";
+import { badRequest } from "../utils/errors";
+import {
+  createInboxService,
+  type InboxItemRecord,
+  type InboxRepository,
+  type InboxSuggestedConfirmationContext,
+} from "./inbox.service";
 import type { InboxRuleRecord } from "./inbox-rules.service";
 
 const now = new Date("2026-08-10T12:00:00.000Z");
@@ -762,4 +768,212 @@ test("processing refuses transactions a capture cannot be, even when they are th
     });
   }
   assert.equal(transitions, 0);
+});
+
+function createSuggestedContext(
+  overrides: Partial<InboxSuggestedConfirmationContext> = {},
+): InboxSuggestedConfirmationContext {
+  return {
+    pendingItems: [],
+    activeCards: [
+      {
+        id: "00000000-0000-4000-8000-000000000101",
+        name: "Nubank",
+        logo: null,
+        limit: "500.00",
+        closingDay: 20,
+        closingRuleType: "fixedDay",
+        closingOffsetDays: null,
+        closingOffsetMode: null,
+        closingDayPurchasesNextInvoice: false,
+        dueDay: 27,
+        usedAmount: "0.00",
+        paidInvoicePeriods: [],
+      },
+    ],
+    activeAccounts: [
+      {
+        id: "00000000-0000-4000-8000-000000000201",
+        name: "Itaú",
+        logo: null,
+      },
+    ],
+    expenseCategories: [
+      { id: "00000000-0000-4000-8000-000000000301", name: "Transporte" },
+      { id: "00000000-0000-4000-8000-000000000302", name: "Alimentação" },
+    ],
+    activePeople: [
+      { id: "00000000-0000-4000-8000-000000000401", name: "Admin", role: "admin" },
+      { id: "00000000-0000-4000-8000-000000000402", name: "Pessoa B", role: "member" },
+    ],
+    ...overrides,
+  };
+}
+
+function createSuggestedRule(overrides: Partial<InboxRuleRecord> = {}): InboxRuleRecord {
+  return {
+    id: "00000000-0000-4000-8000-000000000501",
+    userId,
+    name: "Regra Uber",
+    priority: 100,
+    isActive: true,
+    matchMode: "all",
+    conditions: [{ field: "parsedName", operator: "contains", value: "uber" }],
+    categoryId: "00000000-0000-4000-8000-000000000301",
+    categoryName: "Transporte",
+    categoryType: "expense",
+    personId: null,
+    personName: null,
+    personStatus: null,
+    version: 1,
+    createdAt: now,
+    updatedAt: now,
+    ...overrides,
+  };
+}
+
+test("previewSuggestedConfirmations returns ready items with rule metadata and skips unsafe/matched captures", async () => {
+  const readyCard = createRecord({
+    id: "00000000-0000-4000-8000-000000000601",
+    sourceAppName: "Nubank",
+    parsedName: "Uber *Trip",
+    parsedAmount: "28.90",
+    originalText: "Compra aprovada no crédito R$ 28,90",
+    notificationTimestamp: new Date("2026-08-10T15:00:00.000Z"),
+  });
+  const readyAccount = createRecord({
+    id: "00000000-0000-4000-8000-000000000602",
+    sourceAppName: "Itaú",
+    parsedName: "Uber Eats",
+    parsedAmount: "45.00",
+    originalText: "Pix enviado R$ 45,00",
+    notificationTimestamp: new Date("2026-08-11T15:00:00.000Z"),
+  });
+  const matched = createRecord({
+    id: "00000000-0000-4000-8000-000000000603",
+    sourceAppName: "Nubank",
+    parsedName: "Uber Black",
+    parsedAmount: "99.00",
+    originalText: "Compra aprovada no crédito R$ 99,00",
+    notificationTimestamp: new Date("2026-08-12T15:00:00.000Z"),
+  });
+
+  const service = createInboxService(
+    createRepository({
+      listSuggestedConfirmationContextForUser: async () =>
+        createSuggestedContext({ pendingItems: [readyCard, readyAccount, matched] }),
+      listReconciliationCandidatesForUser: async (_ownerId, input) =>
+        input.amounts.includes(99)
+          ? [
+              {
+                id: "00000000-0000-4000-8000-000000000701",
+                name: "Uber Black",
+                type: "expense",
+                paymentMethod: "credit_card",
+                amount: "-99.00",
+                purchaseDate: new Date("2026-08-12T00:00:00.000Z"),
+                isSettled: null,
+                settledAmount: null,
+                settledDate: null,
+                accountName: null,
+                cardName: "Nubank",
+              },
+            ]
+          : [],
+    }),
+    {
+      now: () => now,
+      rulesRepository: { listActiveByUser: async () => [createSuggestedRule()] },
+    },
+  );
+
+  const preview = await service.previewSuggestedConfirmations({}, userId);
+  assert.equal(preview.totalPendingEvaluated, 3);
+  assert.equal(preview.skippedCount, 1);
+  assert.deepEqual(preview.skippedByReason, { existing_match: 1 });
+  assert.deepEqual(
+    preview.items.map((item) => ({
+      id: item.id,
+      paymentMethod: item.paymentMethod,
+      isSettled: item.isSettled,
+      category: item.category?.name ?? null,
+      person: item.person.name,
+      usedDefaultPerson: item.usedDefaultPerson,
+    })),
+    [
+      {
+        id: readyAccount.id,
+        paymentMethod: "pix",
+        isSettled: true,
+        category: "Transporte",
+        person: "Admin",
+        usedDefaultPerson: true,
+      },
+      {
+        id: readyCard.id,
+        paymentMethod: "credit_card",
+        isSettled: null,
+        category: "Transporte",
+        person: "Admin",
+        usedDefaultPerson: true,
+      },
+    ],
+  );
+});
+
+test("confirmSuggested revalidates items and returns partial success when one item fails", async () => {
+  const validItem = createRecord({
+    id: "00000000-0000-4000-8000-000000000801",
+    sourceAppName: "Nubank",
+    parsedName: "Uber *Trip",
+    parsedAmount: "30.00",
+    originalText: "Compra aprovada no crédito R$ 30,00",
+  });
+  const limitItem = createRecord({
+    id: "00000000-0000-4000-8000-000000000802",
+    sourceAppName: "Nubank",
+    parsedName: "Uber Airport",
+    parsedAmount: "40.00",
+    originalText: "Compra aprovada no crédito R$ 40,00",
+  });
+  const missingId = "00000000-0000-4000-8000-000000000899";
+
+  const createdIds: string[] = [];
+  const service = createInboxService(
+    createRepository({
+      listSuggestedConfirmationContextForUser: async () =>
+        createSuggestedContext({ pendingItems: [validItem, limitItem] }),
+      listReconciliationCandidatesForUser: async () => [],
+    }),
+    {
+      now: () => now,
+      rulesRepository: { listActiveByUser: async () => [createSuggestedRule()] },
+      transactionCreator: {
+        createTransactionFromInbox: async (_input, _ownerId, itemId) => {
+          if (itemId === limitItem.id) {
+            throw badRequest("Card limit exceeded", "CARD_LIMIT_EXCEEDED");
+          }
+          createdIds.push(itemId);
+          return { id: "00000000-0000-4000-8000-000000000901" } as TransactionOutput;
+        },
+      },
+    },
+  );
+
+  const result = await service.confirmSuggested([validItem.id, limitItem.id, missingId], userId);
+  assert.deepEqual(createdIds, [validItem.id]);
+  assert.equal(result.confirmedCount, 1);
+  assert.equal(result.failedCount, 2);
+  assert.deepEqual(result.confirmed, [
+    {
+      id: validItem.id,
+      transactionId: "00000000-0000-4000-8000-000000000901",
+      name: "Uber *Trip",
+      amount: 30,
+    },
+  ]);
+  assert.deepEqual(result.failed, [
+    { id: missingId, reason: "inbox_item_not_pending" },
+    { id: limitItem.id, reason: "CARD_LIMIT_EXCEEDED" },
+  ]);
 });

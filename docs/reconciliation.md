@@ -59,6 +59,9 @@ ignorados, e capturas sem valor não aparecem na resposta.
   (`409 inbox_item_not_reconciled`).
 - Conciliar não efetiva nem altera o lançamento. A baixa continua no fluxo próprio.
 - Ocorrências recorrentes ainda não confirmadas não existem como lançamento e não são candidatas.
+- Na [confirmação em lote de capturas sugeridas](inbox-rules.md#confirmação-em-lote-de-capturas-sugeridas),
+  qualquer captura com candidata existente — ou com outra captura pendente de mesmo valor na janela
+  de 3 dias — é mantida automaticamente na fila normal.
 
 A migration `0036_inbox_reconciliation` marca as capturas já processadas como `created` e, se
 duas capturas apontavam para o mesmo lançamento, mantém o vínculo só na mais antiga.

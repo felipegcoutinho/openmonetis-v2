@@ -10,6 +10,8 @@ import {
   inboxParsedNameMaximumLength,
   inboxSourceAppMaximumLength,
   inboxSourceAppNameMaximumLength,
+  inboxSuggestedConfirmationSkipReasons,
+  inboxSuggestedConfirmMaximumItems,
 } from "@openmonetis/domain/inbox";
 import { reconciliationStatuses } from "@openmonetis/domain/reconciliation";
 import { paymentMethods, transactionTypes } from "@openmonetis/domain/transactions";
@@ -260,6 +262,95 @@ export const InboxSnapshotOutputSchema = z
   })
   .openapi("InboxSnapshot");
 
+export const InboxSuggestedConfirmationsQuerySchema = z
+  .object({
+    sourceAppName: z.string().trim().min(1).max(inboxSourceAppNameMaximumLength).optional(),
+    notificationDate: z.iso.date().optional(),
+    ruleId: z.uuid().optional(),
+  })
+  .openapi("InboxSuggestedConfirmationsQuery");
+
+export const InboxSuggestedConfirmationItemOutputSchema = z
+  .object({
+    id: z.uuid(),
+    name: z.string(),
+    amount: z.number().positive(),
+    purchaseDate: z.iso.date(),
+    notificationTimestamp: z.iso.datetime(),
+    sourceAppName: z.string().nullable(),
+    source: z.object({
+      id: z.uuid(),
+      kind: z.enum(["account", "card"]),
+      name: z.string(),
+      logo: z.string().nullable(),
+    }),
+    paymentMethod: z.enum(["credit_card", "pix"]),
+    isSettled: z.boolean().nullable(),
+    category: z.object({ id: z.uuid(), name: z.string() }).nullable(),
+    person: z.object({ id: z.uuid(), name: z.string() }),
+    usedDefaultPerson: z.boolean(),
+    appliedRules: z.array(
+      z.object({
+        id: z.uuid(),
+        name: z.string(),
+        fields: z.array(z.enum(["categoryId", "personId"])),
+      }),
+    ),
+  })
+  .openapi("InboxSuggestedConfirmationItem");
+
+export const InboxSuggestedConfirmationSkippedItemOutputSchema = z
+  .object({
+    id: z.uuid(),
+    name: z.string().nullable(),
+    amount: z.number().nullable(),
+    sourceAppName: z.string().nullable(),
+    reason: z.enum(inboxSuggestedConfirmationSkipReasons),
+  })
+  .openapi("InboxSuggestedConfirmationSkippedItem");
+
+export const InboxSuggestedConfirmationsOutputSchema = z
+  .object({
+    items: z.array(InboxSuggestedConfirmationItemOutputSchema),
+    skippedItems: z.array(InboxSuggestedConfirmationSkippedItemOutputSchema),
+    totalPendingEvaluated: z.number().int().nonnegative(),
+    skippedCount: z.number().int().nonnegative(),
+    skippedByReason: z.partialRecord(
+      z.enum(inboxSuggestedConfirmationSkipReasons),
+      z.number().int().nonnegative(),
+    ),
+    hasMore: z.boolean(),
+  })
+  .openapi("InboxSuggestedConfirmations");
+
+export const ConfirmSuggestedInboxItemsInputSchema = z
+  .object({
+    ids: z.array(z.uuid()).min(1).max(inboxSuggestedConfirmMaximumItems),
+  })
+  .strict()
+  .openapi("ConfirmSuggestedInboxItemsInput");
+
+export const ConfirmSuggestedInboxItemsOutputSchema = z
+  .object({
+    confirmed: z.array(
+      z.object({
+        id: z.uuid(),
+        transactionId: z.uuid(),
+        name: z.string(),
+        amount: z.number().positive(),
+      }),
+    ),
+    failed: z.array(
+      z.object({
+        id: z.uuid(),
+        reason: z.string(),
+      }),
+    ),
+    confirmedCount: z.number().int().nonnegative(),
+    failedCount: z.number().int().nonnegative(),
+  })
+  .openapi("ConfirmSuggestedInboxItemsOutput");
+
 export type CompanionInboxItemInput = z.infer<typeof CompanionInboxItemInputSchema>;
 export type ClearInboxItemsOutput = z.infer<typeof ClearInboxItemsOutputSchema>;
 export type InboxMatchesOutput = z.infer<typeof InboxMatchesOutputSchema>;
@@ -270,3 +361,16 @@ export type InboxItemSummaryOutput = z.infer<typeof InboxItemSummaryOutputSchema
 export type InboxPageOutput = z.infer<typeof InboxPageOutputSchema>;
 export type InboxSnapshotOutput = z.infer<typeof InboxSnapshotOutputSchema>;
 export type DiscardInboxItemsOutput = z.infer<typeof DiscardInboxItemsOutputSchema>;
+export type InboxSuggestedConfirmationsQuery = z.infer<
+  typeof InboxSuggestedConfirmationsQuerySchema
+>;
+export type InboxSuggestedConfirmationItemOutput = z.infer<
+  typeof InboxSuggestedConfirmationItemOutputSchema
+>;
+export type InboxSuggestedConfirmationsOutput = z.infer<
+  typeof InboxSuggestedConfirmationsOutputSchema
+>;
+export type ConfirmSuggestedInboxItemsInput = z.infer<typeof ConfirmSuggestedInboxItemsInputSchema>;
+export type ConfirmSuggestedInboxItemsOutput = z.infer<
+  typeof ConfirmSuggestedInboxItemsOutputSchema
+>;

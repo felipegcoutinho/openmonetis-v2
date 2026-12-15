@@ -1,6 +1,7 @@
 import type { InboxClearableStatus } from "@openmonetis/domain/inbox";
 import type {
   ClearInboxItemsOutput,
+  ConfirmSuggestedInboxItemsOutput,
   DiscardInboxItemsOutput,
   InboxItemOutput,
   InboxItemSummaryOutput,
@@ -8,6 +9,7 @@ import type {
   InboxMatchStatusOutput,
   InboxPageOutput,
   InboxSnapshotOutput,
+  InboxSuggestedConfirmationsOutput,
 } from "@openmonetis/validators/inbox";
 import type { TransactionInput, TransactionOutput } from "@openmonetis/validators/transactions";
 import { requestApi } from "@/lib/api-client";
@@ -62,6 +64,29 @@ export function confirmInboxItem(id: string, data: TransactionInput) {
   return request<TransactionOutput>(`/inbox/${id}/confirm`, {
     method: "POST",
     body: JSON.stringify(data),
+  });
+}
+
+export function getInboxSuggestedConfirmations(search: {
+  sourceAppName?: string;
+  notificationDate?: string;
+  ruleId?: string;
+}) {
+  const params = new URLSearchParams();
+  if (search.sourceAppName) params.set("sourceAppName", search.sourceAppName);
+  if (search.notificationDate) params.set("notificationDate", search.notificationDate);
+  if (search.ruleId) params.set("ruleId", search.ruleId);
+  const query = params.toString();
+  return request<InboxSuggestedConfirmationsOutput>(
+    query ? `/inbox/suggested-confirmations?${query}` : "/inbox/suggested-confirmations",
+  );
+}
+
+export function confirmSuggestedInboxItems(ids: string[], idempotencyKey?: string) {
+  return request<ConfirmSuggestedInboxItemsOutput>("/inbox/confirm-suggested", {
+    method: "POST",
+    headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : undefined,
+    body: JSON.stringify({ ids }),
   });
 }
 

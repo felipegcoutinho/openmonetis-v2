@@ -6,6 +6,7 @@ import { refreshFinancialQueries } from "@/lib/financial-query-invalidation";
 import {
   clearInboxItems,
   confirmInboxItem,
+  confirmSuggestedInboxItems,
   deleteInboxItem,
   discardInboxItem,
   discardInboxItems,
@@ -45,6 +46,15 @@ export function useConfirmInboxItemMutation() {
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: TransactionInput }) =>
       confirmInboxItem(id, data),
+    onSuccess: () => refreshFinancialQueries(queryClient),
+  });
+}
+
+export function useConfirmSuggestedInboxItemsMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ ids, idempotencyKey }: { ids: string[]; idempotencyKey?: string }) =>
+      confirmSuggestedInboxItems(ids, idempotencyKey),
     onSuccess: () => refreshFinancialQueries(queryClient),
   });
 }

@@ -64,13 +64,78 @@ Erros de validação respondem `400` (`inbox_rule_name_blank`, `inbox_rule_condi
 A tabela `inbox_rules` foi criada na migration inicial (`0000_initial_schema`) com chaves
 estrangeiras compostas por `(id, user_id)` para categoria e pessoa (`ON DELETE CASCADE`).
 
+## Confirmação em lote de capturas sugeridas
+
+As regras continuam não destrutivas durante a ingestão, mas a Caixa de entrada oferece o botão
+**Confirmar sugeridas** (exibido na aba **Pendentes** quando existe ao menos uma regra ativa) para
+revisar e confirmar em lote as capturas pendentes que já estão prontas.
+
+### Fluxo na interface
+
+1. O usuário aplica filtros opcionais na Caixa de entrada (`app`, `data` ou `regra`) — o lote
+   respeita os filtros ativos — e clica em **Confirmar sugeridas**.
+2. O modal exibe até **50 capturas prontas** por vez, todas marcadas por padrão, mostrando
+   descrição, valor, data, destino (conta ou cartão), categoria (ou **Sem categoria**), pessoa (com
+   indicação `(padrão)` quando veio da pessoa `admin`) e as regras aplicadas.
+3. O usuário pode desmarcar itens específicos antes de confirmar. Qualquer captura desmarcada ou
+   deixada fora da prévia permanece intacta na fila de **Pendentes**.
+4. Quando houver capturas mantidas na fila normal, o rodapé do modal mostra o resumo por motivo e
+   um bloco recolhível **Ver itens mantidos na fila** listando cada item e a razão exata.
+
+### Como cada lançamento é montado
+
+A lógica de planejamento vive em `packages/domain/src/inbox.ts` (`planInboxSuggestedConfirmations`):
+
+| Situação | Resultado no lançamento criado |
+| --- | --- |
+| App casa de forma única com um **cartão ativo** | Despesa única (`credit_card`, `isSettled: null`) no cartão correspondente. |
+| App casa de forma única com uma **conta ativa** | Despesa única (`pix`, `isSettled: true`, efetivada) na conta correspondente, pois a captura vem de notificação bancária já ocorrida. |
+| Regra preenche **categoria + pessoa** | Usa ambos os valores sugeridos. |
+| Regra preenche **apenas categoria** | Usa a categoria sugerida e a pessoa `admin` padrão do usuário. |
+| Regra preenche **apenas pessoa** | Usa a pessoa sugerida e cria sem categoria (`categoryId: null`), destacado no modal como **Sem categoria**. |
+
+### Proteções — o que fica automaticamente na fila normal
+
+Para evitar lançamentos incorretos em lote, a prévia e a execução revalidam cada captura e mantêm
+na fila normal os casos abaixo (`skippedByReason`):
+
+| Motivo (`reason`) | Quando ocorre |
+| --- | --- |
+| `missing_required_fields` | Captura sem nome extraído (`parsedName`) ou sem valor positivo (`parsedAmount`). |
+| `no_rule_applied` | Nenhuma regra ativa preencheu categoria ou pessoa para a captura. |
+| `no_source_match` | `sourceAppName` não corresponde a nenhuma conta ou cartão ativo. |
+| `ambiguous_source` | Empate no maior score entre conta e cartão (ou entre dois cartões/contas parecidos). |
+| `unsafe_capture_text` | Título ou texto da notificação contém indício de estorno, reembolso, cancelamento, entrada/Pix recebido ou compra parcelada. |
+| `existing_match` | A [conciliação](reconciliation.md) encontrou ao menos um lançamento parecido já registrado. |
+| `duplicate_in_batch` | Duas ou mais capturas pendentes têm o mesmo valor dentro da janela de 3 dias — todas do grupo ficam na fila para decisão manual. |
+| `invoice_already_paid` | A compra no cartão cairia em uma fatura cujo período já está marcado como pago. |
+| `card_limit_exceeded` | O valor da captura — somado às capturas anteriores do mesmo cartão no lote — ultrapassa o limite disponível do cartão. |
+| `no_default_person` | Regra sem pessoa e usuário sem pessoa ativa disponível. |
+
+### Contrato HTTP e execução
+
+| Rota | Uso |
+| --- | --- |
+| `GET /inbox/suggested-confirmations` | Retorna `items` (até 50 prontos), `skippedItems` (até 50 detalhados), `skippedCount`, `skippedByReason`, `totalPendingEvaluated` e `hasMore`. Aceita `sourceAppName`, `notificationDate` e `ruleId`. |
+| `POST /inbox/confirm-suggested` | Recebe `{ ids }` (1 a 50 UUIDs) e header opcional `Idempotency-Key`. Revalida todas as regras no servidor e confirma item a item pelo mesmo fluxo de `POST /inbox/{id}/confirm`. |
+
+- **Sucesso parcial:** se algum item mudar entre a prévia e o clique (por exemplo, fatura paga em
+  outra aba, limite alterado ou captura já processada/descartada), o lote confirma os itens válidos
+  e devolve os demais em `failed` com o código do motivo, mantendo-os em `pending`.
+- **Segurança e concorrência:** ambas as rotas exigem sessão autenticada e `Cache-Control: private, no-store`;
+  `POST /inbox/confirm-suggested` aplica rate limit dedicado (30 requisições/minuto por usuário) e
+  suporta replay idempotente via `Idempotency-Key`.
+
 ## Verificação
 
 ```bash
 pnpm test
+pnpm test:inbox:integration
 ```
 
-Os testes em `packages/domain/src/inbox-rules.test.ts`,
-`apps/api/src/services/inbox-rules.service.test.ts` e `apps/api/src/services/inbox.service.test.ts`
-verificam normalização de texto, comparação em centavos, precedência por campo, filtro `ruleId` na
-Caixa de entrada e conflitos de versão e nome.
+Os testes em `packages/domain/src/inbox-rules.test.ts`, `packages/domain/src/inbox.test.ts`,
+`apps/api/src/services/inbox-rules.service.test.ts`, `apps/api/src/services/inbox.service.test.ts`,
+`apps/api/src/inbox.integration.test.ts` e `apps/web/src/features/inbox/inbox.presentation.test.ts`
+verificam normalização de texto, comparação em centavos, precedência por campo, filtro `ruleId`,
+conflitos de versão/nome e toda a confirmação em lote (prévia, proteções, limite acumulado, fatura
+paga, sucesso parcial, idempotência e isolamento entre usuários).

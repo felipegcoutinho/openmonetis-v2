@@ -1,3 +1,6 @@
+import type { InboxRuleResolution } from "./inbox-rules";
+import { reconciliationDefaultToleranceDays } from "./reconciliation";
+
 export const inboxItemStatuses = ["pending", "processed", "discarded"] as const;
 export const inboxClearableStatuses = ["processed", "discarded"] as const;
 /** How a processed capture was resolved: by creating a transaction or by linking an existing one. */
@@ -14,6 +17,7 @@ export const inboxOriginalTextMaximumLength = 2_000;
 export const inboxParsedNameMaximumLength = 160;
 export const inboxClientIdMaximumLength = 255;
 export const inboxBatchMaximumSize = 50;
+export const inboxSuggestedConfirmMaximumItems = 50;
 export const inboxMaximumPastAgeDays = 365;
 export const inboxMaximumFutureSkewMinutes = 10;
 
@@ -205,4 +209,318 @@ export function isInboxNotificationTimestampAllowed(timestamp: Date, now = new D
   const maximumFutureSkew = inboxMaximumFutureSkewMinutes * 60 * 1_000;
 
   return age <= maximumPastAge && age >= -maximumFutureSkew;
+}
+
+export type InboxUniqueSourceMatch =
+  | { status: "none" }
+  | { status: "ambiguous" }
+  | { status: "unique"; source: InboxSummarySource };
+
+/**
+ * Resolves a single unambiguous account or card for batch confirmation.
+ * Any tie at the highest score (card vs. account or multiple entities) stays ambiguous.
+ */
+export function resolveUniqueInboxSourceMatch<
+  T extends { id: string; logo: string | null; name: string },
+>(
+  sourceAppName: string | null,
+  cards: readonly T[],
+  accounts: readonly T[],
+): InboxUniqueSourceMatch {
+  if (!sourceAppName) return { status: "none" };
+
+  let bestScore = 0;
+  let winners: InboxSummarySource[] = [];
+
+  for (const [kind, entities] of [
+    ["card", cards],
+    ["account", accounts],
+  ] as const) {
+    for (const entity of entities) {
+      const score = getInboxSourceNameMatchScore(sourceAppName, entity.name);
+      if (score === 0 || score < bestScore) continue;
+      const candidate: InboxSummarySource = {
+        id: entity.id,
+        kind,
+        logo: entity.logo,
+        name: entity.name,
+      };
+      if (score > bestScore) {
+        bestScore = score;
+        winners = [candidate];
+      } else {
+        winners.push(candidate);
+      }
+    }
+  }
+
+  if (bestScore === 0) return { status: "none" };
+  if (winners.length > 1) return { status: "ambiguous" };
+  return { status: "unique", source: winners[0] as InboxSummarySource };
+}
+
+const unsafeInboxBatchTextPatterns = [
+  /\b(estorno|estornad[oa]|reembolso|reembolsad[oa]|cancelad[oa]|cancelamento|devolvid[oa]|devolucao)\b/,
+  /\b(recebeu|recebid[oa]|creditad[oa]|deposito|rendimento|cashback)\b/,
+  /\b(parcela|parcelas|parcelad[oa]|em\s+(?:[2-9]|[1-9]\d+)\s*x)\b/,
+  /\b([2-9]|[1-9]\d+)\s*x\s*(de|r\$)\b/,
+];
+
+/**
+ * Conservative text guard for batch confirmation: refunds, incoming transfers/Pix, and
+ * installments stay in the regular pending queue so they are never misclassified as single expenses.
+ */
+export function hasUnsafeInboxBatchCaptureText(
+  originalTitle: string | null,
+  originalText: string,
+): boolean {
+  const combined = `${originalTitle ?? ""} ${originalText}`
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("pt-BR")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!combined) return false;
+  return unsafeInboxBatchTextPatterns.some((pattern) => pattern.test(combined));
+}
+
+export const inboxSuggestedConfirmationSkipReasons = [
+  "missing_required_fields",
+  "no_rule_applied",
+  "no_source_match",
+  "ambiguous_source",
+  "unsafe_capture_text",
+  "existing_match",
+  "duplicate_in_batch",
+  "invoice_already_paid",
+  "card_limit_exceeded",
+  "no_default_person",
+] as const;
+export type InboxSuggestedConfirmationSkipReason =
+  (typeof inboxSuggestedConfirmationSkipReasons)[number];
+
+export type InboxSuggestedConfirmationCandidate = {
+  id: string;
+  sourceAppName: string | null;
+  originalTitle: string | null;
+  originalText: string;
+  parsedName: string | null;
+  parsedAmount: number | null;
+  purchaseDate: string;
+  suggestion: InboxRuleResolution;
+  hasExistingMatch: boolean;
+  /** Derived invoice period when the matched source is a card. */
+  invoicePeriod: string | null;
+};
+
+export type InboxSuggestedConfirmationCard = {
+  id: string;
+  name: string;
+  logo: string | null;
+  limitCents: number;
+  usedCents: number;
+  paidInvoicePeriods: ReadonlySet<string>;
+};
+
+export type InboxSuggestedConfirmationAccount = {
+  id: string;
+  name: string;
+  logo: string | null;
+};
+
+export type InboxSuggestedConfirmationReadyItem = {
+  id: string;
+  name: string;
+  amount: number;
+  purchaseDate: string;
+  source: InboxSummarySource;
+  paymentMethod: "credit_card" | "pix";
+  cardId: string | null;
+  accountId: string | null;
+  isSettled: boolean | null;
+  categoryId: string | null;
+  personId: string;
+  usedDefaultPerson: boolean;
+  appliedRules: InboxRuleResolution["appliedRules"];
+};
+
+export type InboxSuggestedConfirmationPlan = {
+  ready: InboxSuggestedConfirmationReadyItem[];
+  skipped: Array<{ id: string; reason: InboxSuggestedConfirmationSkipReason }>;
+  skippedByReason: Partial<Record<InboxSuggestedConfirmationSkipReason, number>>;
+  hasMore: boolean;
+};
+
+export function planInboxSuggestedConfirmations(input: {
+  items: readonly InboxSuggestedConfirmationCandidate[];
+  cards: readonly InboxSuggestedConfirmationCard[];
+  accounts: readonly InboxSuggestedConfirmationAccount[];
+  defaultPersonId: string | null;
+  maxReadyItems?: number;
+}): InboxSuggestedConfirmationPlan {
+  const maxReadyItems = input.maxReadyItems ?? inboxSuggestedConfirmMaximumItems;
+  const duplicateIds = findIntraBatchDuplicateIds(input.items);
+  const cardsById = new Map(input.cards.map((card) => [card.id, card]));
+  const runningCardUsedCents = new Map(input.cards.map((card) => [card.id, card.usedCents]));
+
+  const ready: InboxSuggestedConfirmationReadyItem[] = [];
+  const skipped: Array<{ id: string; reason: InboxSuggestedConfirmationSkipReason }> = [];
+  const skippedByReason: Partial<Record<InboxSuggestedConfirmationSkipReason, number>> = {};
+  let hasMore = false;
+
+  const skip = (id: string, reason: InboxSuggestedConfirmationSkipReason) => {
+    skipped.push({ id, reason });
+    skippedByReason[reason] = (skippedByReason[reason] ?? 0) + 1;
+  };
+
+  for (const item of input.items) {
+    const trimmedName = item.parsedName ? normalizeInboxSingleLine(item.parsedName) : "";
+    if (
+      !trimmedName ||
+      item.parsedAmount === null ||
+      !Number.isFinite(item.parsedAmount) ||
+      item.parsedAmount <= 0
+    ) {
+      skip(item.id, "missing_required_fields");
+      continue;
+    }
+
+    if (
+      item.suggestion.appliedRules.length === 0 ||
+      (!item.suggestion.categoryId && !item.suggestion.personId)
+    ) {
+      skip(item.id, "no_rule_applied");
+      continue;
+    }
+
+    if (hasUnsafeInboxBatchCaptureText(item.originalTitle, item.originalText)) {
+      skip(item.id, "unsafe_capture_text");
+      continue;
+    }
+
+    if (item.hasExistingMatch) {
+      skip(item.id, "existing_match");
+      continue;
+    }
+
+    if (duplicateIds.has(item.id)) {
+      skip(item.id, "duplicate_in_batch");
+      continue;
+    }
+
+    const sourceMatch = resolveUniqueInboxSourceMatch(
+      item.sourceAppName,
+      input.cards,
+      input.accounts,
+    );
+    if (sourceMatch.status === "none") {
+      skip(item.id, "no_source_match");
+      continue;
+    }
+    if (sourceMatch.status === "ambiguous") {
+      skip(item.id, "ambiguous_source");
+      continue;
+    }
+
+    const personId = item.suggestion.personId ?? input.defaultPersonId;
+    if (!personId) {
+      skip(item.id, "no_default_person");
+      continue;
+    }
+
+    const amountCents = Math.round(item.parsedAmount * 100);
+    if (sourceMatch.source.kind === "card") {
+      const card = cardsById.get(sourceMatch.source.id);
+      if (card) {
+        if (item.invoicePeriod && card.paidInvoicePeriods.has(item.invoicePeriod)) {
+          skip(item.id, "invoice_already_paid");
+          continue;
+        }
+        const currentUsedCents = runningCardUsedCents.get(card.id) ?? card.usedCents;
+        if (currentUsedCents + amountCents > card.limitCents) {
+          skip(item.id, "card_limit_exceeded");
+          continue;
+        }
+        if (ready.length < maxReadyItems) {
+          runningCardUsedCents.set(card.id, currentUsedCents + amountCents);
+        }
+      }
+    }
+
+    if (ready.length >= maxReadyItems) {
+      hasMore = true;
+      continue;
+    }
+
+    const isCard = sourceMatch.source.kind === "card";
+    ready.push({
+      id: item.id,
+      name: trimmedName,
+      amount: amountCents / 100,
+      purchaseDate: item.purchaseDate,
+      source: sourceMatch.source,
+      paymentMethod: isCard ? "credit_card" : "pix",
+      cardId: isCard ? sourceMatch.source.id : null,
+      accountId: isCard ? null : sourceMatch.source.id,
+      isSettled: isCard ? null : true,
+      categoryId: item.suggestion.categoryId,
+      personId,
+      usedDefaultPerson: item.suggestion.personId === null,
+      appliedRules: item.suggestion.appliedRules,
+    });
+  }
+
+  return { ready, skipped, skippedByReason, hasMore };
+}
+
+function findIntraBatchDuplicateIds(
+  items: readonly Pick<
+    InboxSuggestedConfirmationCandidate,
+    "id" | "parsedAmount" | "purchaseDate"
+  >[],
+): Set<string> {
+  const byAmountCents = new Map<number, Array<{ id: string; dayNumber: number }>>();
+  for (const item of items) {
+    if (
+      item.parsedAmount === null ||
+      !Number.isFinite(item.parsedAmount) ||
+      item.parsedAmount <= 0
+    ) {
+      continue;
+    }
+    const dayNumber = parseCalendarDayNumber(item.purchaseDate);
+    if (dayNumber === null) continue;
+    const amountCents = Math.round(item.parsedAmount * 100);
+    const list = byAmountCents.get(amountCents) ?? [];
+    list.push({ id: item.id, dayNumber });
+    byAmountCents.set(amountCents, list);
+  }
+
+  const duplicates = new Set<string>();
+  for (const group of byAmountCents.values()) {
+    if (group.length < 2) continue;
+    for (let left = 0; left < group.length; left += 1) {
+      for (let right = left + 1; right < group.length; right += 1) {
+        const leftEntry = group[left] as { id: string; dayNumber: number };
+        const rightEntry = group[right] as { id: string; dayNumber: number };
+        if (
+          Math.abs(leftEntry.dayNumber - rightEntry.dayNumber) <= reconciliationDefaultToleranceDays
+        ) {
+          duplicates.add(leftEntry.id);
+          duplicates.add(rightEntry.id);
+        }
+      }
+    }
+  }
+  return duplicates;
+}
+
+function parseCalendarDayNumber(date: string): number | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  return Math.floor(Date.UTC(year, month - 1, day) / 86_400_000);
 }

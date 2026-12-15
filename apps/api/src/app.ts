@@ -825,6 +825,14 @@ app.use("/inbox", privateCache);
 app.use("/inbox/*", privateCache);
 app.use("/inbox", requireAuth);
 app.use("/inbox/*", requireAuth);
+app.use(
+  "/inbox/confirm-suggested",
+  createApiMutationRateLimit({
+    windowMs: 60_000,
+    max: 30,
+    key: (context) => `inbox-confirm-suggested:${context.get("userId")}`,
+  }),
+);
 app.use("/inbox-rules", privateCache);
 app.use("/inbox-rules/*", privateCache);
 app.use("/inbox-rules", requireAuth);

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  formatInboxBatchConfirmSummary,
+  formatInboxBatchSkipReasons,
   formatInboxMatchDayDistance,
   formatInboxTimestamp,
   getInboxMatchReference,
@@ -113,5 +115,34 @@ test("the list badge says whether a pending capture may already be registered", 
   assert.equal(
     getInboxMatchStatusLabel({ status: "multiple", candidateCount: 3 }),
     "3 correspondências possíveis",
+  );
+});
+
+test("batch confirmation skip reasons and summary messages are concise Portuguese text", () => {
+  assert.deepEqual(
+    formatInboxBatchSkipReasons({
+      invoice_already_paid: 1,
+      card_limit_exceeded: 3,
+      ambiguous_source: 0,
+    }),
+    ["3 limite do cartão insuficiente", "1 fatura já paga"],
+  );
+  assert.equal(
+    formatInboxBatchConfirmSummary({
+      confirmed: [{ id: "1", transactionId: "t1", name: "Uber", amount: 20 }],
+      failed: [],
+      confirmedCount: 1,
+      failedCount: 0,
+    }),
+    "1 captura confirmada",
+  );
+  assert.equal(
+    formatInboxBatchConfirmSummary({
+      confirmed: [{ id: "1", transactionId: "t1", name: "Uber", amount: 20 }],
+      failed: [{ id: "2", reason: "CARD_LIMIT_EXCEEDED" }],
+      confirmedCount: 1,
+      failedCount: 1,
+    }),
+    "1 captura confirmada e 1 mantida na fila.",
   );
 });

@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   ArrowRight,
   CalendarDays,
+  CheckCheck,
   Inbox,
   RefreshCw,
   Trash2,
@@ -33,6 +34,7 @@ import { TransactionDialog } from "@/features/transactions/components/transactio
 import {
   useClearInboxItemsMutation,
   useConfirmInboxItemMutation,
+  useConfirmSuggestedInboxItemsMutation,
   useDeleteInboxItemMutation,
   useDiscardInboxItemMutation,
   useDiscardInboxItemsMutation,
@@ -41,6 +43,7 @@ import {
   useUnlinkInboxItemMutation,
 } from "../inbox.mutations";
 import {
+  formatInboxBatchConfirmSummary,
   getInboxMatchStatusLabel,
   getInboxReconcileErrorMessage,
   getInboxSourceMatch,
@@ -52,6 +55,7 @@ import {
   inboxItemsQueryOptions,
   inboxMatchStatusesQueryOptions,
 } from "../inbox.queries";
+import { InboxBatchConfirmDialog } from "./inbox-batch-confirm-dialog";
 import { InboxClearDialog } from "./inbox-clear-dialog";
 import { InboxDeleteDialog } from "./inbox-delete-dialog";
 import { InboxDetailsDialog } from "./inbox-details-dialog";
@@ -97,6 +101,7 @@ export function InboxPage({
     (matchStatusesQuery.data?.items ?? []).map((match) => [match.id, match]),
   );
   const rulesQuery = useQuery(inboxRulesQueryOptions());
+  const hasActiveRules = (rulesQuery.data?.items ?? []).some((rule) => rule.isActive);
   const queryClient = useQueryClient();
   const accountsQuery = useQuery(accountsQueryOptions());
   const cardsQuery = useQuery(cardsQueryOptions());
@@ -121,8 +126,10 @@ export function InboxPage({
   const reconcileMutation = useReconcileInboxItemMutation();
   const unlinkMutation = useUnlinkInboxItemMutation();
   const confirmMutation = useConfirmInboxItemMutation();
+  const confirmSuggestedMutation = useConfirmSuggestedInboxItemsMutation();
   const deleteMutation = useDeleteInboxItemMutation();
   const clearMutation = useClearInboxItemsMutation();
+  const [batchConfirmOpen, setBatchConfirmOpen] = useState(false);
   const [detailsItemId, setDetailsItemId] = useState<string | null>(null);
   const [processItem, setProcessItem] = useState<InboxItemSummaryOutput | null>(null);
   const [processSuggestion, setProcessSuggestion] = useState<InboxRuleSuggestionOutput | null>(
@@ -167,6 +174,28 @@ export function InboxPage({
       );
     } catch {
       toast.error("Não foi possível descartar as capturas selecionadas.");
+    }
+  }
+
+  async function confirmSuggested(ids: string[]) {
+    try {
+      const idempotencyKey =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : undefined;
+      const result = await confirmSuggestedMutation.mutateAsync({ ids, idempotencyKey });
+      setBatchConfirmOpen(false);
+      setSelectedIds([]);
+      const summary = formatInboxBatchConfirmSummary(result);
+      if (result.failedCount === 0) {
+        toast.success(summary);
+      } else if (result.confirmedCount > 0) {
+        toast.warning(summary);
+      } else {
+        toast.info(summary);
+      }
+    } catch {
+      toast.error("Não foi possível confirmar as capturas sugeridas.");
     }
   }
 
@@ -383,6 +412,18 @@ export function InboxPage({
                     {discardManyMutation.isPending ? "Descartando…" : "Descartar selecionadas"}
                   </Button>
                 ) : null}
+                {hasActiveRules ? (
+                  <Button
+                    className="sm:ml-auto"
+                    disabled={confirmSuggestedMutation.isPending}
+                    onClick={() => setBatchConfirmOpen(true)}
+                    size="sm"
+                    type="button"
+                    variant="secondary"
+                  >
+                    <CheckCheck aria-hidden="true" /> Confirmar sugeridas
+                  </Button>
+                ) : null}
               </div>
             ) : null}
             {groupInboxItemsByDate(query.data.items).map((group) => (
@@ -549,6 +590,16 @@ export function InboxPage({
         clearMutation={clearMutation}
         clearAll={clearAll}
         query={query}
+      />
+
+      <InboxBatchConfirmDialog
+        confirming={confirmSuggestedMutation.isPending}
+        notificationDate={notificationDate}
+        onConfirm={confirmSuggested}
+        onOpenChange={setBatchConfirmOpen}
+        open={batchConfirmOpen}
+        ruleId={ruleId}
+        sourceAppName={sourceAppName}
       />
     </section>
   );

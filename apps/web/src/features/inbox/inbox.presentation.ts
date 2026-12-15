@@ -1,4 +1,7 @@
-import { getInboxSourceNameMatchScore } from "@openmonetis/domain/inbox";
+import {
+  getInboxSourceNameMatchScore,
+  type InboxSuggestedConfirmationSkipReason,
+} from "@openmonetis/domain/inbox";
 import {
   dateOnlyToSafeInstant,
   differenceInCalendarDaysFromTodayInBrazil,
@@ -9,6 +12,7 @@ import {
 import type { AccountOutput } from "@openmonetis/validators/accounts";
 import type { CardOutput } from "@openmonetis/validators/cards";
 import type {
+  ConfirmSuggestedInboxItemsOutput,
   InboxItemSummaryOutput,
   InboxMatchesOutput,
   InboxMatchStatusOutput,
@@ -220,4 +224,43 @@ export function getInboxReconcileErrorMessage(error: unknown) {
     default:
       return "Não foi possível conciliar a captura.";
   }
+}
+
+const skipReasonLabels: Record<InboxSuggestedConfirmationSkipReason, string> = {
+  missing_required_fields: "sem nome ou valor",
+  no_rule_applied: "sem regra aplicada",
+  no_source_match: "conta ou cartão não identificado",
+  ambiguous_source: "mais de uma conta/cartão compatível",
+  unsafe_capture_text: "possível estorno, entrada ou parcelamento",
+  existing_match: "possível lançamento já registrado",
+  duplicate_in_batch: "possível duplicata na fila",
+  invoice_already_paid: "fatura já paga",
+  card_limit_exceeded: "limite do cartão insuficiente",
+  no_default_person: "sem pessoa ativa padrão",
+};
+
+export function getInboxBatchSkipReasonLabel(reason: InboxSuggestedConfirmationSkipReason) {
+  return skipReasonLabels[reason];
+}
+
+export function formatInboxBatchSkipReasons(
+  skippedByReason: Partial<Record<InboxSuggestedConfirmationSkipReason, number>>,
+) {
+  return (Object.entries(skippedByReason) as Array<[InboxSuggestedConfirmationSkipReason, number]>)
+    .filter(([, count]) => count > 0)
+    .sort((left, right) => right[1] - left[1])
+    .map(([reason, count]) => `${count} ${skipReasonLabels[reason]}`);
+}
+
+export function formatInboxBatchConfirmSummary(result: ConfirmSuggestedInboxItemsOutput) {
+  const confirmedLabel =
+    result.confirmedCount === 1
+      ? "1 captura confirmada"
+      : `${result.confirmedCount} capturas confirmadas`;
+  if (result.failedCount === 0) return confirmedLabel;
+  const failedLabel =
+    result.failedCount === 1 ? "1 mantida na fila" : `${result.failedCount} mantidas na fila`;
+  return result.confirmedCount === 0
+    ? `Nenhuma captura confirmada (${failedLabel}).`
+    : `${confirmedLabel} e ${failedLabel}.`;
 }

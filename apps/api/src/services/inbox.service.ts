@@ -1,13 +1,17 @@
 import { createHash } from "node:crypto";
+import { resolveCardClosingRule } from "@openmonetis/domain/cards";
 import {
   assertInboxItemTransition,
   assertInboxItemUnlink,
+  hasUnsafeInboxBatchCaptureText,
   type InboxClearableStatus,
   type InboxItemResolution,
   type InboxItemStatus,
   InboxTransitionError,
   isInboxNotificationTimestampAllowed,
   normalizeInboxSingleLine,
+  planInboxSuggestedConfirmations,
+  resolveUniqueInboxSourceMatch,
   summarizePendingInboxBySource,
 } from "@openmonetis/domain/inbox";
 import { resolveInboxRules } from "@openmonetis/domain/inbox-rules";
@@ -16,10 +20,11 @@ import {
   isInboxReconcilable,
   rankReconciliationCandidates,
 } from "@openmonetis/domain/reconciliation";
-import type { TransactionOrigin } from "@openmonetis/domain/transactions";
+import { deriveTransactionPeriod, type TransactionOrigin } from "@openmonetis/domain/transactions";
 import { getCurrentDateInBrazil } from "@openmonetis/shared/date-time";
 import type {
   CompanionInboxItemInput,
+  ConfirmSuggestedInboxItemsOutput,
   DiscardInboxItemsOutput,
   InboxItemOutput,
   InboxItemSummaryOutput,
@@ -27,6 +32,8 @@ import type {
   InboxMatchStatusOutput,
   InboxPageOutput,
   InboxSnapshotOutput,
+  InboxSuggestedConfirmationsOutput,
+  InboxSuggestedConfirmationsQuery,
   ListInboxItemsQuery,
 } from "@openmonetis/validators/inbox";
 import type { TransactionInput, TransactionOutput } from "@openmonetis/validators/transactions";
@@ -81,6 +88,24 @@ export type InboxReconciliationCandidateRecord = {
   lateChargeAmount?: string;
   accountName: string | null;
   cardName: string | null;
+};
+
+export type InboxSuggestedConfirmationCardRecord = Parameters<typeof resolveCardClosingRule>[0] & {
+  id: string;
+  name: string;
+  logo: string | null;
+  limit: string;
+  dueDay: number;
+  usedAmount: string;
+  paidInvoicePeriods: string[];
+};
+
+export type InboxSuggestedConfirmationContext = {
+  pendingItems: InboxItemRecord[];
+  activeCards: InboxSuggestedConfirmationCardRecord[];
+  activeAccounts: Array<{ id: string; name: string; logo: string | null }>;
+  expenseCategories: Array<{ id: string; name: string }>;
+  activePeople: Array<{ id: string; name: string; role: string }>;
 };
 
 export type InboxRepository = {
@@ -138,9 +163,14 @@ export type InboxRepository = {
   ): Promise<InboxReconciliationCandidateRecord[]>;
   deleteForUser(id: string, userId: string): Promise<boolean>;
   deleteByStatusForUser(status: InboxClearableStatus, userId: string): Promise<number>;
+  listSuggestedConfirmationContextForUser?(
+    userId: string,
+    filters?: { sourceAppName?: string; notificationDate?: string },
+  ): Promise<InboxSuggestedConfirmationContext>;
 };
 
 const reconciliationCandidateLimit = 50;
+const reconciliationConcurrencyLimit = 10;
 
 type InboxIngestionContext = {
   deviceTokenId: string;
@@ -410,6 +440,142 @@ export function createInboxService(
       return options.transactionCreator.createTransactionFromInbox(input, userId, id, now());
     },
 
+    async previewSuggestedConfirmations(
+      query: InboxSuggestedConfirmationsQuery,
+      userId: string,
+    ): Promise<InboxSuggestedConfirmationsOutput> {
+      const { context, plan, itemsById } = await buildSuggestedConfirmationPlan(userId, query);
+      const categoriesById = new Map(context.expenseCategories.map((c) => [c.id, c]));
+      const peopleById = new Map(context.activePeople.map((p) => [p.id, p]));
+
+      const items = plan.ready
+        .map((readyItem) => {
+          const original = itemsById.get(readyItem.id) as InboxItemRecord;
+          const category = readyItem.categoryId
+            ? (categoriesById.get(readyItem.categoryId) ?? null)
+            : null;
+          const person = peopleById.get(readyItem.personId) ?? {
+            id: readyItem.personId,
+            name: "Principal",
+          };
+          return {
+            id: readyItem.id,
+            name: readyItem.name,
+            amount: readyItem.amount,
+            purchaseDate: readyItem.purchaseDate,
+            notificationTimestamp: original.notificationTimestamp.toISOString(),
+            sourceAppName: original.sourceAppName,
+            source: readyItem.source,
+            paymentMethod: readyItem.paymentMethod,
+            isSettled: readyItem.isSettled,
+            category: category ? { id: category.id, name: category.name } : null,
+            person: { id: person.id, name: person.name },
+            usedDefaultPerson: readyItem.usedDefaultPerson,
+            appliedRules: readyItem.appliedRules,
+          };
+        })
+        .sort((left, right) =>
+          right.notificationTimestamp.localeCompare(left.notificationTimestamp),
+        );
+
+      const skippedItems = plan.skipped
+        .map((entry) => {
+          const original = itemsById.get(entry.id) as InboxItemRecord;
+          return {
+            id: entry.id,
+            name: original.parsedName,
+            amount: original.parsedAmount === null ? null : Number(original.parsedAmount),
+            sourceAppName: original.sourceAppName,
+            reason: entry.reason,
+            timestamp: original.notificationTimestamp.toISOString(),
+          };
+        })
+        .sort((left, right) => right.timestamp.localeCompare(left.timestamp))
+        .slice(0, 50)
+        .map(({ timestamp: _timestamp, ...item }) => item);
+
+      return {
+        items,
+        skippedItems,
+        totalPendingEvaluated: plan.ready.length + plan.skipped.length,
+        skippedCount: plan.skipped.length,
+        skippedByReason: plan.skippedByReason,
+        hasMore: plan.hasMore,
+      };
+    },
+
+    async confirmSuggested(
+      ids: readonly string[],
+      userId: string,
+    ): Promise<ConfirmSuggestedInboxItemsOutput> {
+      if (!options.transactionCreator) {
+        throw new Error("Inbox transaction creator is not configured");
+      }
+      const uniqueIds = [...new Set(ids)];
+      const requestedIds = new Set(uniqueIds);
+      const { plan, itemsById } = await buildSuggestedConfirmationPlan(
+        userId,
+        {},
+        { includeIds: requestedIds },
+      );
+
+      const confirmed: ConfirmSuggestedInboxItemsOutput["confirmed"] = [];
+      const failed: ConfirmSuggestedInboxItemsOutput["failed"] = [];
+      const skippedReasonById = new Map(plan.skipped.map((entry) => [entry.id, entry.reason]));
+
+      for (const id of uniqueIds) {
+        if (!itemsById.has(id)) {
+          failed.push({ id, reason: "inbox_item_not_pending" });
+          continue;
+        }
+        const skipReason = skippedReasonById.get(id);
+        if (skipReason) {
+          failed.push({ id, reason: skipReason });
+        }
+      }
+
+      for (const readyItem of plan.ready) {
+        if (!requestedIds.has(readyItem.id)) continue;
+        const input: TransactionInput = {
+          type: "expense",
+          condition: "single",
+          paymentMethod: readyItem.paymentMethod,
+          name: readyItem.name,
+          amount: readyItem.amount,
+          purchaseDate: readyItem.purchaseDate,
+          personId: readyItem.personId,
+          cardId: readyItem.cardId,
+          accountId: readyItem.accountId,
+          categoryId: readyItem.categoryId,
+          isSettled: readyItem.isSettled,
+        };
+        try {
+          const transaction = await options.transactionCreator.createTransactionFromInbox(
+            input,
+            userId,
+            readyItem.id,
+            now(),
+          );
+          confirmed.push({
+            id: readyItem.id,
+            transactionId: transaction.id,
+            name: readyItem.name,
+            amount: readyItem.amount,
+          });
+        } catch (error) {
+          if (!(error instanceof ApiError)) throw error;
+          failed.push({ id: readyItem.id, reason: error.code });
+        }
+      }
+
+      return {
+        confirmed,
+        failed,
+        confirmedCount: confirmed.length,
+        failedCount: failed.length,
+      };
+    },
+
     async remove(id: string, userId: string) {
       const item = await findItem(id, userId, repository);
       if (item.status === "pending") {
@@ -437,6 +603,174 @@ export function createInboxService(
       limit: reconciliationCandidateLimit,
     });
     return rankReconciliationCandidates(target, records.map(toReconciliationCandidate));
+  }
+
+  async function buildSuggestedConfirmationPlan(
+    userId: string,
+    query: InboxSuggestedConfirmationsQuery,
+    scope: { includeIds?: ReadonlySet<string> } = {},
+  ) {
+    if (!options.rulesRepository) throw new Error("Inbox rules repository is not configured");
+    if (!repository.listSuggestedConfirmationContextForUser) {
+      throw new Error("Inbox suggested confirmation context is not configured");
+    }
+
+    const [activeRuleRecords, context] = await Promise.all([
+      options.rulesRepository.listActiveByUser(userId),
+      repository.listSuggestedConfirmationContextForUser(userId, {
+        sourceAppName: query.sourceAppName,
+        notificationDate: query.notificationDate,
+      }),
+    ]);
+
+    const rules = availableInboxRuleCandidates(activeRuleRecords);
+    const itemsById = new Map(context.pendingItems.map((item) => [item.id, item]));
+    if (query.ruleId && !rules.some((rule) => rule.id === query.ruleId)) {
+      return {
+        context,
+        itemsById,
+        plan: { ready: [], skipped: [], skippedByReason: {}, hasMore: false },
+      };
+    }
+
+    const cardsById = new Map(context.activeCards.map((card) => [card.id, card]));
+    const domainCards = context.activeCards.map((card) => ({
+      id: card.id,
+      name: card.name,
+      logo: card.logo,
+      limitCents: Math.round(Number(card.limit) * 100),
+      usedCents: Math.round(Number(card.usedAmount) * 100),
+      paidInvoicePeriods: new Set(card.paidInvoicePeriods),
+    }));
+    const defaultPersonId =
+      context.activePeople.find((person) => person.role === "admin")?.id ??
+      context.activePeople[0]?.id ??
+      null;
+
+    const evaluated = await mapWithConcurrency(
+      context.pendingItems,
+      reconciliationConcurrencyLimit,
+      async (item) => {
+        const parsedAmount = item.parsedAmount === null ? null : Number(item.parsedAmount);
+        const purchaseDate = getCurrentDateInBrazil(item.notificationTimestamp);
+        const suggestion = resolveInboxRules(
+          {
+            sourceApp: item.sourceApp,
+            sourceAppName: item.sourceAppName,
+            originalTitle: item.originalTitle,
+            originalText: item.originalText,
+            parsedName: item.parsedName,
+            parsedAmount,
+          },
+          rules,
+        );
+
+        const matchesRuleFilter =
+          !query.ruleId || suggestion.appliedRules.some((rule) => rule.id === query.ruleId);
+        if (!matchesRuleFilter) return null;
+
+        const isInExecutionScope = !scope.includeIds || scope.includeIds.has(item.id);
+        const hasCheapPrerequisites =
+          isInExecutionScope &&
+          Boolean(item.parsedName?.trim()) &&
+          parsedAmount !== null &&
+          Number.isFinite(parsedAmount) &&
+          parsedAmount > 0 &&
+          suggestion.appliedRules.length > 0 &&
+          !hasUnsafeInboxBatchCaptureText(item.originalTitle, item.originalText);
+
+        let hasExistingMatch = false;
+        let invoicePeriod: string | null = null;
+        if (hasCheapPrerequisites && parsedAmount !== null) {
+          const sourceMatch = resolveUniqueInboxSourceMatch(
+            item.sourceAppName,
+            domainCards,
+            context.activeAccounts,
+          );
+          if (sourceMatch.status === "unique") {
+            const ranked = await rankCaptureCandidates(item, parsedAmount, userId);
+            hasExistingMatch = ranked.status !== "none";
+            if (sourceMatch.source.kind === "card") {
+              const card = cardsById.get(sourceMatch.source.id);
+              if (card) {
+                invoicePeriod = deriveTransactionPeriod({
+                  paymentMethod: "credit_card",
+                  purchaseDate,
+                  card: {
+                    closingDay: card.closingDay,
+                    closingRule: resolveCardClosingRule(card),
+                    dueDay: Number(card.dueDay),
+                  },
+                });
+              }
+            }
+          }
+        }
+
+        return {
+          id: item.id,
+          sourceAppName: item.sourceAppName,
+          originalTitle: item.originalTitle,
+          originalText: item.originalText,
+          parsedName: item.parsedName,
+          parsedAmount,
+          purchaseDate,
+          suggestion,
+          hasExistingMatch,
+          invoicePeriod,
+        };
+      },
+    );
+
+    const candidates = evaluated.filter(
+      (candidate): candidate is NonNullable<typeof candidate> => candidate !== null,
+    );
+
+    // When confirming specific IDs, still pass all pending items to detect intra-batch duplicates,
+    // but only reserve card limits for items actually requested by the user.
+    const planCandidates = scope.includeIds
+      ? candidates.filter((candidate) => scope.includeIds?.has(candidate.id))
+      : candidates;
+
+    const fullPlan = planInboxSuggestedConfirmations({
+      items: candidates,
+      cards: domainCards,
+      accounts: context.activeAccounts,
+      defaultPersonId,
+    });
+
+    if (!scope.includeIds) {
+      return { context, itemsById, plan: fullPlan };
+    }
+
+    const duplicateIds = new Set(
+      fullPlan.skipped
+        .filter((entry) => entry.reason === "duplicate_in_batch")
+        .map((entry) => entry.id),
+    );
+    const nonDuplicateRequested = planCandidates.filter(
+      (candidate) => !duplicateIds.has(candidate.id),
+    );
+    const scopedPlan = planInboxSuggestedConfirmations({
+      items: nonDuplicateRequested,
+      cards: domainCards,
+      accounts: context.activeAccounts,
+      defaultPersonId,
+      maxReadyItems: scope.includeIds.size,
+    });
+
+    const skipped = [...scopedPlan.skipped];
+    for (const candidate of planCandidates) {
+      if (duplicateIds.has(candidate.id)) {
+        skipped.push({ id: candidate.id, reason: "duplicate_in_batch" });
+      }
+    }
+
+    return {
+      context,
+      itemsById,
+      plan: { ...scopedPlan, skipped },
+    };
   }
 
   async function transition(
@@ -588,4 +922,26 @@ function toReconciliationCandidate(record: InboxReconciliationCandidateRecord) {
     settledDate: record.settledDate ? toDateString(record.settledDate) : null,
     lateChargeAmount: Number(record.lateChargeAmount ?? 0),
   };
+}
+
+async function mapWithConcurrency<TInput, TOutput>(
+  items: readonly TInput[],
+  concurrency: number,
+  mapper: (item: TInput) => Promise<TOutput>,
+): Promise<TOutput[]> {
+  if (items.length === 0) return [];
+  const results = new Array<TOutput>(items.length);
+  let nextIndex = 0;
+
+  async function runWorker() {
+    while (nextIndex < items.length) {
+      const currentIndex = nextIndex;
+      nextIndex += 1;
+      results[currentIndex] = await mapper(items[currentIndex] as TInput);
+    }
+  }
+
+  const workerCount = Math.min(concurrency, items.length);
+  await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
+  return results;
 }
