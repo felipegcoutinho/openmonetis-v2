@@ -3,7 +3,6 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import {
   Check,
   CheckCircle2,
-  Clipboard,
   Clock3,
   Link2,
   Loader2,
@@ -15,10 +14,12 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
+import { CopyFeedback } from "@/components/copy-feedback";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { useClaimPersonConnectionInvitationMutation } from "../person-connections.mutations";
 import { formatPersonConnectionConfirmationExpiry } from "../person-connections.presentation";
 import { personConnectionsQueryOptions } from "../person-connections.queries";
@@ -75,13 +76,10 @@ export function PersonConnectionAcceptPage() {
     }
   }
 
+  const codeCopy = useCopyToClipboard();
+
   async function copyConfirmationCode(code: string) {
-    try {
-      await navigator.clipboard.writeText(code);
-      toast.success("Código copiado");
-    } catch {
-      toast.error("Não foi possível copiar o código.");
-    }
+    if (!(await codeCopy.copy(code))) toast.error("Não foi possível copiar o código.");
   }
 
   return (
@@ -134,6 +132,7 @@ export function PersonConnectionAcceptPage() {
             {result ? (
               <ConfirmationCode
                 code={result.confirmationCode}
+                copied={codeCopy.copied}
                 hasStatusError={connections.isError}
                 expiresAt={result.confirmationExpiresAt}
                 isCheckingStatus={connections.isFetching}
@@ -261,6 +260,7 @@ function InvitationReview({
 
 function ConfirmationCode({
   code,
+  copied,
   expiresAt,
   hasStatusError,
   isCheckingStatus,
@@ -269,6 +269,7 @@ function ConfirmationCode({
   personName,
 }: {
   code: string;
+  copied: boolean;
   expiresAt: string;
   hasStatusError: boolean;
   isCheckingStatus: boolean;
@@ -301,7 +302,7 @@ function ConfirmationCode({
       </div>
 
       <Button className="h-10 w-full" onClick={onCopy}>
-        <Clipboard aria-hidden="true" /> Copiar código
+        <CopyFeedback copied={copied} copiedLabel="Código copiado" label="Copiar código" />
       </Button>
 
       <div className="rounded-lg border border-warning/30 bg-warning/10 p-3">

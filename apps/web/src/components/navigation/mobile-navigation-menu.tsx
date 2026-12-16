@@ -1,5 +1,6 @@
 import { Calculator, Eye, EyeOff, Menu, Settings } from "lucide-react";
 import type { Dispatch, SetStateAction } from "react";
+import { IconSwap } from "@/components/icon-swap";
 import { InstallAppEntry } from "@/components/pwa/install-app-entry";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
@@ -77,11 +78,12 @@ export function MobileNavigationMenu({
                   type="button"
                   variant="outline"
                 >
-                  {isPrivacyModeEnabled ? (
-                    <EyeOff aria-hidden="true" className="size-5 text-brand-strong" />
-                  ) : (
-                    <Eye aria-hidden="true" className="size-5 text-brand-strong" />
-                  )}
+                  <IconSwap
+                    active={isPrivacyModeEnabled}
+                    className="text-brand-strong"
+                    off={<Eye className="size-5" />}
+                    on={<EyeOff className="size-5" />}
+                  />
                   <span className="whitespace-normal text-center text-xs leading-tight">
                     {isPrivacyModeEnabled ? "Mostrar valores" : "Ocultar valores"}
                   </span>

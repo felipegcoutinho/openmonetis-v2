@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Clipboard, FileBraces } from "lucide-react";
+import { FileBraces } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { CopyFeedback } from "@/components/copy-feedback";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,6 +15,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { formatPeriod } from "@/lib/period-presentation";
 import { formatAiDataPreview, formatSharedScopes } from "../ai-data-sharing.presentation";
 import { aiDataPreviewQueryOptions } from "../ai-data-sharing.queries";
@@ -67,6 +69,7 @@ export function AiDataPreviewDialog({
 
 function AiDataPreviewBody({ period }: { period: string }) {
   const query = useQuery(aiDataPreviewQueryOptions(period));
+  const previewCopy = useCopyToClipboard();
 
   if (query.isLoading) {
     return <Skeleton aria-label="Montando a prévia" className="h-72" role="status" />;
@@ -82,12 +85,7 @@ function AiDataPreviewBody({ period }: { period: string }) {
   const { text, size } = formatAiDataPreview(query.data.data);
 
   async function copy() {
-    try {
-      await navigator.clipboard.writeText(text);
-      toast.success("Prévia copiada");
-    } catch {
-      toast.error("Não foi possível copiar.");
-    }
+    if (!(await previewCopy.copy(text))) toast.error("Não foi possível copiar.");
   }
 
   return (
@@ -106,8 +104,7 @@ function AiDataPreviewBody({ period }: { period: string }) {
           type="button"
           variant="ghost"
         >
-          <Clipboard aria-hidden="true" />
-          Copiar
+          <CopyFeedback copied={previewCopy.copied} copiedLabel="Copiada" label="Copiar" />
         </Button>
       </div>
       <pre className="min-h-0 overflow-auto rounded-lg border bg-muted/40 px-4 py-3.5 font-mono text-xs leading-relaxed">

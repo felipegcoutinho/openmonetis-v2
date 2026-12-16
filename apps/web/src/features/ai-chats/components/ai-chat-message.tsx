@@ -1,5 +1,12 @@
 import type { AiChatMessageOutput } from "@openmonetis/validators/ai-chats";
-import { CircleAlert, CircleStop, CopyIcon, LoaderCircle, RefreshCwIcon } from "lucide-react";
+import {
+  Check,
+  CircleAlert,
+  CircleStop,
+  CopyIcon,
+  LoaderCircle,
+  RefreshCwIcon,
+} from "lucide-react";
 import { toast } from "sonner";
 import {
   Message,
@@ -9,8 +16,10 @@ import {
   MessageResponse,
 } from "@/components/ai-elements/message";
 import { Reasoning } from "@/components/ai-elements/reasoning";
+import { IconSwap } from "@/components/icon-swap";
 import { aiProviderLabels } from "@/features/ai-providers/ai-providers.presentation";
 import { AiProviderMark } from "@/features/ai-providers/components/ai-provider-mark";
+import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { aiChatFailureMessage, formatChatUpdatedAt } from "../ai-chats.presentation";
 import type { StreamingReply } from "../useAiChatStream";
 
@@ -39,13 +48,10 @@ export function AiChatAnswer({
   const content = isStreaming ? streaming.content : message.content;
   const reasoning = isStreaming ? streaming.reasoning : (message.reasoning ?? "");
 
+  const answerCopy = useCopyToClipboard();
+
   async function copy() {
-    try {
-      await navigator.clipboard.writeText(content);
-      toast.success("Resposta copiada");
-    } catch {
-      toast.error("Não foi possível copiar.");
-    }
+    if (!(await answerCopy.copy(content))) toast.error("Não foi possível copiar.");
   }
 
   return (
@@ -73,8 +79,18 @@ export function AiChatAnswer({
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <MessageActions>
             {content ? (
-              <MessageAction label="Copiar resposta" onClick={() => void copy()}>
-                <CopyIcon className="size-3.5" />
+              <MessageAction
+                label={answerCopy.copied ? "Resposta copiada" : "Copiar resposta"}
+                onClick={() => void copy()}
+              >
+                <IconSwap
+                  active={answerCopy.copied}
+                  off={<CopyIcon className="size-3.5" />}
+                  on={<Check className="size-3.5" />}
+                />
+                <span aria-live="polite" className="sr-only">
+                  {answerCopy.copied ? "Resposta copiada" : ""}
+                </span>
               </MessageAction>
             ) : null}
             {canRegenerate ? (

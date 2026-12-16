@@ -7,7 +7,6 @@ import { useForm } from "@tanstack/react-form";
 import { useQuery } from "@tanstack/react-query";
 import {
   CircleCheck,
-  Clipboard,
   ClipboardPaste,
   ExternalLink,
   LoaderCircle,
@@ -16,6 +15,7 @@ import {
 } from "lucide-react";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { toast } from "sonner";
+import { CopyFeedback } from "@/components/copy-feedback";
 import { MobileFormContent as DialogContent } from "@/components/forms/mobile-form-content";
 import { MobileFormDialog as Dialog } from "@/components/forms/mobile-form-dialog";
 import { Button } from "@/components/ui/button";
@@ -28,6 +28,7 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group";
 import { Label } from "@/components/ui/label";
+import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { showInvalidFormToast } from "@/lib/form-feedback";
 import { cn } from "@/lib/utils";
 import {
@@ -325,11 +326,10 @@ function useSecondsUntil(isoDate: string) {
 }
 
 function DeviceCode({ code }: { code: string }) {
+  const codeCopy = useCopyToClipboard();
+
   async function copy() {
-    try {
-      await navigator.clipboard.writeText(code);
-      toast.success("Código copiado");
-    } catch {
+    if (!(await codeCopy.copy(code))) {
       toast.error("Não foi possível copiar. Digite o código manualmente.");
     }
   }
@@ -340,8 +340,7 @@ function DeviceCode({ code }: { code: string }) {
         {code}
       </code>
       <Button onClick={() => void copy()} type="button" variant="outline">
-        <Clipboard aria-hidden="true" />
-        Copiar
+        <CopyFeedback copied={codeCopy.copied} copiedLabel="Copiado" label="Copiar" />
       </Button>
     </div>
   );

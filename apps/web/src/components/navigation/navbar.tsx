@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { CalculatorDialog } from "@/components/calculator/calculator-dialog";
 import { clearCalculatorHistory } from "@/components/calculator/calculator-history";
 import { CommandMenu } from "@/components/command-menu/command-menu";
+import { IconSwap } from "@/components/icon-swap";
 import { OpenMonetisLogo } from "@/components/openmonetis-logo";
 import { usePrivacyMode } from "@/components/privacy-provider";
 import { useTheme } from "@/components/theme-provider";
@@ -194,11 +195,11 @@ export function Navbar() {
                   />
                 }
               >
-                {isPrivacyModeEnabled ? (
-                  <EyeOff aria-hidden="true" className="size-5 md:size-4.5" />
-                ) : (
-                  <Eye aria-hidden="true" className="size-5 md:size-4.5" />
-                )}
+                <IconSwap
+                  active={isPrivacyModeEnabled}
+                  off={<Eye className="size-5 md:size-4.5" />}
+                  on={<EyeOff className="size-5 md:size-4.5" />}
+                />
               </TooltipTrigger>
               <TooltipContent>
                 {isPrivacyModeEnabled ? "Mostrar valores" : "Ocultar valores"}

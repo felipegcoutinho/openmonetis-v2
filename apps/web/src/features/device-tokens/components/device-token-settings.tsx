@@ -4,9 +4,10 @@ import {
 } from "@openmonetis/validators/device-tokens";
 import { useForm } from "@tanstack/react-form";
 import { useQuery } from "@tanstack/react-query";
-import { CircleCheck, Clipboard, LoaderCircle, Plus, Smartphone } from "lucide-react";
+import { CircleCheck, LoaderCircle, Plus, Smartphone } from "lucide-react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
+import { CopyFeedback } from "@/components/copy-feedback";
 import { MobileFormContent as DialogContent } from "@/components/forms/mobile-form-content";
 import { MobileFormDialog as Dialog } from "@/components/forms/mobile-form-dialog";
 import { MobileFormState } from "@/components/forms/mobile-form-state";
@@ -27,6 +28,7 @@ import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/co
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { showInvalidFormToast } from "@/lib/form-feedback";
 import {
   useCreateDeviceTokenMutation,
@@ -88,11 +90,10 @@ export function DeviceTokenSettings() {
     if (!open) form.reset();
   }
 
+  const tokenCopy = useCopyToClipboard();
+
   async function copyToken(token: string) {
-    try {
-      await navigator.clipboard.writeText(token);
-      toast.success("Token copiado");
-    } catch {
+    if (!(await tokenCopy.copy(token))) {
       toast.error("Não foi possível copiar. Selecione o token manualmente.");
     }
   }
@@ -221,7 +222,11 @@ export function DeviceTokenSettings() {
                 </code>
               </div>
               <Button onClick={() => void copyToken(createdToken.token)} type="button">
-                <Clipboard aria-hidden="true" /> Copiar token
+                <CopyFeedback
+                  copied={tokenCopy.copied}
+                  copiedLabel="Token copiado"
+                  label="Copiar token"
+                />
               </Button>
               <p className="text-muted-foreground text-sm leading-relaxed">
                 No Companion, configure o endereço HTTPS da API antes de escanear.

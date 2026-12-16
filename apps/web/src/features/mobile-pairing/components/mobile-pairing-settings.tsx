@@ -7,7 +7,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CircleAlert,
   CircleCheck,
-  Clipboard,
   LoaderCircle,
   QrCode,
   Smartphone,
@@ -16,6 +15,7 @@ import {
 } from "lucide-react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
+import { CopyFeedback } from "@/components/copy-feedback";
 import { MobileFormContent as DialogContent } from "@/components/forms/mobile-form-content";
 import { MobileFormDialog as Dialog } from "@/components/forms/mobile-form-dialog";
 import { MobileFormState } from "@/components/forms/mobile-form-state";
@@ -36,6 +36,7 @@ import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/co
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { showInvalidFormToast } from "@/lib/form-feedback";
 import {
   useCreateMobilePairingCodeMutation,
@@ -107,11 +108,10 @@ export function MobilePairingSettings() {
     if (!open) form.reset();
   }
 
+  const codeCopy = useCopyToClipboard();
+
   async function copyCode(code: string) {
-    try {
-      await navigator.clipboard.writeText(code);
-      toast.success("Código copiado");
-    } catch {
+    if (!(await codeCopy.copy(code))) {
       toast.error("Não foi possível copiar. Selecione o código manualmente.");
     }
   }
@@ -254,7 +254,11 @@ export function MobilePairingSettings() {
                     type="button"
                     variant="outline"
                   >
-                    <Clipboard aria-hidden="true" /> Copiar código
+                    <CopyFeedback
+                      copied={codeCopy.copied}
+                      copiedLabel="Código copiado"
+                      label="Copiar código"
+                    />
                   </Button>
                 </>
               ) : null}

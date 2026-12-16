@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Check,
   CheckCircle2,
-  Clipboard,
   Clock3,
   KeyRound,
   Link2,
@@ -15,6 +14,7 @@ import {
 } from "lucide-react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
+import { CopyFeedback } from "@/components/copy-feedback";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -39,6 +39,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import {
   useCancelPersonConnectionInvitationMutation,
   useConfirmPersonConnectionInvitationMutation,
@@ -69,6 +70,7 @@ export function PersonConnectionPanel({ person }: { person: PersonOutput }) {
   const [confirmationCode, setConfirmationCode] = useState("");
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
   const [destructiveAction, setDestructiveAction] = useState<DestructiveAction>(null);
+  const inviteCopy = useCopyToClipboard();
 
   if (person.role === "admin") return null;
 
@@ -99,12 +101,7 @@ export function PersonConnectionPanel({ person }: { person: PersonOutput }) {
   }
 
   async function copyInvite(url: string) {
-    try {
-      await navigator.clipboard.writeText(url);
-      toast.success("Convite copiado");
-    } catch {
-      toast.error("Não foi possível copiar o convite.");
-    }
+    if (!(await inviteCopy.copy(url))) toast.error("Não foi possível copiar o convite.");
   }
 
   async function confirm(invitationId: string) {
@@ -238,6 +235,7 @@ export function PersonConnectionPanel({ person }: { person: PersonOutput }) {
             ) : null}
             {!isLoading && !isError && !connection && invitation?.status === "pending" ? (
               <PendingInvitation
+                copied={inviteCopy.copied}
                 hasInviteUrl={Boolean(inviteUrl)}
                 isCancelPending={cancelInvitation.isPending}
                 onCancel={() => setDestructiveAction("cancelInvitation")}
@@ -419,11 +417,13 @@ function ActiveConnection({
 }
 
 function PendingInvitation({
+  copied,
   hasInviteUrl,
   isCancelPending,
   onCancel,
   onCopy,
 }: {
+  copied: boolean;
   hasInviteUrl: boolean;
   isCancelPending: boolean;
   onCancel: () => void;
@@ -442,7 +442,7 @@ function PendingInvitation({
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         {hasInviteUrl ? (
           <Button onClick={onCopy}>
-            <Clipboard aria-hidden="true" /> Copiar convite
+            <CopyFeedback copied={copied} copiedLabel="Convite copiado" label="Copiar convite" />
           </Button>
         ) : null}
         <Button
