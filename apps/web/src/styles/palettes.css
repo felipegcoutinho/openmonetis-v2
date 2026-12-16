@@ -69,6 +69,20 @@
   --material: color-mix(in srgb, var(--popover-field) 86%, transparent);
 }
 
+/*
+ * AMOLED black (Preferences > Aparência), dark mode only. The canvas turns pure black, so OLED
+ * pixels switch off; surfaces are the palette's own ink mixed into black, so they keep a trace of
+ * its hue and still step up with elevation. Popups inherit these from the root.
+ */
+:root.dark[data-amoled="on"] {
+  --background: oklch(0% 0 0);
+  --card: color-mix(in oklch, var(--foreground) 6%, black);
+  --popover: color-mix(in oklch, var(--foreground) 9%, black);
+  --popover-field: color-mix(in oklch, var(--foreground) 4%, black);
+  --secondary: color-mix(in oklch, var(--foreground) 15%, black);
+  --muted: color-mix(in oklch, var(--foreground) 12%, black);
+}
+
 /* Stronger hairlines for every palette. Declared last, so it wins over each palette's own. */
 @media (prefers-contrast: more) {
   :where(:root),

@@ -1,0 +1,1 @@
+ALTER TABLE "user_preferences" ADD COLUMN "amoled_dark" boolean DEFAULT false NOT NULL;

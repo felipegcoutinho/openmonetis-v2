@@ -80,6 +80,8 @@ export type UserPreferences = {
   darkPalette: DarkPalette;
   /** Paints the theme's colour wash behind the top of the dashboard. */
   dashboardAtmosphere: boolean;
+  /** In dark mode, turns the canvas pure black and the surfaces near-black, for OLED screens. */
+  amoledDark: boolean;
   hideValuesOnStart: boolean;
   defaultPaymentMethod: PaymentMethod;
   defaultAccountId: string | null;
@@ -95,6 +97,7 @@ export type UserPreferencesRecord = {
   lightPalette: string;
   darkPalette: string;
   dashboardAtmosphere: boolean;
+  amoledDark: boolean;
   hideValuesOnStart: boolean;
   defaultPaymentMethod: string;
   defaultAccountId: string | null;
@@ -120,6 +123,7 @@ export function createDefaultUserPreferences(): UserPreferences {
     lightPalette: "openmonetis",
     darkPalette: "openmonetis",
     dashboardAtmosphere: true,
+    amoledDark: false,
     hideValuesOnStart: false,
     defaultPaymentMethod: "credit_card",
     defaultAccountId: null,
@@ -151,6 +155,8 @@ export function normalizeUserPreferences(
       typeof preferences.dashboardAtmosphere === "boolean"
         ? preferences.dashboardAtmosphere
         : defaults.dashboardAtmosphere,
+    amoledDark:
+      typeof preferences.amoledDark === "boolean" ? preferences.amoledDark : defaults.amoledDark,
     hideValuesOnStart:
       typeof preferences.hideValuesOnStart === "boolean"
         ? preferences.hideValuesOnStart

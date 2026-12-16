@@ -9,6 +9,9 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Adicionado
 
+- Preferências > Aparência: opção Preto AMOLED no modo escuro, com fundo preto puro e cartões quase
+  pretos em qualquer tema escuro.
+- API: campo `amoledDark` em `/preferences`. Migration `0046_amoled_dark`.
 - Lançamentos: no celular, deslizar um lançamento em aberto para a direita abre a baixa, com
   vibração ao passar do ponto.
 - Metas: o aporte que conclui uma meta comemora com confete nas cores do tema.
@@ -35,6 +38,14 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 ### Corrigido
 
 - Interface: o botão de ação principal voltou a mostrar o anel de foco na navegação por teclado.
+
+### Notas de atualização
+
+- Banco: a migration `0046_amoled_dark` adiciona a coluna `amoled_dark` (booleana, padrão `false`)
+  em `user_preferences`, sem alterar registros existentes. Faça backup do PostgreSQL antes de
+  atualizar e acompanhe `docker compose logs migrator`.
+- API: `GET /preferences` e `PATCH /preferences` passam a incluir o campo opcional `amoledDark`.
+  Mudança retrocompatível; clientes existentes não exigem adaptação.
 
 ## [0.24.0-beta.3] - 2026-12-15
 

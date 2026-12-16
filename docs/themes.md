@@ -21,6 +21,13 @@ ligada): o fundo com a cor do tema no topo da Visão geral. Desligado, o script 
 página raiz com `data-dashboard-atmosphere="off"` antes da primeira pintura, o CSS esconde o fundo e
 a navbar do topo deixa o tratamento transparente sobre a cor da marca e usa o material comum.
 
+Também guarda `amoledDark` (coluna `amoled_dark`, booleana, padrão desligada, migration
+`0046_amoled_dark`): no modo escuro, o fundo vira preto puro para telas AMOLED. Ligado, o script de
+tema marca a raiz com `data-amoled="on"` antes da primeira pintura; o CSS em `palettes.css` só age
+com a raiz em `.dark` e troca `--background` por preto e as superfícies (`--card`, `--popover`,
+`--muted`, `--secondary`) pela tinta do próprio tema misturada ao preto, então vale para qualquer
+tema escuro. No modo claro a opção não muda nada.
+
 As colunas são texto, não enum do PostgreSQL: o domínio é a única lista. Adicionar ou retirar um
 tema não exige migration, e um tema retirado que ainda esteja salvo volta ao padrão `openmonetis`
 na leitura (`normalizeUserPreferences`). A API recusa com 400 um tema fora da lista do seu modo.

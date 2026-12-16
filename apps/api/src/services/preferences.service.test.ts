@@ -83,6 +83,14 @@ test("turning off the dashboard wash keeps it off across preference updates", as
   assert.equal(updated.dashboardAtmosphere, false);
 });
 
+test("the AMOLED black stays on across preference updates", async () => {
+  const { service } = setup();
+  const saved = await service.update({ amoledDark: true }, "user-a");
+  assert.equal(saved.amoledDark, true);
+  const updated = await service.update({ darkPalette: "nord" }, "user-a");
+  assert.equal(updated.amoledDark, true);
+});
+
 test("a palette unknown in its mode falls back to the OpenMonetis palette", async () => {
   const { service } = setup();
   const saved = await service.update(

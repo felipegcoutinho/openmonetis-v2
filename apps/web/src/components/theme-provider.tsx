@@ -21,14 +21,15 @@ import { browserThemeColors } from "@/lib/browser-theme-colors";
 import { prefersReducedMotion } from "@/lib/pwa";
 
 /**
- * What the app looks like: the mode, the palette used in each mode, and whether the dashboard
- * paints the theme's colour wash behind its top.
+ * What the app looks like: the mode, the palette used in each mode, whether the dashboard paints
+ * the theme's colour wash behind its top, and whether dark mode turns pure black (AMOLED).
  */
 export type Appearance = {
   theme: ApplicationTheme;
   lightPalette: LightPalette;
   darkPalette: DarkPalette;
   dashboardAtmosphere: boolean;
+  amoledDark: boolean;
 };
 
 export type ResolvedMode = "light" | "dark";
@@ -51,6 +52,7 @@ const defaultAppearance: Appearance = {
   lightPalette: "openmonetis",
   darkPalette: "openmonetis",
   dashboardAtmosphere: true,
+  amoledDark: false,
 };
 
 const storageKeys = {
@@ -58,6 +60,7 @@ const storageKeys = {
   lightPalette: "openmonetis-light-palette",
   darkPalette: "openmonetis-dark-palette",
   dashboardAtmosphere: "openmonetis-dashboard-atmosphere",
+  amoledDark: "openmonetis-amoled-dark",
 } as const satisfies Record<keyof Appearance, string>;
 
 function readStoredAppearance(): Appearance {
@@ -65,6 +68,7 @@ function readStoredAppearance(): Appearance {
   const lightPalette = localStorage.getItem(storageKeys.lightPalette);
   const darkPalette = localStorage.getItem(storageKeys.darkPalette);
   const dashboardAtmosphere = localStorage.getItem(storageKeys.dashboardAtmosphere);
+  const amoledDark = localStorage.getItem(storageKeys.amoledDark);
 
   return {
     theme: applicationThemes.includes(theme as ApplicationTheme)
@@ -80,6 +84,7 @@ function readStoredAppearance(): Appearance {
       dashboardAtmosphere === null
         ? defaultAppearance.dashboardAtmosphere
         : dashboardAtmosphere !== "false",
+    amoledDark: amoledDark === null ? defaultAppearance.amoledDark : amoledDark === "true",
   };
 }
 
@@ -101,7 +106,7 @@ function getAppearanceScript() {
     colors: browserThemeColors,
   });
 
-  return `(function(){try{var c=${config};function r(k,l){var v=localStorage.getItem(c.keys[k]);return l.indexOf(v)>=0?v:c.defaults[k]}var t=r("theme",c.themes);var m=t==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):t;var p=m==="dark"?r("darkPalette",c.darkPalettes):r("lightPalette",c.lightPalettes);var e=document.documentElement;e.classList.add(m);e.style.colorScheme=m;e.setAttribute("data-palette",p+"-"+m);if(localStorage.getItem(c.keys.dashboardAtmosphere)==="false")e.setAttribute("data-dashboard-atmosphere","off");var b=document.head.querySelector('meta[name="theme-color"]');if(!b){b=document.createElement("meta");b.name="theme-color";document.head.appendChild(b)}b.content=c.colors[m][p]}catch(e){}})();`;
+  return `(function(){try{var c=${config};function r(k,l){var v=localStorage.getItem(c.keys[k]);return l.indexOf(v)>=0?v:c.defaults[k]}var t=r("theme",c.themes);var m=t==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):t;var p=m==="dark"?r("darkPalette",c.darkPalettes):r("lightPalette",c.lightPalettes);var e=document.documentElement;e.classList.add(m);e.style.colorScheme=m;e.setAttribute("data-palette",p+"-"+m);if(localStorage.getItem(c.keys.dashboardAtmosphere)==="false")e.setAttribute("data-dashboard-atmosphere","off");if(localStorage.getItem(c.keys.amoledDark)==="true")e.setAttribute("data-amoled","on");var b=document.head.querySelector('meta[name="theme-color"]');if(!b){b=document.createElement("meta");b.name="theme-color";document.head.appendChild(b)}b.content=c.colors[m][p]}catch(e){}})();`;
 }
 
 function resolveMode(theme: ApplicationTheme): ResolvedMode {
@@ -120,6 +125,8 @@ function applyAppearance(appearance: Appearance) {
   root.dataset.palette = `${palette}-${mode}`;
   if (appearance.dashboardAtmosphere) delete root.dataset.dashboardAtmosphere;
   else root.dataset.dashboardAtmosphere = "off";
+  if (appearance.amoledDark) root.dataset.amoled = "on";
+  else delete root.dataset.amoled;
   paintStatusBar(
     mode === "dark"
       ? browserThemeColors.dark[appearance.darkPalette]
@@ -198,7 +205,10 @@ function applyAppearanceSmoothly(appearance: Appearance) {
   const mode = resolveMode(appearance.theme);
   const palette = mode === "dark" ? appearance.darkPalette : appearance.lightPalette;
   // The dashboard wash is not a theme change: it switches without the cross-fade.
-  const unchanged = root.classList.contains(mode) && root.dataset.palette === `${palette}-${mode}`;
+  const unchanged =
+    root.classList.contains(mode) &&
+    root.dataset.palette === `${palette}-${mode}` &&
+    (mode === "light" || (root.dataset.amoled === "on") === appearance.amoledDark);
   const canAnimate =
     typeof document.startViewTransition === "function" &&
     window.CSS?.supports?.("selector(:active-view-transition-type(a))") &&
@@ -252,7 +262,8 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
       return merged.theme === current.theme &&
         merged.lightPalette === current.lightPalette &&
         merged.darkPalette === current.darkPalette &&
-        merged.dashboardAtmosphere === current.dashboardAtmosphere
+        merged.dashboardAtmosphere === current.dashboardAtmosphere &&
+        merged.amoledDark === current.amoledDark
         ? current
         : merged;
     });

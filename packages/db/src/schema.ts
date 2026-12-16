@@ -580,6 +580,7 @@ export const userPreferences = pgTable(
     lightPalette: text("light_palette").notNull().default("openmonetis"),
     darkPalette: text("dark_palette").notNull().default("openmonetis"),
     dashboardAtmosphere: boolean("dashboard_atmosphere").notNull().default(true),
+    amoledDark: boolean("amoled_dark").notNull().default(false),
     hideValuesOnStart: boolean("hide_values_on_start").notNull().default(false),
     defaultPaymentMethod: paymentMethod("default_payment_method").notNull().default("credit_card"),
     defaultAccountId: uuid("default_account_id").references(() => financialAccounts.id, {

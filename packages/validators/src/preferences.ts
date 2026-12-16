@@ -33,6 +33,7 @@ export const UserPreferencesOutputSchema = z
     lightPalette: z.enum(lightPalettes),
     darkPalette: z.enum(darkPalettes),
     dashboardAtmosphere: z.boolean(),
+    amoledDark: z.boolean(),
     hideValuesOnStart: z.boolean(),
     defaultPaymentMethod: z.enum(paymentMethods),
     defaultAccountId: z.uuid().nullable(),

@@ -175,6 +175,7 @@ export function getAppearance(preferences: Appearance): Appearance {
     lightPalette: preferences.lightPalette,
     darkPalette: preferences.darkPalette,
     dashboardAtmosphere: preferences.dashboardAtmosphere,
+    amoledDark: preferences.amoledDark,
   };
 }
 
@@ -185,6 +186,7 @@ export function getFormPreferences(preferences: UserPreferencesOutput) {
     lightPalette: _light,
     darkPalette: _dark,
     dashboardAtmosphere: _dashboardAtmosphere,
+    amoledDark: _amoledDark,
     ...formPreferences
   } = preferences;
   return formPreferences;
