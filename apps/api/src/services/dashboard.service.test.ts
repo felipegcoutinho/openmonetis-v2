@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { getAttentionDueThroughDate } from "@openmonetis/domain/attention";
 import { calculateBudgetOverview, calculateBudgetSpending } from "@openmonetis/domain/budgets";
 import {
   createDefaultDashboardWidgetPreferences,
   dashboardWidgetIds,
-  getDashboardAttentionDueThroughDate,
   normalizeDashboardWidgetPreferences,
 } from "@openmonetis/domain/dashboard";
+import { createDefaultUserPreferences } from "@openmonetis/domain/preferences";
 import { getCurrentDateInBrazil } from "@openmonetis/shared/date-time";
 import {
   createDashboardService,
@@ -609,6 +610,7 @@ test("dashboard attention combines sources and reports the ones that failed", as
           return [{ id: "task-1", title: "Renovar seguro", dueDate: "2000-01-10" }];
         },
       },
+      preferences: { get: async () => ({ notificationDueSoonDays: 3 }) },
     },
   );
 
@@ -622,7 +624,7 @@ test("dashboard attention combines sources and reports the ones that failed", as
       ["inbox", "info"],
     ],
   );
-  assert.equal(taskDueBy, getDashboardAttentionDueThroughDate(getCurrentDateInBrazil()));
+  assert.equal(taskDueBy, getAttentionDueThroughDate(getCurrentDateInBrazil(), 3));
   assert.deepEqual(attention.unavailableSources, ["bill"]);
 });
 
@@ -639,10 +641,47 @@ test("dashboard attention fails when no source can be read", async () => {
       budgets: { list: unavailable },
       inbox: { snapshot: unavailable },
       notes: { listTaskReminders: unavailable },
+      preferences: { get: unavailable },
     },
   );
 
   await assert.rejects(service.getAttention("2026-03", userId), /unavailable/);
+});
+
+test("dashboard attention falls back to the default due-soon window when preferences fail", async () => {
+  let taskDueBy: string | null = null;
+  const service = createDashboardService(
+    scenarioRepository(),
+    { list: async () => [] },
+    {
+      invoices: { get: async () => ({ items: [] }) },
+      bills: { get: async () => ({ items: [] }) },
+      budgets: { list: async () => ({ items: [] }) },
+      inbox: { snapshot: async () => ({ pendingCount: 0 }) },
+      notes: {
+        listTaskReminders: async (_userId, dueBy) => {
+          taskDueBy = dueBy;
+          return [];
+        },
+      },
+      preferences: {
+        get: async () => {
+          throw new Error("preferences unavailable");
+        },
+      },
+    },
+  );
+
+  const attention = await service.getAttention("2026-03", userId);
+
+  assert.deepEqual(attention.items, []);
+  assert.equal(
+    taskDueBy,
+    getAttentionDueThroughDate(
+      getCurrentDateInBrazil(),
+      createDefaultUserPreferences().notificationDueSoonDays,
+    ),
+  );
 });
 
 test("dashboard keeps the attention band first and lets it be hidden", () => {

@@ -44,6 +44,7 @@ export const BudgetNotificationOutputSchema = NotificationStateOutputSchema.exte
   categoryIcon: z.string().nullable(),
   budgetAmount: z.number().nonnegative(),
   committedAmount: z.number().nonnegative(),
+  exceededAmount: z.number().nonnegative(),
   usagePercentage: z.number().nonnegative(),
   period: periodSchema,
   status: z.enum(["warning", "reached", "exceeded"]),

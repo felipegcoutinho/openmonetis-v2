@@ -1,8 +1,19 @@
+import {
+  type AttentionPriority,
+  type AttentionSeverity,
+  attentionSeverities,
+  compareAttentionPriority,
+  getBudgetAttentionAmount,
+  getBudgetAttentionSeverity,
+  getDueAttentionSeverity,
+  resolveAttentionDueStatus,
+} from "./attention";
+
 export const notificationLookbackMonths = 2;
 export const notificationLookaheadMonths = 1;
 
-export const notificationSeverities = ["critical", "warning", "info"] as const;
-export type NotificationSeverity = (typeof notificationSeverities)[number];
+export const notificationSeverities = attentionSeverities;
+export type NotificationSeverity = AttentionSeverity;
 
 export type NotificationState = {
   notificationKey: string;
@@ -51,6 +62,7 @@ export type BudgetNotification = NotificationBase & {
   categoryIcon: string | null;
   budgetAmount: number;
   committedAmount: number;
+  exceededAmount: number;
   usagePercentage: number;
   period: string;
   status: "warning" | "reached" | "exceeded";
@@ -114,6 +126,7 @@ export type NotificationSources = {
     categoryIcon: string | null;
     amount: number;
     committedAmount: number;
+    exceededAmount: number;
     usagePercentage: number;
     period: string;
     status: "onTrack" | "warning" | "reached" | "exceeded";
@@ -138,12 +151,6 @@ export type NotificationSources = {
   }>;
 };
 
-export function getNotificationDueThroughDate(today: string, dueSoonDays: number) {
-  const date = new Date(`${today}T00:00:00.000Z`);
-  date.setUTCDate(date.getUTCDate() + dueSoonDays);
-  return date.toISOString().slice(0, 10);
-}
-
 export function buildNotifications(input: {
   today: string;
   dueSoonDays: number;
@@ -155,7 +162,11 @@ export function buildNotifications(input: {
 
   for (const bill of uniqueBy(input.sources.bills, (item) => item.id)) {
     if (bill.isSettled) continue;
-    const status = dueStatus(bill.dueDate, input.today, input.dueSoonDays);
+    const status = resolveAttentionDueStatus({
+      today: input.today,
+      dueDate: bill.dueDate,
+      dueSoonDays: input.dueSoonDays,
+    });
     if (!status) continue;
 
     notifications.push(
@@ -169,7 +180,7 @@ export function buildNotifications(input: {
           dueDate: bill.dueDate,
           period: bill.period,
           status,
-          severity: status === "overdue" ? "critical" : "warning",
+          severity: getDueAttentionSeverity(status),
           canArchive: true,
           notificationKey: `bill:${bill.id}`,
           fingerprint: [status, bill.dueDate].join(":"),
@@ -184,7 +195,11 @@ export function buildNotifications(input: {
     (item) => `${item.cardId}:${item.period}`,
   )) {
     if (invoice.status === "paid" || invoice.remainingAmount <= 0) continue;
-    const status = dueStatus(invoice.dueDate, input.today, input.dueSoonDays);
+    const status = resolveAttentionDueStatus({
+      today: input.today,
+      dueDate: invoice.dueDate,
+      dueSoonDays: input.dueSoonDays,
+    });
     if (!status) continue;
 
     notifications.push(
@@ -198,7 +213,7 @@ export function buildNotifications(input: {
           dueDate: invoice.dueDate,
           period: invoice.period,
           status,
-          severity: status === "overdue" ? "critical" : "warning",
+          severity: getDueAttentionSeverity(status),
           canArchive: true,
           notificationKey: `invoice:${invoice.cardId}:${invoice.period}`,
           fingerprint: [status, invoice.dueDate].join(":"),
@@ -220,10 +235,11 @@ export function buildNotifications(input: {
           categoryIcon: budget.categoryIcon,
           budgetAmount: budget.amount,
           committedAmount: budget.committedAmount,
+          exceededAmount: budget.exceededAmount,
           usagePercentage: budget.usagePercentage,
           period: budget.period,
           status: budget.status,
-          severity: budget.status === "warning" ? "warning" : "critical",
+          severity: getBudgetAttentionSeverity(budget.status),
           canArchive: true,
           notificationKey: `budget:${budget.id}`,
           fingerprint: budget.status,
@@ -280,7 +296,11 @@ export function buildNotifications(input: {
   }
 
   for (const task of uniqueBy(input.sources.tasks, (item) => item.id)) {
-    const status = dueStatus(task.dueDate, input.today, input.dueSoonDays);
+    const status = resolveAttentionDueStatus({
+      today: input.today,
+      dueDate: task.dueDate,
+      dueSoonDays: input.dueSoonDays,
+    });
     if (!status) continue;
 
     notifications.push(
@@ -291,7 +311,7 @@ export function buildNotifications(input: {
           title: task.title,
           dueDate: task.dueDate,
           status,
-          severity: status === "overdue" ? "critical" : "warning",
+          severity: getDueAttentionSeverity(status),
           canArchive: true,
           notificationKey: `task:${task.id}`,
           fingerprint: [status, task.dueDate, task.updatedAt].join(":"),
@@ -323,23 +343,6 @@ export function updateNotificationState(
   };
 }
 
-function dueStatus(
-  dueDate: string,
-  today: string,
-  dueSoonDays: number,
-): "overdue" | "dueSoon" | null {
-  const days = differenceInCalendarDays(dueDate, today);
-  if (days < 0) return "overdue";
-  if (days <= dueSoonDays) return "dueSoon";
-  return null;
-}
-
-function differenceInCalendarDays(date: string, reference: string) {
-  return Math.round(
-    (Date.parse(`${date}T00:00:00.000Z`) - Date.parse(`${reference}T00:00:00.000Z`)) / 86_400_000,
-  );
-}
-
 function withState<
   T extends Omit<NotificationBase, "isRead" | "isArchived" | "readAt" | "archivedAt">,
 >(
@@ -359,28 +362,29 @@ function withState<
 }
 
 function compareNotifications(left: Notification, right: Notification) {
-  const severity = { critical: 0, warning: 1, info: 2 } as const;
-  const severityDifference = severity[left.severity] - severity[right.severity];
-  if (severityDifference !== 0) return severityDifference;
-
-  const leftDate = notificationDate(left);
-  const rightDate = notificationDate(right);
   return (
-    leftDate.localeCompare(rightDate) || left.notificationKey.localeCompare(right.notificationKey)
+    compareAttentionPriority(notificationPriority(left), notificationPriority(right)) ||
+    left.notificationKey.localeCompare(right.notificationKey)
   );
 }
 
-function notificationDate(notification: Notification) {
-  if (
-    notification.kind === "bill" ||
-    notification.kind === "invoice" ||
-    notification.kind === "task"
-  ) {
-    return notification.dueDate;
+function notificationPriority(notification: Notification): AttentionPriority {
+  const { severity } = notification;
+  if (notification.kind === "bill") {
+    return { severity, dueDate: notification.dueDate, amount: notification.amount };
   }
-  if (notification.kind === "budget") return `${notification.period}-01`;
-  if (notification.kind === "inbox") return notification.latestItemAt;
-  return notification.latestUpdatedAt;
+  if (notification.kind === "invoice") {
+    return { severity, dueDate: notification.dueDate, amount: notification.remainingAmount };
+  }
+  if (notification.kind === "task")
+    return { severity, dueDate: notification.dueDate, amount: null };
+  if (notification.kind === "budget") {
+    return { severity, dueDate: null, amount: getBudgetAttentionAmount(notification) };
+  }
+  if (notification.kind === "externalExpenses") {
+    return { severity, dueDate: null, amount: notification.totalAmount };
+  }
+  return { severity, dueDate: null, amount: null };
 }
 
 function uniqueBy<T>(items: T[], key: (item: T) => string) {

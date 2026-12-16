@@ -5,7 +5,6 @@ import {
   calculateDashboardCategoryBreakdown,
   calculateDashboardExpenseDistribution,
   compareDashboardMetric,
-  getDashboardAttentionDueThroughDate,
 } from "./dashboard";
 
 const today = "2026-10-29";
@@ -13,6 +12,7 @@ const today = "2026-10-29";
 test("attention lists overdue and soon-due items first and skips settled or distant ones", () => {
   const items = buildDashboardAttentionItems({
     today,
+    dueSoonDays: 7,
     invoices: [
       {
         cardId: "card-overdue",
@@ -99,6 +99,7 @@ test("attention lists overdue and soon-due items first and skips settled or dist
 test("an open bill past its due date is critical even before its status is updated", () => {
   const [item] = buildDashboardAttentionItems({
     today,
+    dueSoonDays: 7,
     invoices: [],
     bills: [
       {
@@ -120,6 +121,7 @@ test("an open bill past its due date is critical even before its status is updat
 test("attention carries the card logo and the category icon of each item", () => {
   const items = buildDashboardAttentionItems({
     today,
+    dueSoonDays: 7,
     invoices: [
       {
         cardId: "card",
@@ -169,6 +171,7 @@ test("attention carries the card logo and the category icon of each item", () =>
 test("tasks follow the bill due rule: overdue is critical, within a week is a warning", () => {
   const items = buildDashboardAttentionItems({
     today,
+    dueSoonDays: 7,
     invoices: [],
     bills: [],
     tasks: [
@@ -188,14 +191,36 @@ test("tasks follow the bill due rule: overdue is critical, within a week is a wa
   );
 });
 
-test("the due-soon window ends seven days after today, across month ends", () => {
-  assert.equal(getDashboardAttentionDueThroughDate("2026-10-29"), "2026-11-05");
+test("attention follows the user's due-soon window, like the notification center", () => {
+  const input = {
+    today,
+    invoices: [
+      {
+        cardId: "card",
+        cardName: "Pão de Açúcar",
+        period: "2026-11",
+        dueDate: "2026-11-04",
+        remainingAmount: 1455.9,
+        status: "open" as const,
+      },
+    ],
+    bills: [],
+    tasks: [],
+    budgets: [],
+    pendingInboxCount: 0,
+  };
+  assert.deepEqual(buildDashboardAttentionItems({ ...input, dueSoonDays: 5 }), []);
+  assert.deepEqual(
+    buildDashboardAttentionItems({ ...input, dueSoonDays: 7 }).map((item) => item.daysUntilDue),
+    [6],
+  );
 });
 
 test("nothing needs attention when everything is settled and within budget", () => {
   assert.deepEqual(
     buildDashboardAttentionItems({
       today,
+      dueSoonDays: 7,
       invoices: [],
       bills: [],
       tasks: [],

@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./accounts": "./src/accounts.ts",
+    "./attention": "./src/attention.ts",
     "./calendar": "./src/calendar.ts",
     "./cards": "./src/cards.ts",
     "./debts": "./src/debts.ts",

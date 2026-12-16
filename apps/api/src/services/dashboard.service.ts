@@ -1,3 +1,4 @@
+import { getAttentionDueThroughDate } from "@openmonetis/domain/attention";
 import type { CardClosingRule } from "@openmonetis/domain/cards";
 import {
   applyInvoicePaymentsToDashboardForecast,
@@ -20,10 +21,10 @@ import {
   type DashboardPersonExpenseEntry,
   type DashboardTransactionOrigin,
   dashboardAttentionKinds,
-  getDashboardAttentionDueThroughDate,
   normalizeDashboardWidgetPreferences,
 } from "@openmonetis/domain/dashboard";
 import { getDebtPaymentOrigin } from "@openmonetis/domain/debts";
+import { createDefaultUserPreferences } from "@openmonetis/domain/preferences";
 import { getRecurringDueDate } from "@openmonetis/domain/recurring-expenses";
 import { getOccurrenceAmount, type SettlementAwareRule } from "@openmonetis/domain/settlements";
 import {
@@ -228,6 +229,10 @@ export type DashboardAttentionSources = {
       userId: string,
       dueBy: string,
     ): Promise<readonly DashboardAttentionTaskCandidate[]>;
+  };
+  /** The user's due-soon window, the same one the notification center uses. */
+  preferences: {
+    get(userId: string): Promise<{ notificationDueSoonDays: number }>;
   };
 };
 
@@ -562,12 +567,16 @@ export function createDashboardService(
     async getAttention(period: string, userId: string): Promise<DashboardAttentionOutput> {
       if (!attentionSources) throw new Error("Dashboard attention sources are not configured");
       const today = getCurrentDateInBrazil();
+      const dueSoonDays = await attentionSources.preferences
+        .get(userId)
+        .then((preferences) => preferences.notificationDueSoonDays)
+        .catch(() => createDefaultUserPreferences().notificationDueSoonDays);
       const [invoices, bills, tasks, budgets, inbox] = await Promise.allSettled([
         attentionSources.invoices.get(period, userId),
         attentionSources.bills.get(period, userId),
         attentionSources.notes.listTaskReminders(
           userId,
-          getDashboardAttentionDueThroughDate(today),
+          getAttentionDueThroughDate(today, dueSoonDays),
         ),
         attentionSources.budgets.list(userId, { period }),
         attentionSources.inbox.snapshot(userId, 1),
@@ -580,6 +589,7 @@ export function createDashboardService(
         period,
         items: buildDashboardAttentionItems({
           today,
+          dueSoonDays,
           invoices: invoices.status === "fulfilled" ? invoices.value.items : [],
           bills: bills.status === "fulfilled" ? bills.value.items : [],
           tasks: tasks.status === "fulfilled" ? tasks.value : [],

@@ -18,7 +18,8 @@ export const dashboardKeys = {
     [...dashboardKeys.all, "category-breakdown", period] as const,
   peopleExpenses: (period: string) => [...dashboardKeys.all, "people-expenses", period] as const,
   preferences: () => [...dashboardKeys.all, "preferences"] as const,
-  attention: (period: string) => [...dashboardKeys.all, "attention", period] as const,
+  attentionAll: () => [...dashboardKeys.all, "attention"] as const,
+  attention: (period: string) => [...dashboardKeys.attentionAll(), period] as const,
 };
 
 export function dashboardAttentionQueryOptions(period: string) {

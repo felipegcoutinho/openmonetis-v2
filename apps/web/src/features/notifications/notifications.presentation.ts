@@ -1,9 +1,17 @@
+import { getBudgetAttentionAmount } from "@openmonetis/domain/attention";
 import {
   dateOnlyToSafeInstant,
   differenceInCalendarDaysFromTodayInBrazil,
   formatDateInBrazil,
 } from "@openmonetis/shared/date-time";
 import type { NotificationOutput } from "@openmonetis/validators/notifications";
+
+/** Same wording as the dashboard "Precisa de atenção" panel. */
+const budgetStatusLabels = {
+  warning: "Orçamento perto do limite",
+  reached: "Orçamento no limite",
+  exceeded: "Orçamento estourado",
+} as const;
 
 export function getNotificationCopy(notification: NotificationOutput) {
   if (notification.kind === "bill") {
@@ -23,18 +31,13 @@ export function getNotificationCopy(notification: NotificationOutput) {
   }
 
   if (notification.kind === "budget") {
-    const percentage = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 }).format(
+    const percentage = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).format(
       notification.usagePercentage,
     );
     return {
       title: notification.categoryName,
-      context:
-        notification.status === "exceeded"
-          ? "Orçamento excedido"
-          : notification.status === "reached"
-            ? "Limite do orçamento atingido"
-            : "Orçamento perto do limite",
-      detail: `${percentage}% comprometido`,
+      context: budgetStatusLabels[notification.status],
+      detail: `${percentage}% do limite`,
     };
   }
 
@@ -81,7 +84,9 @@ export function getNotificationCopy(notification: NotificationOutput) {
 export function getNotificationAmount(notification: NotificationOutput) {
   if (notification.kind === "bill") return notification.amount;
   if (notification.kind === "invoice") return notification.remainingAmount;
-  if (notification.kind === "budget") return notification.committedAmount;
+  if (notification.kind === "budget") {
+    return getBudgetAttentionAmount(notification);
+  }
   if (notification.kind === "externalExpenses") {
     return notification.totalAmount;
   }

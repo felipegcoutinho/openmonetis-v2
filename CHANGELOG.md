@@ -9,6 +9,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Adicionado
 
+- API: campo `exceededAmount` nas notificações de orçamento de `GET /notifications`.
 - Preferências > Aparência: opção Preto AMOLED no modo escuro, com fundo preto puro e cartões quase
   pretos em qualquer tema escuro.
 - API: campo `amoledDark` em `/preferences`. Migration `0046_amoled_dark`.
@@ -34,6 +35,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Aparência: trocar o modo pelo botão de tema espalha o novo tema em círculo a partir dele.
 - Pagamentos: o confete ao pagar uma fatura ou conta passa a usar as cores do tema.
 - Novidades: aviso do canal beta redesenhado, com a versão instalada.
+- Notificações e Precisa de atenção: mesmas regras de prazo, gravidade, ordem e valor acima do
+  limite em orçamentos estourados; na central, a seção de vencidos passa a se chamar Urgente.
 
 ### Corrigido
 
@@ -44,8 +47,9 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Banco: a migration `0046_amoled_dark` adiciona a coluna `amoled_dark` (booleana, padrão `false`)
   em `user_preferences`, sem alterar registros existentes. Faça backup do PostgreSQL antes de
   atualizar e acompanhe `docker compose logs migrator`.
-- API: `GET /preferences` e `PATCH /preferences` passam a incluir o campo opcional `amoledDark`.
-  Mudança retrocompatível; clientes existentes não exigem adaptação.
+- API: `GET /preferences` e `PATCH /preferences` passam a incluir o campo opcional `amoledDark`, e
+  `GET /notifications` inclui `exceededAmount` em notificações de orçamento. Mudanças
+  retrocompatíveis; clientes existentes não exigem adaptação.
 
 ## [0.24.0-beta.3] - 2026-12-15
 

@@ -409,6 +409,7 @@ const dashboardService = createDashboardService(dashboardRepository, accountsSer
   inbox: inboxService,
   invoices: invoicesService,
   notes: notesService,
+  preferences: preferencesService,
 });
 const dashboardRoute = createDashboardRoute(dashboardService);
 const aiProvidersService = createAiProvidersService(aiProvidersRepository, aiServiceGateway);

@@ -24,7 +24,7 @@ export function NotificationList({
     view === "archived"
       ? [{ label: "Arquivadas", items }]
       : [
-          { label: "Precisa de atenção", items: urgent },
+          { label: "Urgente", items: urgent },
           { label: "Próximos passos", items: upcoming },
         ];
 

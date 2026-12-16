@@ -53,3 +53,69 @@ for (const categoryIcon of ["shopping-cart", null]) {
     assert.equal(notification.isArchived, false);
   });
 }
+
+test("notifications share the dashboard attention rules for due windows and budgets", () => {
+  const items = buildNotifications({
+    today: "2026-10-29",
+    dueSoonDays: 5,
+    sources: {
+      bills: [
+        {
+          id: "light",
+          name: "Conta de luz",
+          categoryIcon: null,
+          amount: 186.4,
+          dueDate: "2026-10-31",
+          period: "2026-10",
+          isSettled: false,
+        },
+      ],
+      invoices: [
+        {
+          cardId: "card",
+          cardName: "Pão de Açúcar",
+          logo: null,
+          remainingAmount: 1455.9,
+          dueDate: "2026-11-04",
+          period: "2026-11",
+          status: "open",
+        },
+      ],
+      budgets: [
+        {
+          id: "transport",
+          categoryName: "Transporte",
+          categoryIcon: null,
+          amount: 695,
+          committedAmount: 1001.07,
+          exceededAmount: 306.07,
+          usagePercentage: 144,
+          period: "2026-10",
+          status: "exceeded",
+        },
+      ],
+      inbox: { pendingCount: 0, latestItemAt: null },
+      externalExpenses: {
+        pendingCount: 0,
+        totalAmount: 0,
+        counterpartCount: 0,
+        latestCounterpartName: null,
+        latestUpdatedAt: null,
+        latestPeriod: null,
+      },
+      tasks: [],
+    },
+    states: [],
+  });
+
+  assert.deepEqual(
+    items.map((item) => [item.notificationKey, item.severity]),
+    [
+      ["bill:light", "warning"],
+      ["budget:transport", "warning"],
+    ],
+  );
+  const budget = items[1];
+  assert.ok(budget?.kind === "budget");
+  assert.equal(budget.exceededAmount, 306.07);
+});

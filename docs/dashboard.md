@@ -65,19 +65,24 @@ As regras puras ficam em `packages/domain/src/dashboard.ts`:
 
 ## Painel Precisa de atenção
 
-`GET /dashboard/attention?period=YYYY-MM` reúne cinco fontes independentes (janela de alerta de
-**7 dias**, `dashboardAttentionDueSoonDays = 7`, usando a data atual no Brasil):
+`GET /dashboard/attention?period=YYYY-MM` reúne cinco fontes independentes. A janela de alerta é a
+preferência `notificationDueSoonDays` do usuário (1, 3, 5 ou 7 dias; padrão 5), a mesma da central
+de notificações, usando a data atual no Brasil. Se a preferência não puder ser lida, vale o padrão.
 
 | Fonte (`kind`) | O que entra | Gravidade (`severity`) |
 | --- | --- | --- |
-| `invoice` | Faturas do período ainda não pagas com saldo restante > 0 e vencimento em até 7 dias ou vencidas. | `critical` (vencida ou `< 0` dias) · `warning` (`0`–`7` dias) |
-| `bill` | Contas a pagar do período ainda pendentes com vencimento em até 7 dias ou vencidas. | `critical` (vencida ou `< 0` dias) · `warning` (`0`–`7` dias) |
-| `task` | Tarefas ativas (`notes` com `kind = "task"`) não concluídas com prazo até `hoje + 7 dias`, incluindo atrasadas de qualquer mês. | `critical` (atrasada) · `warning` (`0`–`7` dias) |
-| `budget` | Orçamentos do período fora de `onTrack`. | `warning` (`exceeded`) · `info` (`warning` e `reached`) |
+| `invoice` | Faturas do período ainda não pagas com saldo restante > 0 e vencimento dentro da janela ou vencidas. | `critical` (vencida) · `warning` (dentro da janela) |
+| `bill` | Contas a pagar do período ainda pendentes com vencimento dentro da janela ou vencidas. | `critical` (vencida) · `warning` (dentro da janela) |
+| `task` | Tarefas ativas (`notes` com `kind = "task"`) não concluídas com prazo até `hoje + janela`, incluindo atrasadas de qualquer mês. | `critical` (atrasada) · `warning` (dentro da janela) |
+| `budget` | Orçamentos do período fora de `onTrack`. `amount` é só o valor acima do limite, quando estourado. | `warning` (`exceeded`) · `info` (`warning` e `reached`) |
 | `inbox` | Um item consolidado quando há capturas pendentes na Caixa de entrada (`pendingCount > 0`). | `info` |
 
-- **Ordenação:** gravidade (`critical` → `warning` → `info`), depois `daysUntilDue` crescente (mais
-  atrasado ou mais próximo primeiro) e, em empate, maior `amount`.
+- **Regras compartilhadas:** janela, gravidade, valor destacado do orçamento e ordenação vêm de
+  `packages/domain/src/attention.ts`, usado também pela central de notificações. As duas telas
+  sempre concordam sobre o que é urgente; a central ainda olha meses vizinhos e inclui lançamentos
+  compartilhados por outras pessoas, enquanto o painel fica no mês navegado.
+- **Ordenação:** gravidade (`critical` → `warning` → `info`), depois vencimento mais antigo (itens
+  sem vencimento por último) e, em empate, maior `amount`.
 - **Resiliência:** as 5 fontes rodam com `Promise.allSettled`. Se alguma fonte falhar, a resposta
   mantém as demais e informa os tipos indisponíveis em `unavailableSources`; só retorna `500` se
   todas falharem.

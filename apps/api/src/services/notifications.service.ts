@@ -1,6 +1,6 @@
+import { getAttentionDueThroughDate } from "@openmonetis/domain/attention";
 import {
   buildNotifications,
-  getNotificationDueThroughDate,
   type NotificationState,
   notificationLookaheadMonths,
   notificationLookbackMonths,
@@ -90,7 +90,7 @@ export function createNotificationsService(
       sources.externalExpenses.summary(userId),
       sources.notes.listTaskReminders(
         userId,
-        getNotificationDueThroughDate(businessDate, userPreferences.notificationDueSoonDays),
+        getAttentionDueThroughDate(businessDate, userPreferences.notificationDueSoonDays),
       ),
     ]);
     const notificationSources = {
