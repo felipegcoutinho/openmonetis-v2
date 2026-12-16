@@ -7,6 +7,13 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+## [0.24.0-beta.4] - 2026-12-16
+
+Quarta pré-release beta do ciclo 0.24.0. Traz o modo Preto AMOLED, ações rápidas recolhíveis na
+Visão geral, baixa por deslize na lista do celular e regras unificadas entre Notificações e Precisa
+de atenção. Também adiciona celebrações nas cores do tema, confirmação por pressão longa em ações
+destrutivas de Ajustes e refinamentos visuais na navegação, gráficos e indicadores.
+
 ### Adicionado
 
 - Visão geral: no computador, as ações rápidas do topo podem ser recolhidas num único botão + e o
