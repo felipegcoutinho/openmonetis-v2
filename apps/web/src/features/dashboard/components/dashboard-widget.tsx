@@ -32,7 +32,7 @@ export function DashboardWidget({
             <CardTitle asChild className="flex min-w-0 items-center gap-2 text-[0.9375rem]">
               <h3>
                 {icon ? (
-                  <span className="grid size-4 shrink-0 place-items-center text-muted-foreground [&>svg]:size-4">
+                  <span className="grid size-4 shrink-0 place-items-center text-foreground [&>svg]:size-4">
                     {icon}
                   </span>
                 ) : null}

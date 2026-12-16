@@ -7,6 +7,15 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+### Alterado
+
+- Interface: botões de ação principais ganharam acabamento em relevo, com brilho no topo e sombra
+  leve; os ícones dos widgets da Visão geral ficaram escuros como os títulos.
+
+### Corrigido
+
+- Interface: o botão de ação principal voltou a mostrar o anel de foco na navegação por teclado.
+
 ## [0.24.0-beta.3] - 2026-12-15
 
 Terceira pré-release beta do ciclo 0.24.0. Traz a opção de desligar o fundo colorido da Visão geral,

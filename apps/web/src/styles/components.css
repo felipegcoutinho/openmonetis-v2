@@ -3,8 +3,11 @@
 }
 
 /*
- * Primary action: coral fill with a soft light falling from the top edge. The light is the only
- * effect — it brightens on hover and goes out on press, while the fill itself settles darker.
+ * Primary action: a raised, glossy coral button. A faint rim outlines the fill, a light falls from the
+ * top edge, a white hairline catches the top bevel and a short shadow lifts it off the surface. The
+ * rim is black at low alpha over the fill, so it reads as a slightly deeper coral on any theme. The
+ * light brightens on hover and goes out on press, while the fill itself settles darker. The focus
+ * ring is redrawn here because this rule's `box-shadow` sits outside Tailwind's utilities layer.
  */
 @property --primary-action-light {
   syntax: "<percentage>";
@@ -13,23 +16,34 @@
 }
 
 .primary-action {
-  --primary-action-light: 16%;
-  border-color: transparent;
+  --primary-action-light: 26%;
+  --primary-action-bevel:
+    inset 0 1px 0 0 rgb(255 255 255 / 0.42), inset 0 -1px 0 0 rgb(0 0 0 / 0.06);
+  --primary-action-lift:
+    0 1px 2px 0 rgb(0 0 0 / 0.08),
+    0 2px 6px -2px color-mix(in oklch, var(--primary) 45%, transparent);
+  border-color: rgb(0 0 0 / 0.08);
   background-color: var(--primary);
-  background-image: radial-gradient(
-    120% 150% at 50% -20%,
+  background-image: linear-gradient(
+    to bottom,
     color-mix(in srgb, white var(--primary-action-light), transparent),
-    transparent 70%
+    transparent 75%
   );
   background-clip: border-box;
-  box-shadow: none;
-  transition-property: color, background-color, scale, --primary-action-light;
+  box-shadow: var(--primary-action-bevel), var(--primary-action-lift);
+  transition-property: color, background-color, box-shadow, scale, --primary-action-light;
   transition-duration: var(--duration-base);
+}
+
+.primary-action:focus-visible {
+  box-shadow:
+    var(--primary-action-bevel),
+    0 0 0 3px var(--ring);
 }
 
 @media (hover: hover) {
   .primary-action:hover:not(:disabled) {
-    --primary-action-light: 34%;
+    --primary-action-light: 40%;
   }
 }
 
@@ -37,11 +51,13 @@
 .primary-action[data-popup-open] {
   --primary-action-light: 0%;
   background-color: color-mix(in oklch, var(--primary) 90%, var(--foreground));
+  box-shadow: inset 0 1px 2px 0 rgb(0 0 0 / 0.14);
   transition-duration: var(--duration-press);
 }
 
 .primary-action:disabled {
   --primary-action-light: 0%;
+  box-shadow: none;
 }
 
 /*
