@@ -8,6 +8,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { GlossyBar, stackSegmentCorners } from "@/components/chart-glossy-bar";
 import { ChartLegendMarker } from "@/components/chart-legend-marker";
 import { InfoTip } from "@/components/info-tip";
 import { MoneyValue } from "@/components/money-value";
@@ -86,6 +87,10 @@ export function MonthlyOutlookChart({
 
   function isTopSegment(item: MonthlyOutlookItem, index: number) {
     return series.slice(index + 1).every(({ key }) => amountOf(item, key) <= 0);
+  }
+
+  function isBottomSegment(item: MonthlyOutlookItem, index: number) {
+    return series.slice(0, index).every(({ key }) => amountOf(item, key) <= 0);
   }
 
   return (
@@ -192,21 +197,23 @@ export function MonthlyOutlookChart({
                     maxBarSize={46}
                     shape={(props: BarShapeProps) => {
                       const item = props.payload as MonthlyOutlookItem;
-                      const radius = isTopSegment(item, index) ? TOP_RADIUS : 0;
                       return variant === "outline" ? (
                         <Rectangle
                           {...props}
                           fill="transparent"
-                          radius={radius}
+                          radius={isTopSegment(item, index) ? TOP_RADIUS : 0}
                           stroke={color}
                           strokeDasharray="4 3"
                           strokeWidth={1.5}
                         />
                       ) : (
-                        <Rectangle
+                        <GlossyBar
                           {...props}
+                          corners={stackSegmentCorners(
+                            isTopSegment(item, index),
+                            isBottomSegment(item, index),
+                          )}
                           fillOpacity={item.period === currentPeriod ? 1 : UPCOMING_MONTH_OPACITY}
-                          radius={radius}
                         />
                       );
                     }}

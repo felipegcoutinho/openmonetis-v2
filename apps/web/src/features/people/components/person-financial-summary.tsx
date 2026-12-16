@@ -9,7 +9,8 @@ import {
   ReceiptText,
   Ticket,
 } from "lucide-react";
-import { Bar, BarChart, type BarShapeProps, CartesianGrid, Rectangle, XAxis } from "recharts";
+import { Bar, BarChart, type BarShapeProps, CartesianGrid, XAxis } from "recharts";
+import { GlossyBar, stackSegmentCorners } from "@/components/chart-glossy-bar";
 import { ChartLegendMarker } from "@/components/chart-legend-marker";
 import { MoneyValue } from "@/components/money-value";
 import { usePrivacyMode } from "@/components/privacy-provider";
@@ -26,8 +27,6 @@ import {
   personPaymentMethodChartColors,
   personPaymentMethodLabels,
 } from "../people.presentation";
-
-const TOP_BAR_RADIUS: [number, number, number, number] = [6, 6, 0, 0];
 
 const compactCurrencyFormatter = new Intl.NumberFormat("pt-BR", {
   style: "currency",
@@ -215,7 +214,9 @@ function HistoryCard({ data }: { data: PersonFinancialSummaryOutput }) {
                 shape={(props: BarShapeProps) => {
                   const row = props.payload as PersonHistoryChartRow;
                   const isTop = isTopPersonHistorySegment(row, activePaymentMethods, index);
-                  const radius = isTop ? TOP_BAR_RADIUS : 0;
+                  const isBottom = activePaymentMethods
+                    .slice(0, index)
+                    .every((previousMethod) => row[previousMethod] <= 0);
                   const showTotalLabel =
                     isTop &&
                     row.expenses > 0 &&
@@ -225,7 +226,7 @@ function HistoryCard({ data }: { data: PersonFinancialSummaryOutput }) {
 
                   return (
                     <g>
-                      <Rectangle {...props} radius={radius} />
+                      <GlossyBar {...props} corners={stackSegmentCorners(isTop, isBottom)} />
                       {showTotalLabel ? (
                         <text
                           className="fill-muted-foreground text-2xs"

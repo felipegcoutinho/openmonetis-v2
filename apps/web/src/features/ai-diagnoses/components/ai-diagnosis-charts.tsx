@@ -4,6 +4,7 @@ import { ChartNoAxesCombined } from "lucide-react";
 import {
   Bar,
   BarChart,
+  type BarShapeProps,
   CartesianGrid,
   Cell,
   Line,
@@ -12,6 +13,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { GlossyBar } from "@/components/chart-glossy-bar";
 import { ChartLegendMarker } from "@/components/chart-legend-marker";
 import { MoneyValue } from "@/components/money-value";
 import { usePrivacyMode } from "@/components/privacy-provider";
@@ -157,12 +159,17 @@ function IncomeExpenseChart({
           tickMargin={8}
         />
         <MoneyTooltip config={historyConfig} />
-        <Bar dataKey="income" fill="var(--color-income)" maxBarSize={28} radius={[4, 4, 0, 0]} />
+        <Bar
+          dataKey="income"
+          fill="var(--color-income)"
+          maxBarSize={28}
+          shape={(props: BarShapeProps) => <GlossyBar {...props} />}
+        />
         <Bar
           dataKey="expenses"
           fill="var(--color-expenses)"
           maxBarSize={28}
-          radius={[4, 4, 0, 0]}
+          shape={(props: BarShapeProps) => <GlossyBar {...props} />}
         />
       </BarChart>
     </ChartContainer>
@@ -296,7 +303,11 @@ function MonthlyBalanceChart({
           tickMargin={8}
         />
         <MoneyTooltip config={balanceConfig} />
-        <Bar dataKey="balance" maxBarSize={28} radius={4}>
+        <Bar
+          dataKey="balance"
+          maxBarSize={28}
+          shape={(props: BarShapeProps) => <GlossyBar {...props} />}
+        >
           {data.map((entry) => (
             <Cell
               fill={entry.balance < 0 ? "var(--destructive)" : "var(--success)"}

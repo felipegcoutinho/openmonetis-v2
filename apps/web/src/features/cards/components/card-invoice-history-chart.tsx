@@ -1,6 +1,7 @@
 import type { CardInvoiceHistoryOutput } from "@openmonetis/validators/cards";
 import { useQuery } from "@tanstack/react-query";
-import { Bar, BarChart, CartesianGrid, Cell, XAxis } from "recharts";
+import { Bar, BarChart, type BarShapeProps, CartesianGrid, Cell, XAxis } from "recharts";
+import { GlossyBar } from "@/components/chart-glossy-bar";
 import { ChartPeriodTick } from "@/components/chart-period-tick";
 import { MoneyValue } from "@/components/money-value";
 import { usePrivacyMode } from "@/components/privacy-provider";
@@ -110,7 +111,7 @@ export function CardInvoiceHistoryChart({
                     const selected = (entry as { payload?: HistoryItem }).payload;
                     if (selected) onPeriodChange(selected.period);
                   }}
-                  radius={[3, 3, 0, 0]}
+                  shape={(props: BarShapeProps) => <GlossyBar {...props} />}
                 >
                   {items.map((item) => (
                     <Cell

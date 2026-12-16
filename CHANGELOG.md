@@ -11,6 +11,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 - Interface: botões de ação principais ganharam acabamento em relevo, com brilho no topo e sombra
   leve; os ícones dos widgets da Visão geral ficaram escuros como os títulos.
+- Gráficos: barras verticais com cantos arredondados e brilho suave, e as pilhas lidas como uma
+  barra só.
 
 ### Corrigido
 

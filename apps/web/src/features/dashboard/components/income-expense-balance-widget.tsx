@@ -2,7 +2,16 @@ import type { DashboardMetricsOutput } from "@openmonetis/validators/dashboard";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, LineChart, RefreshCw } from "lucide-react";
-import { Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, XAxis } from "recharts";
+import {
+  Bar,
+  type BarShapeProps,
+  CartesianGrid,
+  ComposedChart,
+  Line,
+  ReferenceLine,
+  XAxis,
+} from "recharts";
+import { GlossyBar } from "@/components/chart-glossy-bar";
 import { ChartLegendMarker } from "@/components/chart-legend-marker";
 import { MoneyValue } from "@/components/money-value";
 import { usePrivacyMode } from "@/components/privacy-provider";
@@ -141,12 +150,17 @@ function FinancialHistoryChart({
             }
             cursor={{ fill: "var(--foreground)", opacity: 0.04 }}
           />
-          <Bar dataKey="income" fill="var(--color-income)" maxBarSize={18} radius={[4, 4, 4, 4]} />
+          <Bar
+            dataKey="income"
+            fill="var(--color-income)"
+            maxBarSize={24}
+            shape={(props: BarShapeProps) => <GlossyBar {...props} />}
+          />
           <Bar
             dataKey="expenses"
             fill="var(--color-expenses)"
-            maxBarSize={18}
-            radius={[4, 4, 4, 4]}
+            maxBarSize={24}
+            shape={(props: BarShapeProps) => <GlossyBar {...props} />}
           />
           <Line
             activeDot={{ r: 3.5 }}
