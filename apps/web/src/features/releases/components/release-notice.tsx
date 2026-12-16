@@ -23,7 +23,12 @@ export function ReleaseNotice({ enabled }: { enabled: boolean }) {
   };
 
   return (
-    <aside className="border-brand/20 border-b bg-brand/10" aria-label="Novidades da versão">
+    // Positioned above the dashboard atmosphere (absolute, z-0 in the same shell), which would
+    // otherwise paint its wash over the strip. A frosted surface keeps it legible over the brand.
+    <aside
+      className="relative z-10 border-border/60 border-b bg-background/75 backdrop-blur-md dark:border-brand/20 dark:bg-brand/10"
+      aria-label="Novidades da versão"
+    >
       <div className="project-container flex items-center gap-3 py-1.5 pr-[max(clamp(1rem,3.5vw,3rem),var(--safe-right))] pl-[max(clamp(1rem,3.5vw,3rem),var(--safe-left))] pointer-coarse:py-1">
         <span className="grid size-7 shrink-0 place-items-center rounded-full bg-brand/15 text-brand-strong">
           <Megaphone aria-hidden="true" className="size-3.5" />

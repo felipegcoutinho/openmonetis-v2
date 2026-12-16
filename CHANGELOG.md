@@ -11,6 +11,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 - Visão geral: o Resultado do mês volta a ser receitas menos despesas; transferências para contas
   fora do saldo, como uma reserva, passam a afetar só o Saldo previsto.
+- Visão geral: o aviso de novidades volta a ficar legível acima do fundo colorido do topo, com
+  superfície translúcida no modo claro.
 
 ## [0.24.0-beta.4] - 2026-12-16
 
