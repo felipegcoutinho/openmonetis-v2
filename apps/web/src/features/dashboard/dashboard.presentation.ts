@@ -42,7 +42,7 @@ export function formatMetricChangePercent(percent: number) {
 export function formatProjectedMetricHelp(period: string) {
   const formattedPeriod = formatDashboardPeriod(period).toLocaleLowerCase("pt-BR");
 
-  return `Saldo das contas consideradas, incluindo somente entradas e saídas ainda pendentes até o fim de ${formattedPeriod}.`;
+  return `Saldo das contas consideradas, incluindo somente entradas e saídas ainda pendentes até o fim de ${formattedPeriod}. Transferências para contas fora do saldo reduzem este valor, e resgates delas o aumentam.`;
 }
 
 export function getAccountBalanceShare(balance: number, totalMagnitude: number) {

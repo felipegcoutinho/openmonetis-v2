@@ -7,6 +7,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+### Corrigido
+
+- Visão geral: o Resultado do mês volta a ser receitas menos despesas; transferências para contas
+  fora do saldo, como uma reserva, passam a afetar só o Saldo previsto.
+
 ## [0.24.0-beta.4] - 2026-12-16
 
 Quarta pré-release beta do ciclo 0.24.0. Traz o modo Preto AMOLED, ações rápidas recolhíveis na

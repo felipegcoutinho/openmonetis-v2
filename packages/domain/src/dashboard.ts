@@ -436,7 +436,6 @@ function calculatePeriod(entries: DashboardMetricEntry[], period: string) {
   let incomeCents = 0;
   let grossExpenseCents = 0;
   let expenseReductionCents = 0;
-  let transferAdjustmentCents = 0;
 
   for (const entry of entries) {
     if (entry.period !== period) continue;
@@ -445,19 +444,16 @@ function calculatePeriod(entries: DashboardMetricEntry[], period: string) {
       entry.personRole !== "admin" ||
       settlesCountedSpending(entry.origin) ||
       entry.origin === "personSettlement" ||
-      entry.excludeFromBalance
+      entry.excludeFromBalance ||
+      // Transfers move money between the user's own accounts: they reach the projected balance,
+      // never the month's result, even when one side is excluded from the balance.
+      entry.type === "transfer" ||
+      entry.origin === "accountBalanceAdjustment"
     ) {
       continue;
     }
 
     const amountCents = toCents(entry.amount);
-
-    if (entry.type === "transfer") {
-      transferAdjustmentCents += amountCents;
-      continue;
-    }
-
-    if (entry.origin === "accountBalanceAdjustment") continue;
 
     if (isExpenseReduction(entry)) {
       expenseReductionCents += Math.abs(amountCents);
@@ -469,8 +465,7 @@ function calculatePeriod(entries: DashboardMetricEntry[], period: string) {
   }
 
   const expenseCents = Math.max(0, grossExpenseCents - expenseReductionCents);
-  const balanceCents =
-    incomeCents - grossExpenseCents + expenseReductionCents + transferAdjustmentCents;
+  const balanceCents = incomeCents - grossExpenseCents + expenseReductionCents;
 
   return {
     balanceCents,
@@ -506,7 +501,7 @@ function hasPeriodData(
     }
 
     if (entry.origin === "accountBalanceAdjustment") return false;
-    if (metric === "balance") return true;
+    if (metric === "balance") return entry.type !== "transfer";
     if (metric === "expenses") return entry.type === "expense" || isExpenseReduction(entry);
     return entry.type === "income" && !isExpenseReduction(entry);
   });

@@ -68,7 +68,7 @@ const cards: Array<{
     key: "balance",
     label: "Resultado do mês",
     description: "Receitas menos despesas",
-    help: "Receitas menos despesas atribuídas a você no mês selecionado, incluindo recorrências previstas.",
+    help: "Receitas menos despesas atribuídas a você no mês selecionado, incluindo recorrências previstas. Transferências entre suas contas não entram nesta conta.",
     icon: Scale,
     iconClassName: "text-muted-foreground",
     invertTrend: false,

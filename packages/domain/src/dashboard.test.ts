@@ -4,7 +4,10 @@ import {
   buildDashboardAttentionItems,
   calculateDashboardCategoryBreakdown,
   calculateDashboardExpenseDistribution,
+  calculateDashboardHistory,
+  calculateDashboardMetrics,
   compareDashboardMetric,
+  type DashboardMetricEntry,
 } from "./dashboard";
 
 const today = "2026-10-29";
@@ -324,4 +327,124 @@ test("category breakdown and expense distribution conserve net totals under cros
   assert.equal(distribution.totalAmount, 0);
   assert.deepEqual(distribution.conditions, []);
   assert.deepEqual(distribution.paymentMethods, []);
+});
+
+function metricEntry(
+  overrides: Partial<DashboardMetricEntry> &
+    Pick<DashboardMetricEntry, "amount" | "period" | "type">,
+): DashboardMetricEntry {
+  return {
+    accountId: "account-main",
+    cardId: null,
+    excludeFromBalance: false,
+    forecastAmount: 0,
+    forecastPeriod: null,
+    origin: "regular",
+    personRole: "admin",
+    ...overrides,
+  };
+}
+
+/** Both legs of a transfer, as the API posts them: outflow on the source, inflow on the destination. */
+function transferLegs(input: {
+  amount: number;
+  destinationExcluded: boolean;
+  forecastPeriod?: string;
+  period: string;
+  sourceExcluded: boolean;
+}): DashboardMetricEntry[] {
+  const forecastPeriod = input.forecastPeriod ?? null;
+  return [
+    metricEntry({
+      accountId: "account-source",
+      amount: -input.amount,
+      excludeFromBalance: input.sourceExcluded,
+      forecastAmount: forecastPeriod ? -input.amount : 0,
+      forecastPeriod,
+      period: input.period,
+      type: "transfer",
+    }),
+    metricEntry({
+      accountId: "account-destination",
+      amount: input.amount,
+      excludeFromBalance: input.destinationExcluded,
+      forecastAmount: forecastPeriod ? input.amount : 0,
+      forecastPeriod,
+      period: input.period,
+      type: "transfer",
+    }),
+  ];
+}
+
+test("month result is income minus expenses, whatever transfers to or from excluded accounts", () => {
+  const entries = [
+    metricEntry({ amount: 3679.82, period: "2027-01", type: "income" }),
+    metricEntry({ amount: -3341.98, period: "2027-01", type: "expense" }),
+    // Saving into an account excluded from the balance.
+    ...transferLegs({
+      amount: 300,
+      destinationExcluded: true,
+      forecastPeriod: "2027-01",
+      period: "2027-01",
+      sourceExcluded: false,
+    }),
+    metricEntry({ amount: 5332.14, period: "2026-12", type: "income" }),
+    metricEntry({ amount: -5712.87, period: "2026-12", type: "expense" }),
+    // Withdrawing from an excluded account back into the balance.
+    ...transferLegs({
+      amount: 1400,
+      destinationExcluded: false,
+      period: "2026-12",
+      sourceExcluded: true,
+    }),
+    // Transfer between two accounts that count towards the balance.
+    ...transferLegs({
+      amount: 50,
+      destinationExcluded: false,
+      period: "2026-12",
+      sourceExcluded: false,
+    }),
+  ];
+
+  const metrics = calculateDashboardMetrics({
+    currentAccountBalance: 1000,
+    currentPeriod: "2027-01",
+    entries,
+    previousAccountBalance: 1000,
+    previousPeriod: "2026-12",
+  });
+
+  assert.deepEqual(
+    { income: metrics.income.current, expenses: metrics.expenses.current },
+    { income: 3679.82, expenses: 3341.98 },
+  );
+  assert.equal(metrics.balance.current, 337.84);
+  assert.equal(metrics.balance.previous, -380.73);
+  // The pending saving still leaves the accounts counted in the balance.
+  assert.equal(metrics.projected.current, 700);
+
+  assert.deepEqual(
+    calculateDashboardHistory(entries, ["2026-12", "2027-01"]).map((item) => item.balance),
+    [-380.73, 337.84],
+  );
+});
+
+test("a month with only transfers has no result to compare against", () => {
+  const entries = transferLegs({
+    amount: 300,
+    destinationExcluded: true,
+    period: "2026-12",
+    sourceExcluded: false,
+  });
+
+  const metrics = calculateDashboardMetrics({
+    currentAccountBalance: 0,
+    currentPeriod: "2027-01",
+    entries,
+    previousAccountBalance: 0,
+    previousPeriod: "2026-12",
+  });
+
+  assert.equal(metrics.balance.previous, 0);
+  assert.equal(metrics.balance.hasPreviousData, false);
 });

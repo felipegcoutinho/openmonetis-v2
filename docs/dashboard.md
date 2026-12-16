@@ -54,12 +54,20 @@ As regras puras ficam em `packages/domain/src/dashboard.ts`:
 - **Competência, caixa e projeção:**
   - `metrics`, `history` (6 meses), `expenseDistribution`, `categoryBreakdown` e `peopleExpenses`
     usam a competência do lançamento (boletos pelo mês de compra; cartão pelo período da fatura).
+  - `metrics.balance` (Resultado do mês) e o resultado de `history` são sempre
+    receitas menos despesas brutas, somando de volta estornos e reduções de fatura. Transferências
+    nunca entram nessa conta, nem quando uma das pontas é uma conta `excludeFromBalance`: guardar
+    dinheiro numa reserva não piora o mês e resgatá-lo não o melhora. Um mês só com transferências
+    não conta como dado anterior para o resultado.
   - `accounts` opera em regime de caixa (`accountingBasis: "cash"`, sem pendentes); `totalBalance`
     desconsidera contas marcadas como `excludeFromBalance`.
   - `metrics.projected` parte do saldo atual das contas incluídas no saldo total e soma movimentos
     ainda pendentes da pessoa administradora até o período consultado (incluindo parcelas pendentes
     de acordos de dívidas), descontando alocações já pagas de faturas
     (`invoice_payment_allocations`) para não subtrair uma fatura duas vezes.
+    Transferências pendentes de ou para contas `excludeFromBalance` alteram o saldo previsto, já
+    que o dinheiro sai ou entra no conjunto de contas consideradas. Por isso a variação do saldo
+    previsto entre dois meses pode diferir do Resultado do mês.
   - `paymentStatus` separa receitas e despesas do período entre `confirmed` (no cartão, fatura
     `paid`) e `pending`.
 - **Origens excluídas e reduções:**
