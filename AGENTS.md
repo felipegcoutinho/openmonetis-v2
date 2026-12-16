@@ -231,10 +231,14 @@ escopo.
   diagnóstico, correção confirmada e re-auditoria, sem instalar `@tanstack/oracles` no repositório
   nem autorizar commit, push, tag, release ou deploy. Ambos aceitam caminhos do repositório logo
   depois da frase para limitar o escopo.
+- A mensagem exata e autônoma **"Execute a promoção"** (na branch `beta`) ativa a skill privada
+  `$openmonetis-promote`, que deve reler e executar integralmente `promote.md` e `deploy.md` da raiz
+  do projeto. Integra a `beta` na `main`, publica a versão estável pelo fluxo de deploy e realinha a
+  `beta` com a `main` por fast-forward, sem resolver conflitos nem editar migrations.
 - Menções explicativas, condicionais ou entre aspas não acionam nenhum desses fluxos.
 - Se a skill ou seu playbook estiver ausente, vazio ou ilegível, interromper e informar o usuário;
   nunca reconstruir suas instruções por suposição.
-- `commits.md`, `deploy.md`, `cleanup.md`, `oracles.md` e as quatro skills são privados do
+- `commits.md`, `deploy.md`, `cleanup.md`, `oracles.md`, `promote.md` e as cinco skills são privados do
   mantenedor, ignorados pelo Git e não fazem parte da documentação pública do OpenMonetis.
 
 ## 17. Princípio Final
