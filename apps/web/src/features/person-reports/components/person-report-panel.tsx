@@ -201,20 +201,17 @@ function PersonReportSummary({
       <CardContent className="grid gap-4">
         <div className="grid gap-3 sm:grid-cols-3">
           <StatCard
-            className="shadow-none"
             description={<PersonReportComparison comparison={report.comparison} />}
             icon={<CalendarRange />}
             label="Total do mês"
             value={<MoneyValue amount={balance.dueAmount} />}
           />
           <StatCard
-            className="shadow-none"
             icon={<ArrowDownLeft />}
             label="Repasses recebidos"
             value={<MoneyValue amount={balance.settledAmount} />}
           />
           <StatCard
-            className="shadow-none"
             icon={<PersonBalanceIcon status={balance.status} />}
             label={personBalanceLabel(balance.status)}
             value={<MoneyValue amount={getPersonBalanceAmount(balance)} />}

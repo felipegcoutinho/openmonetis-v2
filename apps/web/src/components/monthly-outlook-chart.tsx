@@ -94,7 +94,7 @@ export function MonthlyOutlookChart({
   }
 
   return (
-    <Card className="gap-0 py-0 shadow-none">
+    <Card className="gap-0 py-0">
       <CardHeader className="flex flex-row items-center gap-3 p-5 pb-2 sm:p-6 sm:pb-2">
         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-muted">
           <ChartColumn aria-hidden="true" className="size-5" />

@@ -22,7 +22,7 @@ import {
 export function CommitmentsTable({ report }: { report: CommitmentsOutput }) {
   const hasCredits = report.months.some((month) => month.creditsAmount > 0);
   return (
-    <Card className="gap-0 overflow-x-auto py-0 shadow-none">
+    <Card className="gap-0 overflow-x-auto py-0">
       <Table aria-label="Compromissos por mês">
         <TableHeader>
           <TableRow>

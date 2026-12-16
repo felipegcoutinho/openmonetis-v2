@@ -101,19 +101,16 @@ export function PersonSettlementsCard({
           {balance ? (
             <div className="grid gap-3 sm:grid-cols-3">
               <StatCard
-                className="shadow-none"
                 icon={<ReceiptText />}
                 label="Atribuído"
                 value={<MoneyValue amount={balance.assignedAmount} />}
               />
               <StatCard
-                className="shadow-none"
                 icon={<ArrowDownLeft />}
                 label="Recebido"
                 value={<MoneyValue amount={balance.settledAmount} />}
               />
               <StatCard
-                className="shadow-none"
                 icon={<PersonBalanceIcon status={balance.status} />}
                 label={personBalanceLabel(balance.status)}
                 value={<MoneyValue amount={getPersonBalanceAmount(balance)} />}

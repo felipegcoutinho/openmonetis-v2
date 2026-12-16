@@ -333,7 +333,6 @@
   }
 }
 
-[data-slot="table-row"][data-state="selected"] > [data-slot="table-cell"]:first-child,
 [data-slot="table-row"]:has([aria-expanded="true"]) > [data-slot="table-cell"]:first-child {
   border-left-color: var(--primary);
 }

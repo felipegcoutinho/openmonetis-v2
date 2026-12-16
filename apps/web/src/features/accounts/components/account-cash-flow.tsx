@@ -50,7 +50,7 @@ export function AccountCashFlow({
   const query = useQuery(accountCashFlowQueryOptions(accountId, period));
 
   return (
-    <Card className="gap-0 border py-0 shadow-none">
+    <Card className="gap-0 border py-0">
       <Tabs className="gap-0" defaultValue="daily">
         <CardHeader className="gap-2 border-b pt-4 pb-0!">
           <CardTitle className="flex items-center gap-2 text-base">

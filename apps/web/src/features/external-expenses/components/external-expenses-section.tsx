@@ -139,7 +139,7 @@ export function ExternalExpensesSection({ period }: { period: string }) {
 
       {query.isLoading ? <ExternalExpensesLoading /> : null}
       {query.isError ? (
-        <Card className="border-dashed shadow-none">
+        <Card className="border-dashed">
           <CardContent className="grid justify-items-center py-12 text-center">
             <p className="font-medium">Não foi possível carregar os lançamentos externos</p>
             <Button className="mt-3" onClick={() => void query.refetch()} variant="outline">

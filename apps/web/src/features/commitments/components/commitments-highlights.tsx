@@ -59,7 +59,7 @@ export function CommitmentsHighlights({ report }: { report: CommitmentsOutput })
         />
       </section>
       <div className="grid gap-4 xl:grid-cols-2">
-        <Card className="gap-2 p-5 shadow-none">
+        <Card className="gap-2 p-5">
           <h2 className="flex items-center gap-2 font-heading font-medium text-base leading-normal">
             <TrendingDown aria-hidden="true" className="size-4 shrink-0" />
             Próximo alívio
@@ -80,7 +80,7 @@ export function CommitmentsHighlights({ report }: { report: CommitmentsOutput })
             </p>
           )}
         </Card>
-        <Card className="gap-2 p-5 shadow-none">
+        <Card className="gap-2 p-5">
           <h2 className="flex items-center gap-2 font-heading font-medium text-base leading-normal">
             <CalendarCheck aria-hidden="true" className="size-4 shrink-0" />
             Parcelamentos que terminam

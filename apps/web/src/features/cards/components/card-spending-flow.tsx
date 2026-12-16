@@ -68,7 +68,7 @@ export function CardSpendingFlow({
   const [activeView, setActiveView] = useState<SpendingView>("cycle");
 
   return (
-    <Card className="gap-0 border py-0 shadow-none">
+    <Card className="gap-0 border py-0">
       <Tabs
         className="gap-0"
         onValueChange={(value) => setActiveView(value as SpendingView)}

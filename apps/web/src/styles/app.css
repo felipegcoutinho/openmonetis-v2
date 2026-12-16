@@ -50,7 +50,6 @@
   --color-field: var(--field);
   --color-ring: var(--ring);
   --color-overlay: var(--overlay);
-  --color-material: var(--material);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -65,5 +64,4 @@
   --shadow-xl: var(--elevation-3);
   --shadow-menu: var(--menu-shadow);
   --ease-out: var(--ease-out-strong);
-  --ease-in-out: var(--ease-in-out-strong);
 }

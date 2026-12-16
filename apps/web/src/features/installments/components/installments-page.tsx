@@ -189,7 +189,7 @@ export function InstallmentsPage({ search, onSearchChange }: InstallmentsPagePro
               />
 
               <section aria-labelledby="installment-groups-title">
-                <Card className="gap-0 py-0 shadow-none">
+                <Card className="gap-0 py-0">
                   <CardHeader className="flex flex-col items-stretch gap-4 p-5 sm:p-6">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>

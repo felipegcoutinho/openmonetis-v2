@@ -32,7 +32,7 @@ export function CommitmentsChart({
 }) {
   const { isPrivacyModeEnabled } = usePrivacyMode();
   return (
-    <Card className="gap-0 py-0 shadow-none">
+    <Card className="gap-0 py-0">
       <CardHeader className="p-5 pb-2 sm:p-6 sm:pb-2">
         <h2 className="flex items-center gap-2 font-heading font-medium text-base leading-normal">
           <ChartNoAxesCombined aria-hidden="true" className="size-4 shrink-0" />
