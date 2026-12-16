@@ -151,6 +151,18 @@
   --material: color-mix(in srgb, var(--card) 84%, transparent);
 }
 
+/*
+ * Quick action discs mix their tone into the card, not into transparency: over the translucent
+ * bar a transparent tint would pick up the hero colour behind it and turn muddy.
+ */
+.quick-action-chip {
+  background-color: color-mix(in oklch, var(--chip-tone) 18%, var(--card));
+}
+
+.group\/quick-action:hover .quick-action-chip {
+  background-color: color-mix(in oklch, var(--chip-tone) 28%, var(--card));
+}
+
 :where(:root:not([data-palette]), [data-palette="openmonetis-light"])
   [data-slot="sheet-content"]:not(.dark) {
   background-color: var(--popover);

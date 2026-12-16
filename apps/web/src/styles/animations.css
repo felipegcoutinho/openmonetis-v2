@@ -188,3 +188,23 @@ html:active-view-transition-type(theme)::view-transition-new(root) {
   animation-duration: var(--duration-fast);
   animation-timing-function: var(--ease-out-strong);
 }
+
+/* Dashboard quick actions unroll leftwards out of their toggle, the disc at the bar's right end. */
+@keyframes quick-actions-reveal {
+  from {
+    clip-path: inset(0 0 0 calc(100% - 3.125rem) round 9999px);
+  }
+  to {
+    clip-path: inset(0 0 0 0 round 9999px);
+  }
+}
+
+.quick-actions-reveal {
+  animation: quick-actions-reveal 260ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quick-actions-reveal {
+    animation: none;
+  }
+}

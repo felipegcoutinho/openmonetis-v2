@@ -11,6 +11,7 @@ export const preferencesRepository = {
         darkPalette: userPreferences.darkPalette,
         dashboardAtmosphere: userPreferences.dashboardAtmosphere,
         amoledDark: userPreferences.amoledDark,
+        dashboardQuickActionsExpanded: userPreferences.dashboardQuickActionsExpanded,
         hideValuesOnStart: userPreferences.hideValuesOnStart,
         defaultPaymentMethod: userPreferences.defaultPaymentMethod,
         defaultAccountId: financialAccounts.id,

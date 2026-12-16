@@ -82,6 +82,8 @@ export type UserPreferences = {
   dashboardAtmosphere: boolean;
   /** In dark mode, turns the canvas pure black and the surfaces near-black, for OLED screens. */
   amoledDark: boolean;
+  /** Shows the dashboard quick actions open (the default); folded, they become a single button. */
+  dashboardQuickActionsExpanded: boolean;
   hideValuesOnStart: boolean;
   defaultPaymentMethod: PaymentMethod;
   defaultAccountId: string | null;
@@ -98,6 +100,7 @@ export type UserPreferencesRecord = {
   darkPalette: string;
   dashboardAtmosphere: boolean;
   amoledDark: boolean;
+  dashboardQuickActionsExpanded: boolean;
   hideValuesOnStart: boolean;
   defaultPaymentMethod: string;
   defaultAccountId: string | null;
@@ -124,6 +127,7 @@ export function createDefaultUserPreferences(): UserPreferences {
     darkPalette: "openmonetis",
     dashboardAtmosphere: true,
     amoledDark: false,
+    dashboardQuickActionsExpanded: true,
     hideValuesOnStart: false,
     defaultPaymentMethod: "credit_card",
     defaultAccountId: null,
@@ -157,6 +161,10 @@ export function normalizeUserPreferences(
         : defaults.dashboardAtmosphere,
     amoledDark:
       typeof preferences.amoledDark === "boolean" ? preferences.amoledDark : defaults.amoledDark,
+    dashboardQuickActionsExpanded:
+      typeof preferences.dashboardQuickActionsExpanded === "boolean"
+        ? preferences.dashboardQuickActionsExpanded
+        : defaults.dashboardQuickActionsExpanded,
     hideValuesOnStart:
       typeof preferences.hideValuesOnStart === "boolean"
         ? preferences.hideValuesOnStart

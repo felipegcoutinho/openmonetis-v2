@@ -1,0 +1,1 @@
+ALTER TABLE "user_preferences" ADD COLUMN "dashboard_quick_actions_expanded" boolean DEFAULT true NOT NULL;

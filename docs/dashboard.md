@@ -23,6 +23,15 @@ urgentes ordenadas por gravidade.
     ordens já salvas.
   - `DELETE /dashboard/preferences` remove a personalização e restaura o layout padrão.
 
+## Ações rápidas
+
+No computador, as ações rápidas do topo (Receita, Despesa, Transferir e Anotação) ficam abertas por
+padrão. O botão no fim da barra a recolhe num único botão **+**, no mesmo lugar; clicado de novo, ele
+gira para **×** e a barra se desenrola dele para a esquerda. A escolha é salva por usuário em
+`dashboardQuickActionsExpanded` (`GET`/`PATCH /preferences`, coluna
+`dashboard_quick_actions_expanded`, padrão `true`). No celular as ações continuam sempre visíveis,
+em cartões.
+
 ## Fundo colorido do topo
 
 O topo da Visão geral tem um fundo colorido com um grão fino. No modo claro, a cor do tema fica

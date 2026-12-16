@@ -91,6 +91,14 @@ test("the AMOLED black stays on across preference updates", async () => {
   assert.equal(updated.amoledDark, true);
 });
 
+test("folded dashboard quick actions stay folded across preference updates", async () => {
+  const { service } = setup();
+  const saved = await service.update({ dashboardQuickActionsExpanded: false }, "user-a");
+  assert.equal(saved.dashboardQuickActionsExpanded, false);
+  const updated = await service.update({ hideValuesOnStart: true }, "user-a");
+  assert.equal(updated.dashboardQuickActionsExpanded, false);
+});
+
 test("a palette unknown in its mode falls back to the OpenMonetis palette", async () => {
   const { service } = setup();
   const saved = await service.update(

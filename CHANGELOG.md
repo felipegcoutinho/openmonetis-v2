@@ -9,6 +9,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Adicionado
 
+- Visão geral: no computador, as ações rápidas do topo podem ser recolhidas num único botão + e o
+  estado é lembrado na conta.
+- API: campo `dashboardQuickActionsExpanded` em `/preferences`. Migration
+  `0047_dashboard_quick_actions`.
 - API: campo `exceededAmount` nas notificações de orçamento de `GET /notifications`.
 - Preferências > Aparência: opção Preto AMOLED no modo escuro, com fundo preto puro e cartões quase
   pretos em qualquer tema escuro.
@@ -44,12 +48,13 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Notas de atualização
 
-- Banco: a migration `0046_amoled_dark` adiciona a coluna `amoled_dark` (booleana, padrão `false`)
-  em `user_preferences`, sem alterar registros existentes. Faça backup do PostgreSQL antes de
-  atualizar e acompanhe `docker compose logs migrator`.
-- API: `GET /preferences` e `PATCH /preferences` passam a incluir o campo opcional `amoledDark`, e
-  `GET /notifications` inclui `exceededAmount` em notificações de orçamento. Mudanças
-  retrocompatíveis; clientes existentes não exigem adaptação.
+- Banco: as migrations `0046_amoled_dark` e `0047_dashboard_quick_actions` adicionam as colunas
+  `amoled_dark` (booleana, padrão `false`) e `dashboard_quick_actions_expanded` (booleana, padrão
+  `true`) em `user_preferences`, sem alterar registros existentes. Faça backup do PostgreSQL antes
+  de atualizar e acompanhe `docker compose logs migrator`.
+- API: `GET /preferences` e `PATCH /preferences` incluem os campos opcionais `amoledDark` e
+  `dashboardQuickActionsExpanded`, e `GET /notifications` inclui `exceededAmount` em notificações de
+  orçamento. Mudanças retrocompatíveis; clientes existentes não exigem adaptação.
 
 ## [0.24.0-beta.3] - 2026-12-15
 

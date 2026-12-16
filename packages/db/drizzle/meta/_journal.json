@@ -330,6 +330,13 @@
       "when": 1797431117221,
       "tag": "0046_amoled_dark",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1797433436119,
+      "tag": "0047_dashboard_quick_actions",
+      "breakpoints": true
     }
   ]
 }

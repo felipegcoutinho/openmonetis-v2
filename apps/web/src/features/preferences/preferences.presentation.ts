@@ -179,7 +179,10 @@ export function getAppearance(preferences: Appearance): Appearance {
   };
 }
 
-/** The preferences saved with the form; the appearance is saved on its own, as it changes. */
+/**
+ * The preferences saved with the form; the appearance and the dashboard quick actions layout are
+ * saved on their own, as they change.
+ */
 export function getFormPreferences(preferences: UserPreferencesOutput) {
   const {
     theme: _theme,
@@ -187,6 +190,7 @@ export function getFormPreferences(preferences: UserPreferencesOutput) {
     darkPalette: _dark,
     dashboardAtmosphere: _dashboardAtmosphere,
     amoledDark: _amoledDark,
+    dashboardQuickActionsExpanded: _dashboardQuickActionsExpanded,
     ...formPreferences
   } = preferences;
   return formPreferences;
