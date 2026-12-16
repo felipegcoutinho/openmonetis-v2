@@ -7,6 +7,12 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+## [0.24.0-beta.5] - 2026-12-16
+
+Quinta pré-release beta do ciclo 0.24.0. Corrige o Resultado do mês na Visão geral, que volta a ser
+receitas menos despesas sem ser afetado por transferências para contas fora do saldo, e mantém o
+aviso de novidades legível acima do fundo colorido do topo.
+
 ### Corrigido
 
 - Visão geral: o Resultado do mês volta a ser receitas menos despesas; transferências para contas
