@@ -16,7 +16,11 @@ import {
 import { cn } from "@/lib/utils";
 import { dashboardNavItem, navSections } from "./nav-items";
 import { NavLink } from "./nav-link";
-import { headerIconButtonClassName } from "./navbar-options";
+import {
+  headerIconButtonClassName,
+  navigationMenuItemActiveClassName,
+  navigationMenuItemInteractiveClassName,
+} from "./navbar-options";
 import { NavigationSectionItems } from "./navigation-section-items";
 
 export function MobileNavigationMenu({
@@ -94,8 +98,9 @@ export function MobileNavigationMenu({
             </section>
             <NavLink
               className={cn(
-                "pressable flex min-h-11 items-center rounded-md px-3 font-medium text-sm hover:bg-accent",
-                location.pathname === dashboardNavItem.href && "bg-accent",
+                "pressable flex min-h-11 items-center rounded-md px-3 font-medium text-sm",
+                navigationMenuItemInteractiveClassName,
+                location.pathname === dashboardNavItem.href && navigationMenuItemActiveClassName,
               )}
               href={dashboardNavItem.href}
               onClick={() => setMobileNavigationOpen(false)}
@@ -120,8 +125,9 @@ export function MobileNavigationMenu({
             <div className="border-t pt-2 md:hidden">
               <NavLink
                 className={cn(
-                  "pressable flex min-h-12 items-center gap-3 rounded-md px-3 font-medium text-sm hover:bg-accent",
-                  location.pathname === "/settings" && "bg-accent",
+                  "pressable flex min-h-12 items-center gap-3 rounded-md px-3 font-medium text-sm",
+                  navigationMenuItemInteractiveClassName,
+                  location.pathname === "/settings" && navigationMenuItemActiveClassName,
                 )}
                 href="/settings"
                 onClick={() => setMobileNavigationOpen(false)}

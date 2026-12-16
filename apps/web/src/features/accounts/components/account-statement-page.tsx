@@ -200,20 +200,13 @@ function AccountStatementSummary({
   const yieldFirst = isYieldAccountType(account.type);
   const canAdjustBalance = period <= getCurrentPeriodInBrazil();
   const yieldAction = (
-    <FinancialSummaryAction
-      primary={yieldFirst}
-      disabled={isRefreshing}
-      key="yield"
-      onClick={onAddYield}
-      type="button"
-    >
+    <FinancialSummaryAction disabled={isRefreshing} key="yield" onClick={onAddYield} type="button">
       <TrendingUp aria-hidden="true" className="size-4" />
       Adicionar rendimento
     </FinancialSummaryAction>
   );
   const adjustAction = canAdjustBalance ? (
     <FinancialSummaryAction
-      primary={!yieldFirst}
       disabled={isRefreshing}
       key="adjust"
       onClick={onAdjustBalance}

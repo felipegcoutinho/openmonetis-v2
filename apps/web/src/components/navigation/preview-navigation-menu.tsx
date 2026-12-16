@@ -18,7 +18,11 @@ import { getInitials } from "@/lib/name-presentation";
 import { cn } from "@/lib/utils";
 import { isPathActive, type NavLinkItem } from "./nav-items";
 import { NavLink } from "./nav-link";
-import { desktopNavigationPanelClassName } from "./navbar-options";
+import {
+  desktopNavigationPanelClassName,
+  navigationMenuItemActiveClassName,
+  navigationMenuItemInteractiveClassName,
+} from "./navbar-options";
 
 type NavigationPreview = "cards" | "accounts" | "people";
 
@@ -61,8 +65,10 @@ export function PreviewNavigationMenu({ isOpen, items, pathname }: PreviewNaviga
           return (
             <NavLink
               className={cn(
-                "group flex items-start gap-3 rounded-md px-3 py-2.5 text-sm transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                (active || selected) && "bg-accent text-accent-foreground",
+                "group pressable flex items-start gap-3 rounded-md px-3 py-2.5 text-sm focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                navigationMenuItemInteractiveClassName,
+                selected && "bg-brand/8",
+                active && navigationMenuItemActiveClassName,
               )}
               href={item.href}
               key={item.href}
@@ -214,7 +220,7 @@ function PreviewPanel({
       </div>
       <div className="grid content-start gap-1">{children}</div>
       <Link
-        className="mt-auto flex items-center justify-between rounded-md px-2 py-2 font-medium text-brand-strong text-xs transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="mt-auto flex items-center justify-between rounded-md px-2 py-2 font-medium text-brand-strong text-xs transition-colors hover:bg-brand/8 focus-visible:bg-brand/8 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         to={footerHref}
       >
         {footerLabel}
@@ -290,7 +296,10 @@ function PreviewQueryState({
 function CardPreviewItem({ card }: { card: CardOutput }) {
   return (
     <Link
-      className="flex items-center gap-3 rounded-md px-2 py-2 transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      className={cn(
+        "pressable flex items-center gap-3 rounded-md px-2 py-2 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+        navigationMenuItemInteractiveClassName,
+      )}
       params={{ cardId: card.id }}
       to="/cards/$cardId"
     >
@@ -309,7 +318,10 @@ function CardPreviewItem({ card }: { card: CardOutput }) {
 function AccountPreviewItem({ account }: { account: AccountOutput }) {
   return (
     <Link
-      className="flex items-center gap-3 rounded-md px-2 py-2 transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      className={cn(
+        "pressable flex items-center gap-3 rounded-md px-2 py-2 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+        navigationMenuItemInteractiveClassName,
+      )}
       params={{ accountId: account.id }}
       to="/accounts/$accountId"
     >
@@ -328,7 +340,10 @@ function AccountPreviewItem({ account }: { account: AccountOutput }) {
 function PersonPreviewItem({ person }: { person: PersonOutput }) {
   return (
     <Link
-      className="flex items-center gap-3 rounded-md px-2 py-2 transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      className={cn(
+        "pressable flex items-center gap-3 rounded-md px-2 py-2 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+        navigationMenuItemInteractiveClassName,
+      )}
       params={{ personId: person.id }}
       to="/people/$personId"
     >

@@ -34,7 +34,8 @@ em cartões.
 
 ## Fundo colorido do topo
 
-O topo da Visão geral tem um fundo colorido com um grão fino. No modo claro, a cor do tema fica
+O topo da Visão geral tem um fundo colorido com um pontilhado discreto: pontinhos um pouco mais
+claros que a própria cor, que somem junto com ela. No modo claro, a cor do tema fica
 cheia atrás da barra de navegação, que fica transparente sobre ela, e se desfaz logo abaixo do
 cabeçalho. No modo escuro, o fundo usa um azul noturno suave em vez da cor do tema.
 

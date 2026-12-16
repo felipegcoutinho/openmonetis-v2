@@ -41,6 +41,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Novidades: aviso do canal beta redesenhado, com a versão instalada.
 - Notificações e Precisa de atenção: mesmas regras de prazo, gravidade, ordem e valor acima do
   limite em orçamentos estourados; na central, a seção de vencidos passa a se chamar Urgente.
+- Interface: barra de progresso com ponta sólida, seletor de mês arredondado no computador, vidro
+  fosco com realce do tema nos menus e pontilhado suave no topo da Visão geral.
 
 ### Corrigido
 

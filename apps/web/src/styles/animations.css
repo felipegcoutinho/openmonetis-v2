@@ -10,6 +10,13 @@
   }
 }
 
+/* Grows the width instead of scaling, so the tick mask stays on the grid and the solid tail rides the edge. */
+@keyframes progress-grow {
+  from {
+    width: 0;
+  }
+}
+
 /* Opacity only: a transform here would re-anchor fixed and sticky descendants while it runs. */
 @keyframes page-in {
   from {

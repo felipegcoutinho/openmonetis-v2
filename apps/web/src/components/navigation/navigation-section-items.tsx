@@ -2,6 +2,10 @@ import { cn } from "@/lib/utils";
 
 import { isPathActive, type NavItem } from "./nav-items";
 import { NavLink } from "./nav-link";
+import {
+  navigationMenuItemActiveClassName,
+  navigationMenuItemInteractiveClassName,
+} from "./navbar-options";
 
 export function NavigationSectionItems({
   className,
@@ -23,8 +27,9 @@ export function NavigationSectionItems({
           <NavLink
             aria-current={active ? "page" : undefined}
             className={cn(
-              "pressable flex items-start gap-3 rounded-md px-3 py-2.5 text-sm hover:bg-accent hover:text-accent-foreground",
-              active && "bg-accent text-accent-foreground",
+              "pressable flex items-start gap-3 rounded-md px-3 py-2.5 text-sm",
+              navigationMenuItemInteractiveClassName,
+              active && navigationMenuItemActiveClassName,
             )}
             href={item.href}
             key={item.href}

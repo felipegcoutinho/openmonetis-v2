@@ -215,17 +215,21 @@
   pointer-events: none;
 }
 
-/* Fine monochrome grain layered across the gradient, dissolving cleanly into the canvas. */
+/*
+ * Soft stippled grain: only the brightest noise pixels survive, as light specks blended with
+ * `soft-light`, so each one reads as a slightly paler tint of the colour underneath (every
+ * palette, no hue of its own) and fades out with the wash.
+ */
 .dashboard-atmosphere::after {
   content: "";
   position: absolute;
   inset: 0;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.78' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='1.9' intercept='-0.45'/%3E%3CfeFuncG type='linear' slope='1.9' intercept='-0.45'/%3E%3CfeFuncB type='linear' slope='1.9' intercept='-0.45'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
-  background-size: 220px 220px;
-  opacity: 0.14;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200' viewBox='0 0 200 200'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 1 0 0 0 0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='3.2' intercept='-1.5'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 200px 200px;
+  opacity: var(--atmosphere-grain, 0.45);
   mix-blend-mode: soft-light;
-  -webkit-mask-image: linear-gradient(to bottom, black 0%, black 34%, transparent 92%);
-  mask-image: linear-gradient(to bottom, black 0%, black 34%, transparent 92%);
+  -webkit-mask-image: linear-gradient(to bottom, black 0%, black 38%, transparent 90%);
+  mask-image: linear-gradient(to bottom, black 0%, black 38%, transparent 90%);
   pointer-events: none;
 }
 
@@ -242,6 +246,7 @@
  */
 .dark .dashboard-atmosphere {
   --atmosphere-tint: var(--info);
+  --atmosphere-grain: 0.14;
   --atmosphere-glow: 11%;
   --atmosphere-top: 12%;
   --atmosphere-mid: 7%;
@@ -268,10 +273,6 @@
   --atmosphere-top: 22%;
   --atmosphere-mid: 13%;
   --atmosphere-low: 4%;
-}
-
-.dark .dashboard-atmosphere::after {
-  opacity: 0.1;
 }
 
 /* Turned off in Preferences > Appearance: the dashboard top keeps the plain page canvas. */

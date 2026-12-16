@@ -281,7 +281,6 @@ function CardInvoiceSummary({
             <>
               {canPay ? (
                 <FinancialSummaryAction
-                  primary
                   disabled={payPending || isRefreshing}
                   onClick={onPay}
                   type="button"

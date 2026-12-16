@@ -174,16 +174,14 @@ export function FinancialSummaryHeader({
 
 export function FinancialSummaryAction({
   className,
-  primary = false,
   size = "sm",
   variant = "ghost",
   ...props
-}: ComponentProps<typeof Button> & { primary?: boolean }) {
+}: ComponentProps<typeof Button>) {
   return (
     <Button
       className={cn(
         "rounded-full border-current/30 bg-transparent text-current shadow-none hover:border-current/70 hover:bg-transparent hover:text-current hover:underline focus-visible:border-current focus-visible:ring-current/30 aria-expanded:bg-transparent aria-expanded:text-current dark:hover:bg-transparent",
-        primary && "border-current/40 bg-current/15 hover:bg-current/25 dark:hover:bg-current/25",
         className,
       )}
       size={size}
