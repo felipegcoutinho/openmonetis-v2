@@ -7,130 +7,42 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
-## [0.24.0-beta.6] - 2026-12-16
+## [0.24.0] - 2026-12-16
 
-Sexta pré-release beta do ciclo 0.24.0. Não traz mudanças no aplicativo: ajusta só o processo
-interno de publicação, que passa a reaproveitar a validação e o cache de builds anteriores.
-
-## [0.24.0-beta.5] - 2026-12-16
-
-Quinta pré-release beta do ciclo 0.24.0. Corrige o Resultado do mês na Visão geral, que volta a ser
-receitas menos despesas sem ser afetado por transferências para contas fora do saldo, e mantém o
-aviso de novidades legível acima do fundo colorido do topo.
-
-### Corrigido
-
-- Visão geral: o Resultado do mês volta a ser receitas menos despesas; transferências para contas
-  fora do saldo, como uma reserva, passam a afetar só o Saldo previsto.
-- Visão geral: o aviso de novidades volta a ficar legível acima do fundo colorido do topo, com
-  superfície translúcida no modo claro.
-
-## [0.24.0-beta.4] - 2026-12-16
-
-Quarta pré-release beta do ciclo 0.24.0. Traz o modo Preto AMOLED, ações rápidas recolhíveis na
-Visão geral, baixa por deslize na lista do celular e regras unificadas entre Notificações e Precisa
-de atenção. Também adiciona celebrações nas cores do tema, confirmação por pressão longa em ações
-destrutivas de Ajustes e refinamentos visuais na navegação, gráficos e indicadores.
+Chega a base para o aplicativo Android, com pareamento por QR Code, API versionada e sessões
+próprias, além da confirmação em lote de capturas sugeridas na Caixa de entrada. A versão também
+traz o modo Preto AMOLED, o fundo colorido opcional e ações rápidas recolhíveis na Visão geral,
+baixa por deslize no celular, regras unificadas entre Notificações e Precisa de atenção e corrige o
+Resultado do mês, que deixa de contar transferências.
 
 ### Adicionado
 
-- Visão geral: no computador, as ações rápidas do topo podem ser recolhidas num único botão + e o
-  estado é lembrado na conta.
-- API: campo `dashboardQuickActionsExpanded` em `/preferences`. Migration
-  `0047_dashboard_quick_actions`.
-- API: campo `exceededAmount` nas notificações de orçamento de `GET /notifications`.
+- Integrações: pareamento do aplicativo Android em Ajustes, por QR Code ou pelo botão Abrir no app
+  neste celular, com gestão e encerramento das sessões pareadas.
+- Caixa de entrada: confirmação em lote de capturas sugeridas por regras com revisão prévia
+  selecionável e proteção contra duplicatas, faturas pagas e limite do cartão (#15, @adayanecoutinho).
+- Caixa de entrada: tratar a última captura pendente mostra Tudo em dia, com um brilho curto.
 - Preferências > Aparência: opção Preto AMOLED no modo escuro, com fundo preto puro e cartões quase
   pretos em qualquer tema escuro.
-- API: campo `amoledDark` em `/preferences`. Migration `0046_amoled_dark`.
+- Preferências > Aparência: opção Fundo colorido na Visão geral, que liga ou desliga a cor do tema
+  no topo da página inicial.
+- Visão geral: no computador, as ações rápidas do topo podem ser recolhidas num único botão + e o
+  estado é lembrado na conta.
+- Visão geral: um mês passado com resultado positivo mostra Mês fechado no azul, com uma faixa de
+  luz na primeira visita.
 - Lançamentos: no celular, deslizar um lançamento em aberto para a direita abre a baixa, com
   vibração ao passar do ponto.
 - Metas: o aporte que conclui uma meta comemora com confete nas cores do tema.
-- Caixa de entrada: tratar a última captura pendente mostra Tudo em dia, com um brilho curto.
-- Visão geral: um mês passado com resultado positivo mostra Mês fechado no azul, com uma faixa de
-  luz na primeira visita.
-
-### Alterado
-
-- Interface: botões de ação principais ganharam acabamento em relevo, com brilho no topo e sombra
-  leve; os ícones dos widgets da Visão geral ficaram escuros como os títulos.
-- Gráficos: barras verticais com cantos arredondados e brilho suave, e as pilhas lidas como uma
-  barra só.
-- Ajustes > Dados da conta: excluir o acesso e apagar os dados financeiros exigem segurar o botão;
-  apagar os dados usa o tom de atenção, para não se confundir com a exclusão.
-- Visão geral: ao trocar de mês, os números dos indicadores rolam até o novo valor, sem piscar o
-  carregamento.
-- Interface: botões de copiar confirmam com um ✓ no próprio botão, e o olho do modo privacidade
-  troca de ícone com transição.
-- Aparência: trocar o modo pelo botão de tema espalha o novo tema em círculo a partir dele.
-- Pagamentos: o confete ao pagar uma fatura ou conta passa a usar as cores do tema.
-- Novidades: aviso do canal beta redesenhado, com a versão instalada.
-- Notificações e Precisa de atenção: mesmas regras de prazo, gravidade, ordem e valor acima do
-  limite em orçamentos estourados; na central, a seção de vencidos passa a se chamar Urgente.
-- Interface: barra de progresso com ponta sólida, seletor de mês arredondado no computador, vidro
-  fosco com realce do tema nos menus e pontilhado suave no topo da Visão geral.
-
-### Corrigido
-
-- Interface: o botão de ação principal voltou a mostrar o anel de foco na navegação por teclado.
-
-### Notas de atualização
-
-- Banco: as migrations `0046_amoled_dark` e `0047_dashboard_quick_actions` adicionam as colunas
-  `amoled_dark` (booleana, padrão `false`) e `dashboard_quick_actions_expanded` (booleana, padrão
-  `true`) em `user_preferences`, sem alterar registros existentes. Faça backup do PostgreSQL antes
-  de atualizar e acompanhe `docker compose logs migrator`.
-- API: `GET /preferences` e `PATCH /preferences` incluem os campos opcionais `amoledDark` e
-  `dashboardQuickActionsExpanded`, e `GET /notifications` inclui `exceededAmount` em notificações de
-  orçamento. Mudanças retrocompatíveis; clientes existentes não exigem adaptação.
-
-## [0.24.0-beta.3] - 2026-12-15
-
-Terceira pré-release beta do ciclo 0.24.0. Traz a opção de desligar o fundo colorido da Visão geral,
-um topo mais nítido no modo claro e o botão para abrir o aplicativo Android direto pelo celular no
-pareamento. Também corrige o realce dos controles de mês e renova a arte do avatar padrão.
-
-### Adicionado
-
-- Preferências > Aparência: opção Fundo colorido na Visão geral, que liga ou desliga a cor do tema
-  no topo da página inicial.
-- API: campo `dashboardAtmosphere` em `/preferences`. Migration `0045_dashboard_atmosphere`.
-
-### Alterado
-
-- Visão geral: no modo claro, a cor do tema fica cheia atrás da navegação e some mais cedo, com
-  cabeçalho mais escuro e grão mais leve; cartões do tema OpenMonetis claro têm contorno suave.
-- Aplicativo Android: no celular, o pareamento ganhou o botão Abrir no app neste celular, e a
-  legenda do QR Code explica onde escanear.
-- Pessoas: nova arte para o avatar padrão, também usado como ícone de origem na Caixa de entrada.
-
-### Corrigido
-
-- Navegação por mês: o realce ao passar o mouse nos controles voltou a ser visível sobre a barra
-  translúcida, nos temas claro e escuro.
-
-### Notas de atualização
-
-- Banco: a migration `0045_dashboard_atmosphere` adiciona a coluna `dashboard_atmosphere` (booleana,
-  padrão `true`) em `user_preferences`, sem alterar registros existentes. Faça backup do PostgreSQL
-  antes de atualizar e acompanhe `docker compose logs migrator`.
-- API: `GET /preferences` e `PATCH /preferences` passam a incluir o campo opcional
-  `dashboardAtmosphere`. Mudança retrocompatível; clientes existentes não exigem adaptação.
-
-## [0.24.0-beta.2] - 2026-12-14
-
-Segunda pré-release beta do ciclo 0.24.0. Traz a confirmação em lote de capturas sugeridas por
-regras na Caixa de entrada, configuração do rate limit de mutações da API por variáveis de ambiente
-para automações e filtro por pessoa na curva diária do gráfico Gastos do cartão.
-
-### Adicionado
-
-- Caixa de entrada: confirmação em lote de capturas sugeridas por regras com revisão prévia
-  selecionável e proteção contra duplicatas, faturas pagas e limite do cartão (#15, @adayanecoutinho).
+- API: prefixo `/api/v1/*`, sessões Bearer assinadas (`sessionBearer`), rotas `/mobile-pairing` e
+  `/api/auth/mobile/pair/exchange` e header `Idempotency-Key`. Migration `0044_mobile_auth_and_idempotency`.
 - API: rotas `GET /inbox/suggested-confirmations` e `POST /inbox/confirm-suggested` com suporte a
   `Idempotency-Key` (#15, @adayanecoutinho).
 - API: variáveis de ambiente `API_RATE_LIMIT_ENABLED` e `API_RATE_LIMIT_MULTIPLIER` para ajustar ou
   desativar o rate limit de mutações em automações, mantendo os limites de autenticação ativos
   (#12, @andrericos).
+- API: campos `dashboardAtmosphere`, `amoledDark` e `dashboardQuickActionsExpanded` em `/preferences`.
+  Migrations `0045_dashboard_atmosphere`, `0046_amoled_dark` e `0047_dashboard_quick_actions`.
+- API: campo `exceededAmount` nas notificações de orçamento de `GET /notifications`.
 
 ### Alterado
 
@@ -138,51 +50,58 @@ para automações e filtro por pessoa na curva diária do gráfico Gastos do car
   maior gasto e os valores acumulados pela pessoa selecionada.
 - API: cada item de `cycleSpending.peopleComparisons` em `/cards` passa a incluir `openingAmount`,
   `peakDay` e `daily`.
+- Regra 50/30/20: layout da página, seletor de pilares, lista de lançamentos e gráfico ajustados
+  para telas menores.
+- Visão geral: o topo ganhou a cor do tema, com barra de navegação transparente ao abrir e, no modo
+  claro, cabeçalho mais escuro e contorno suave nos cartões do tema OpenMonetis.
+- Visão geral: ao trocar de mês, os números dos indicadores rolam até o novo valor, sem piscar o
+  carregamento.
+- Notificações e Precisa de atenção: mesmas regras de prazo, gravidade, ordem e valor acima do
+  limite em orçamentos estourados; na central, a seção de vencidos passa a se chamar Urgente.
+- Ajustes > Dados da conta: excluir o acesso e apagar os dados financeiros exigem segurar o botão;
+  apagar os dados usa o tom de atenção, para não se confundir com a exclusão.
+- Interface: botões de ação principais ganharam acabamento em relevo, com brilho no topo e sombra
+  leve; os ícones dos widgets da Visão geral ficaram escuros como os títulos.
+- Interface: barra de progresso com ponta sólida, seletor de mês arredondado no computador, vidro
+  fosco com realce do tema nos menus e pontilhado suave no topo da Visão geral.
+- Interface: botões de copiar confirmam com um ✓ no próprio botão, e o olho do modo privacidade
+  troca de ícone com transição.
+- Gráficos: barras verticais com cantos arredondados e brilho suave, e as pilhas lidas como uma
+  barra só.
+- Aparência: trocar o modo pelo botão de tema espalha o novo tema em círculo a partir dele.
+- Pagamentos: o confete ao pagar uma fatura ou conta passa a usar as cores do tema.
+- Pessoas: nova arte para o avatar padrão, também usado como ícone de origem na Caixa de entrada.
+- Novidades: aviso do canal beta redesenhado, com a versão instalada.
+
+### Corrigido
+
+- Visão geral: o Resultado do mês volta a ser receitas menos despesas; transferências para contas
+  fora do saldo, como uma reserva, passam a afetar só o Saldo previsto.
+- Interface: o botão de ação principal voltou a mostrar o anel de foco na navegação por teclado.
 
 ### Notas de atualização
 
+- Banco: as migrations `0044_mobile_auth_and_idempotency`, `0045_dashboard_atmosphere`,
+  `0046_amoled_dark` e `0047_dashboard_quick_actions` criam as tabelas `mobile_pairing_codes` e
+  `idempotency_keys` e adicionam em `user_preferences` as colunas booleanas `dashboard_atmosphere`
+  (padrão `true`), `amoled_dark` (padrão `false`) e `dashboard_quick_actions_expanded` (padrão
+  `true`), sem alterar registros existentes. Faça backup do PostgreSQL antes de atualizar e
+  acompanhe `docker compose logs migrator`; desfazer as migrations exige restaurar o backup anterior.
 - Ambiente: adicionadas as variáveis opcionais `API_RATE_LIMIT_ENABLED` (padrão `true`) e
   `API_RATE_LIMIT_MULTIPLIER` (padrão `1`). Os limites de autenticação (`/api/auth/*` e
   `/api/auth/mobile/*`) permanecem sempre ativos. Para aplicar alterações feitas no `.env`, recrie o
   serviço `api` (`docker compose up -d --no-deps --force-recreate api`).
 - Compose: `compose.yml` passa a repassar `API_RATE_LIMIT_ENABLED` e `API_RATE_LIMIT_MULTIPLIER`
   para o serviço `api` com os padrões `true` e `1`, sem exigir alterações em instalações existentes.
-- API: adicionadas as rotas `GET /inbox/suggested-confirmations` e `POST /inbox/confirm-suggested`,
-  além de `openingAmount`, `peakDay` e `daily` em `cycleSpending.peopleComparisons` de `/cards`.
-  Mudanças retrocompatíveis; clientes existentes não exigem adaptação.
-
-## [0.24.0-beta.1] - 2026-12-13
-
-Primeira pré-release beta do ciclo 0.24.0. Traz a base para o aplicativo Android com prefixo
-`/api/v1/*`, sessões Bearer assinadas, pareamento por QR Code em Ajustes e idempotência por
-`Idempotency-Key` em lançamentos e confirmações da Caixa de entrada. Também aprimora a
-responsividade da Regra 50/30/20 e refina o topo do painel mensal, a barra de navegação e as barras
-de progresso.
-
-### Adicionado
-
-- Integrações: pareamento por QR Code em Ajustes para conectar o aplicativo Android e gerenciar ou
-  encerrar sessões pareadas.
-- API: prefixo `/api/v1/*`, sessões Bearer assinadas (`sessionBearer`), rotas `/mobile-pairing` e
-  `/api/auth/mobile/pair/exchange` e header `Idempotency-Key`. Migration `0044_mobile_auth_and_idempotency`.
-
-### Alterado
-
-- Regra 50/30/20: layout da página, seletor de pilares, lista de lançamentos e gráfico ajustados
-  para telas menores.
-- Visão geral: topo do painel ganhou atmosfera própria com barra de navegação transparente ao abrir,
-  além de refinamentos nos controles de mês e barras de progresso.
-
-### Notas de atualização
-
-- Banco: a migration `0044_mobile_auth_and_idempotency` cria as tabelas `mobile_pairing_codes` e
-  `idempotency_keys` sem alterar registros existentes. Faça backup do PostgreSQL antes de
-  atualizar e acompanhe `docker compose logs migrator`; desfazer a migration exige restaurar o
-  backup anterior.
-- API: adicionado o prefixo `/api/v1/*`, autenticação `sessionBearer` para clientes nativos, rotas
-  `/mobile-pairing` e `/api/auth/mobile/pair/exchange`, e suporte opcional ao header
-  `Idempotency-Key` em `POST /transactions` e `POST /inbox/{id}/confirm` (retornando `409` em caso
-  de reuso com payload diferente). Clientes web existentes não exigem adaptação.
+- API: adicionados o prefixo `/api/v1/*`, a autenticação `sessionBearer` para clientes nativos e as
+  rotas `/mobile-pairing`, `/api/auth/mobile/pair/exchange`, `GET /inbox/suggested-confirmations` e
+  `POST /inbox/confirm-suggested`. O header opcional `Idempotency-Key` é aceito em
+  `POST /transactions`, `POST /inbox/{id}/confirm` e `POST /inbox/confirm-suggested`, retornando
+  `409` em caso de reuso com payload diferente. `/preferences` inclui os campos opcionais
+  `dashboardAtmosphere`, `amoledDark` e `dashboardQuickActionsExpanded`; `/cards` inclui
+  `openingAmount`, `peakDay` e `daily` em `cycleSpending.peopleComparisons`; e `GET /notifications`
+  inclui `exceededAmount` em notificações de orçamento. Mudanças retrocompatíveis; clientes
+  existentes não exigem adaptação.
 
 ## [0.23.0] - 2026-12-06
 
@@ -2096,7 +2015,8 @@ API-first, com cliente web em PT-BR, domínio financeiro isolado e implantação
 - Backup e restauração definidos como operações de infraestrutura, cobrindo PostgreSQL, objetos do
   storage e segredos da implantação.
 
-[Unreleased]: https://github.com/felipegcoutinho/openmonetis-v2/compare/v0.23.0...HEAD
+[Unreleased]: https://github.com/felipegcoutinho/openmonetis-v2/compare/v0.24.0...HEAD
+[0.24.0]: https://github.com/felipegcoutinho/openmonetis-v2/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/felipegcoutinho/openmonetis-v2/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/felipegcoutinho/openmonetis-v2/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/felipegcoutinho/openmonetis-v2/compare/v0.20.1...v0.21.0
