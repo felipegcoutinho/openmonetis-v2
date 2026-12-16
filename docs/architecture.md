@@ -32,11 +32,12 @@ públicos e routes não consultam Drizzle diretamente.
 
 ## Fluxo HTTP
 
-O navegador usa uma única origem pública:
+O navegador e os clientes nativos usam uma única origem pública:
 
 ```text
 /api/*       -> mantém o path; Better Auth e compatibilidade do Companion
-/api-proxy/* -> remove o prefixo; endpoints financeiros
+/api-proxy/* -> remove o prefixo; endpoints financeiros do cliente web
+/api/v1/*    -> remove o prefixo; endpoints financeiros para clientes nativos (sessão Bearer)
 ```
 
 No desenvolvimento, o proxy encaminha para `http://localhost:7001`. No Compose, `API_INTERNAL_URL`
@@ -108,8 +109,10 @@ Cada funcionalidade portada deve ser reavaliada antes de entrar na V2.
 
 ## Decisões atuais
 
-- O cliente completo é web; mobile não faz parte do escopo.
-- O Companion Android é externo ao monorepo e usa endpoints de compatibilidade.
+- O único cliente implementado neste monorepo é o web; um cliente mobile não faz parte do escopo.
+- O Companion e o aplicativo Android são externos ao monorepo. O Companion usa os endpoints de
+  compatibilidade; o aplicativo se conecta por pareamento com QR Code e consome `/api/v1/*` com
+  sessão Bearer, conforme a [autenticação mobile](mobile-auth.md).
 - Não existe package SDK; o OpenAPI é a base para um cliente futuro.
 - A suíte automatizada cobre regras de domínio, services, contratos HTTP, middlewares de segurança
   e apresentação do cliente. A CI executa `pnpm check`, `pnpm test:coverage`, `pnpm build`, as 17

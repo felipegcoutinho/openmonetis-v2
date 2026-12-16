@@ -34,7 +34,9 @@
   permitir saldo negativo);
 - parcelas com simulação e antecipação, recorrências (de semanal e quinzenal até anual), orçamentos
   que se repetem todo mês, metas com histórico de aportes, contas a pagar e acompanhamento de
-  **dívidas** com juros e acordo parcelado;
+  **dívidas** com juros e acordo parcelado, com entrada opcional;
+- **regra 50/30/20**, com metas ajustáveis para Essenciais, Desejos e Poupança, classificação dos
+  lançamentos e evolução de 6 meses;
 - visão geral do mês com widgets configuráveis e o painel **Precisa de atenção**, que reúne faturas
   e contas vencidas ou perto do vencimento, tarefas com prazo, orçamentos estourados e capturas a
   revisar, do mais urgente para o menos urgente;
@@ -46,9 +48,10 @@
 - relatórios de evolução por categoria, distribuição financeira, compromissos futuros,
   parcelamentos e recorrências;
 - importação por planilha (XLSX) ou extrato OFX e caixa de entrada do Companion Android, ambos com
-  **conciliação** contra lançamentos já registrados e regras configuráveis de categorização e pessoa;
-- modos claro e escuro com múltiplas paletas de temas, e um aplicativo instalável pelo navegador,
-  pensado para o celular;
+  **conciliação** contra lançamentos já registrados e regras configuráveis de categorização e pessoa,
+  além da confirmação em lote das capturas que as regras já completaram;
+- modos claro e escuro com múltiplas paletas de temas, um aplicativo instalável pelo navegador,
+  pensado para o celular, e pareamento por QR Code com o aplicativo Android;
 - assistente de IA opcional, com diagnóstico da saúde financeira do mês e chat sobre os seus dados,
   usando a própria assinatura de Claude, ChatGPT (Codex) ou a conta Google (Antigravity) de cada
   pessoa.
@@ -89,8 +92,9 @@ Para publicar a aplicação com HTTPS, storage privado e segredos próprios, con
   quem mantém a instalação.
 - Não existe integração com Open Finance. Os dados são inseridos manualmente, por planilha/OFX ou
   pelo fluxo de revisão do Companion.
-- O único cliente implementado neste monorepo é o web. O Companion Android é um projeto externo
-  que usa os endpoints de integração documentados e não substitui um aplicativo mobile completo.
+- O único cliente implementado neste monorepo é o web. O Companion e o aplicativo Android são
+  projetos externos que se conectam à sua instância pelos endpoints documentados: o Companion
+  captura notificações para a Caixa de entrada, e o aplicativo é pareado por QR Code em Ajustes.
 - O assistente de IA vem desligado. Quando habilitado, os dados do mês saem da instalação para o
   fornecedor da assinatura conectada, conforme as permissões que cada pessoa escolhe; veja o
   [guia do assistente de IA](docs/ai-diagnoses.md).
@@ -186,10 +190,12 @@ detalhes e as convenções no [`guia de arquitetura`](docs/architecture.md).
 
 ### Planejamento, painel e relatórios
 
-- [`docs/dashboard.md`](docs/dashboard.md): snapshot mensal, widgets configuráveis, regras contábeis
-  e painel Precisa de atenção;
+- [`docs/dashboard.md`](docs/dashboard.md): snapshot mensal, widgets configuráveis, fundo colorido
+  do topo, regras contábeis e painel Precisa de atenção;
 - [`docs/calendar.md`](docs/calendar.md): calendário de vencimentos, faturas e tarefas do mês;
 - [`docs/budgets.md`](docs/budgets.md): limites do mês, orçamentos recorrentes e ajustes mensais;
+- [`docs/budget-rule.md`](docs/budget-rule.md): regra 50/30/20, classificação dos lançamentos e
+  metas por pilar;
 - [`docs/goals.md`](docs/goals.md): metas financeiras, vínculo com conta e histórico de aportes;
 - [`docs/notes.md`](docs/notes.md): anotações em texto, listas de verificação, tarefas com prazo e
   arquivamento;
@@ -206,7 +212,8 @@ detalhes e as convenções no [`guia de arquitetura`](docs/architecture.md).
 - [`docs/person-connections.md`](docs/person-connections.md): conexões entre pessoas e sincronização
   de gastos externos;
 - [`docs/person-reports.md`](docs/person-reports.md): extrato mensal de cada pessoa externa;
-- [`docs/inbox-rules.md`](docs/inbox-rules.md): regras de sugestão de categoria e pessoa na Caixa de entrada;
+- [`docs/inbox-rules.md`](docs/inbox-rules.md): regras de sugestão de categoria e pessoa na Caixa de
+  entrada e confirmação em lote das capturas sugeridas;
 - [`docs/attachments.md`](docs/attachments.md): anexos de lançamentos e anotações com storage S3;
 - [`docs/companion-api.md`](docs/companion-api.md): contrato do Companion;
 - [`docs/mobile-auth.md`](docs/mobile-auth.md): autenticação mobile por sessão Bearer, `/api/v1/*`,

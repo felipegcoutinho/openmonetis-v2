@@ -38,7 +38,11 @@ A lógica de datas e ciclos fica em `packages/domain/src/cards.ts` e `packages/d
 - **Ritmo do ciclo (`cycleSpending`):** acompanha o gasto diário acumulado entre
   `previousClosingDate + 1 dia` e `closingDate`, somando movimentos fora dessa janela em
   `openingAmount`. Compara o ciclo atual com o anterior dia a dia (ou total final quando fechado),
-  inclusive dividido por pessoa em compras rateadas (`compareCardCycleSpendingByPerson`).
+  inclusive dividido por pessoa em compras rateadas (`compareCardCycleSpendingByPerson`). Cada item
+  de `peopleComparisons` traz a própria curva da pessoa (`openingAmount`, `totalAmount`, `peakDay`,
+  `comparison` e `daily`, com o acumulado do ciclo anterior), calculada só com a parte dela em cada
+  movimento. No gráfico **Gastos do cartão**, o seletor de pessoa aparece quando o ciclo tem mais de
+  uma pessoa e troca a curva diária, o total, o maior gasto e os acumulados pelos dessa pessoa.
 
 ## Pagamentos, reabertura e ajustes
 

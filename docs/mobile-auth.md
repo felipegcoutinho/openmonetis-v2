@@ -33,6 +33,18 @@ Permite autenticar o celular em contas que usam e-mail/senha, Google OAuth ou Pa
 3. **Troca pelo celular:** `POST /api/auth/mobile/pair/exchange` recebe `{ "code": "opmp_...", "deviceName"?: "..." }`, consome o código atomicamente (uso único), cria uma sessão Better Auth e retorna `{ sessionToken, expiresAt, user: { name, email, image } }` (sem `userId`).
 4. **Gestão e revogação:** `GET /mobile-pairing/sessions` lista sessões pareadas ativas e `DELETE /mobile-pairing/sessions/{id}` encerra imediatamente o acesso do aparelho.
 
+### Na interface web
+
+O pareamento fica em **Ajustes > Integrações**, no cartão do aplicativo Android. Ao gerar um código,
+a tela mostra o QR Code, o código `opmp_...` para copiar e a validade de 5 minutos para um único
+uso, e acompanha o estado até o celular concluir a troca ou o código expirar. Os aparelhos pareados
+aparecem na mesma tela, e cada um pode ser desconectado.
+
+Um celular não consegue escanear a própria tela. Por isso, em telas pequenas, a página também
+oferece o botão **Abrir no app neste celular**, que abre o mesmo link `openmonetis://mobile/pair`
+do QR Code direto no aplicativo instalado. Em telas maiores o botão fica oculto e o QR Code é o
+caminho principal.
+
 ## Idempotência (`Idempotency-Key`)
 
 Para evitar duplicação de lançamentos em reenvios de fila offline:

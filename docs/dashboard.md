@@ -23,6 +23,16 @@ urgentes ordenadas por gravidade.
     ordens já salvas.
   - `DELETE /dashboard/preferences` remove a personalização e restaura o layout padrão.
 
+## Fundo colorido do topo
+
+O topo da Visão geral tem um fundo colorido com um grão fino. No modo claro, a cor do tema fica
+cheia atrás da barra de navegação, que fica transparente sobre ela, e se desfaz logo abaixo do
+cabeçalho. No modo escuro, o fundo usa um azul noturno suave em vez da cor do tema.
+
+A opção **Fundo colorido na Visão geral**, em Ajustes > Preferências > Aparência, desliga esse
+fundo e devolve à barra o material comum. Ela é salva em `dashboardAtmosphere`
+(`GET`/`PATCH /preferences`); os detalhes de aplicação estão em [Temas](themes.md).
+
 ## Regras contábeis do painel
 
 As regras puras ficam em `packages/domain/src/dashboard.ts`:
