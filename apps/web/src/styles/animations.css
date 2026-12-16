@@ -48,6 +48,16 @@
   }
 }
 
+/* A soft band of light that crosses a card once, e.g. a month that closed in the black. */
+@keyframes sheen-sweep {
+  from {
+    translate: -100% 0;
+  }
+  to {
+    translate: 100% 0;
+  }
+}
+
 /* A hold that completes clicks into place: a quick swell and settle, like a switch locking. */
 @keyframes hold-settle {
   40% {

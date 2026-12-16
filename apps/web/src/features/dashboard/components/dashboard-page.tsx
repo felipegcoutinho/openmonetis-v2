@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ProtectedRoute } from "@/components/auth/protected-route";
 import { MonthNavigation } from "@/components/month-navigation";
@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { accountsQueryOptions } from "@/features/accounts/accounts.queries";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { authClient } from "@/lib/auth-client";
+import { cn } from "@/lib/utils";
 import { dashboardMetricsQueryOptions } from "../dashboard.queries";
 import { DashboardAttentionWidget } from "./dashboard-attention-widget";
 import {
@@ -36,6 +37,9 @@ export function DashboardPage({
   const metricsQuery = useQuery({
     ...dashboardMetricsQueryOptions(period),
     enabled: !hasNoAccounts,
+    // The previous month's figures stay (dimmed) while the next loads, so they can roll into the
+    // new values instead of flashing through a skeleton.
+    placeholderData: keepPreviousData,
   });
   const isMobile = useIsMobile();
 
@@ -66,7 +70,13 @@ export function DashboardPage({
             <DashboardMetricsError onRetry={() => void metricsQuery.refetch()} />
           ) : null}
           {metricsQuery.data && !metricsQuery.isError && !hasNoAccounts ? (
-            <div aria-busy={metricsQuery.isFetching} className="grid gap-2">
+            <div
+              aria-busy={metricsQuery.isFetching}
+              className={cn(
+                "grid gap-2 transition-opacity duration-200",
+                metricsQuery.isPlaceholderData && "opacity-60",
+              )}
+            >
               <DashboardMetrics metrics={metricsQuery.data} />
             </div>
           ) : null}

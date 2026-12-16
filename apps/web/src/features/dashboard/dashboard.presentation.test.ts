@@ -5,6 +5,7 @@ import {
   computeDashboardSectionLayout,
   formatMetricChangePercent,
   hideDashboardWidget,
+  isMonthClosedInTheBlack,
   moveDashboardWidget,
   showDashboardWidget,
 } from "./dashboard.presentation";
@@ -120,4 +121,11 @@ test("computeDashboardSectionLayout handles wide widgets without leaving empty s
     xl([{ id: "a" }, { id: "b" }, { id: "chart", wide: true }, { id: "c" }]),
     [3, 3, 4, 2],
   );
+});
+
+test("only a closed month with a positive result counts as closed in the black", () => {
+  assert.equal(isMonthClosedInTheBlack("2026-11", 350.5, "2026-12"), true);
+  assert.equal(isMonthClosedInTheBlack("2026-11", 0, "2026-12"), false);
+  assert.equal(isMonthClosedInTheBlack("2026-11", -20, "2026-12"), false);
+  assert.equal(isMonthClosedInTheBlack("2026-12", 350.5, "2026-12"), false);
 });

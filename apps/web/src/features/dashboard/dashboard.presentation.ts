@@ -7,6 +7,7 @@ import {
 import {
   formatDateInBrazil,
   getCurrentHourInBrazil,
+  getCurrentPeriodInBrazil,
   periodToSafeInstant,
 } from "@openmonetis/shared/date-time";
 import type { DashboardAttentionItemOutput } from "@openmonetis/validators/dashboard";
@@ -301,4 +302,13 @@ export function computeDashboardSectionLayout<T extends { id: string; wide?: boo
     });
   }
   return result;
+}
+
+/** A past month (already closed) whose income beat its expenses. */
+export function isMonthClosedInTheBlack(
+  period: string,
+  balance: number,
+  currentPeriod = getCurrentPeriodInBrazil(),
+) {
+  return period < currentPeriod && balance > 0;
 }

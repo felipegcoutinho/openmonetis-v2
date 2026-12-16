@@ -11,6 +11,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 - Metas: o aporte que conclui uma meta comemora com confete nas cores do tema.
 - Caixa de entrada: tratar a última captura pendente mostra Tudo em dia, com um brilho curto.
+- Visão geral: um mês passado com resultado positivo mostra Mês fechado no azul, com uma faixa de
+  luz na primeira visita.
 
 ### Alterado
 
@@ -20,6 +22,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   barra só.
 - Ajustes > Dados da conta: excluir o acesso e apagar os dados financeiros exigem segurar o botão;
   apagar os dados usa o tom de atenção, para não se confundir com a exclusão.
+- Visão geral: ao trocar de mês, os números dos indicadores rolam até o novo valor, sem piscar o
+  carregamento.
 - Interface: botões de copiar confirmam com um ✓ no próprio botão, e o olho do modo privacidade
   troca de ícone com transição.
 - Pagamentos: o confete ao pagar uma fatura ou conta passa a usar as cores do tema.
