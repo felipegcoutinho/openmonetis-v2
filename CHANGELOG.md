@@ -7,6 +7,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+## [0.24.0-beta.6] - 2026-12-16
+
+Sexta pré-release beta do ciclo 0.24.0. Não traz mudanças no aplicativo: ajusta só o processo
+interno de publicação, que passa a reaproveitar a validação e o cache de builds anteriores.
+
 ## [0.24.0-beta.5] - 2026-12-16
 
 Quinta pré-release beta do ciclo 0.24.0. Corrige o Resultado do mês na Visão geral, que volta a ser
