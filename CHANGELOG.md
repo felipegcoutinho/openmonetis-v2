@@ -13,6 +13,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   leve; os ícones dos widgets da Visão geral ficaram escuros como os títulos.
 - Gráficos: barras verticais com cantos arredondados e brilho suave, e as pilhas lidas como uma
   barra só.
+- Ajustes > Dados da conta: excluir o acesso e apagar os dados financeiros exigem segurar o botão;
+  apagar os dados usa o tom de atenção, para não se confundir com a exclusão.
 
 ### Corrigido
 

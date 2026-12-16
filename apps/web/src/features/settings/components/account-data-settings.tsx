@@ -4,10 +4,11 @@ import {
   settingsConfirmation,
 } from "@openmonetis/validators/settings";
 import { useForm } from "@tanstack/react-form";
-import { type LucideIcon, RotateCcw, TriangleAlert, UserX } from "lucide-react";
+import { RotateCcw, TriangleAlert, UserX } from "lucide-react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import { MobileFormState } from "@/components/forms/mobile-form-state";
+import { HoldToConfirmButton, type HoldToConfirmTone } from "@/components/hold-to-confirm-button";
 import { SettingsPanel, SettingsSection } from "@/components/settings-panel";
 import {
   AlertDialog,
@@ -23,10 +24,23 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { queueFlashToast } from "@/lib/flash-toast";
+import { cn } from "@/lib/utils";
 import { useDeleteSettingsAccountMutation, useResetSettingsMutation } from "../settings.mutations";
 import { settingsMutationErrorMessage } from "../settings.presentation";
 
 type DangerousAction = "reset" | "delete";
+
+/** Wiping data keeps the access, so it is amber; deleting the access is red. */
+const toneButtonClassNames: Record<HoldToConfirmTone, string> = {
+  destructive: "",
+  warning:
+    "bg-warning/10 text-warning hover:bg-warning/20 focus-visible:border-warning/40 focus-visible:ring-warning/20 dark:bg-warning/20 dark:hover:bg-warning/30",
+};
+
+const toneMediaClassNames: Record<HoldToConfirmTone, string> = {
+  destructive: "bg-destructive/10 text-destructive",
+  warning: "bg-warning/10 text-warning",
+};
 
 const actionContent = {
   reset: {
@@ -38,7 +52,11 @@ const actionContent = {
       "Lançamentos, contas, cartões, anexos, pendências externas e demais dados financeiros serão removidos de forma permanente. Lançamentos já importados por outra pessoa permanecem na conta dela, e conexões ativas serão encerradas.",
     confirmation: settingsConfirmation.reset,
     submitLabel: "Apagar dados financeiros",
+    holdLabel: "Segure para apagar",
     pendingLabel: "Apagando…",
+    // Amber, not red: the access survives, so it must not read like deleting the account.
+    tone: "warning",
+    icon: RotateCcw,
     successMessage: "Dados financeiros apagados",
   },
   delete: {
@@ -50,7 +68,10 @@ const actionContent = {
       "Seu acesso, credenciais, lançamentos, pendências externas e arquivos serão removidos permanentemente. Lançamentos já importados por outra pessoa permanecem na conta dela.",
     confirmation: settingsConfirmation.delete,
     submitLabel: "Excluir meu acesso",
+    holdLabel: "Segure para excluir",
     pendingLabel: "Excluindo…",
+    tone: "destructive",
+    icon: UserX,
     successMessage: "Conta de acesso excluída",
   },
 } as const;
@@ -77,7 +98,6 @@ export function AccountDataSettings() {
           "Histórico já importado por outras pessoas nas contas delas",
         ]}
         note="A pessoa principal e as categorias padrão serão recriadas."
-        icon={RotateCcw}
         onSelect={setAction}
       />
       <DangerousActionSection
@@ -89,7 +109,6 @@ export function AccountDataSettings() {
         retained={[
           "Histórico já importado por outras pessoas, de forma anonimizada nas contas delas",
         ]}
-        icon={UserX}
         onSelect={setAction}
       />
 
@@ -112,17 +131,16 @@ function DangerousActionSection({
   removed,
   retained,
   note,
-  icon: Icon,
   onSelect,
 }: {
   action: DangerousAction;
   removed: string[];
   retained: string[];
   note?: string;
-  icon: LucideIcon;
   onSelect: (action: DangerousAction) => void;
 }) {
   const content = actionContent[action];
+  const Icon = content.icon;
 
   return (
     <SettingsSection
@@ -156,10 +174,10 @@ function DangerousActionSection({
       </div>
       {note ? <p className="text-muted-foreground text-sm">{note}</p> : null}
       <Button
-        className="w-full sm:w-fit"
         onClick={() => onSelect(action)}
         type="button"
-        variant={action === "delete" ? "destructive" : "outline"}
+        variant="destructive"
+        className={cn("w-full sm:w-fit", toneButtonClassNames[content.tone])}
       >
         <Icon aria-hidden="true" className="size-4" />
         {content.submitLabel}
@@ -212,7 +230,7 @@ function DangerousActionDialog({
     >
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogMedia className="bg-destructive/10 text-destructive">
+          <AlertDialogMedia className={toneMediaClassNames[content.tone]}>
             <TriangleAlert aria-hidden="true" />
           </AlertDialogMedia>
           <AlertDialogTitle>{content.dialogTitle}</AlertDialogTitle>
@@ -225,7 +243,7 @@ function DangerousActionDialog({
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
-            void form.handleSubmit();
+            // Enter in the confirmation field submits the form implicitly; only the hold confirms.
           }}
         >
           <form.Subscribe
@@ -271,14 +289,19 @@ function DangerousActionDialog({
           >
             {([confirmation, isSubmitting]) => (
               <AlertDialogFooter>
-                <AlertDialogCancel disabled={isSubmitting}>Cancelar</AlertDialogCancel>
-                <Button
-                  disabled={isSubmitting || confirmation !== content.confirmation}
-                  type="submit"
-                  variant="destructive"
+                <AlertDialogCancel className="max-md:col-span-2" disabled={isSubmitting}>
+                  Cancelar
+                </AlertDialogCancel>
+                <HoldToConfirmButton
+                  // On a phone the hold gets its own full row above Cancel, so its label fits.
+                  className="max-md:order-first max-md:col-span-2"
+                  disabled={confirmation !== content.confirmation}
+                  icon={<content.icon aria-hidden="true" />}
+                  onConfirm={() => form.handleSubmit()}
+                  tone={content.tone}
                 >
-                  {isSubmitting ? content.pendingLabel : content.submitLabel}
-                </Button>
+                  {isSubmitting ? content.pendingLabel : content.holdLabel}
+                </HoldToConfirmButton>
               </AlertDialogFooter>
             )}
           </form.Subscribe>
