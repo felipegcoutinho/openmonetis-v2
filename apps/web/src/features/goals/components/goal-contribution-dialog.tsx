@@ -1,6 +1,7 @@
 import {
   type GoalContributionMovement,
   goalContributionMovements,
+  hasReachedGoal,
 } from "@openmonetis/domain/goals";
 import { getCurrentDateInBrazil } from "@openmonetis/shared/date-time";
 import { CreateGoalContributionInputSchema, type GoalOutput } from "@openmonetis/validators/goals";
@@ -18,6 +19,7 @@ import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/di
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { celebrate } from "@/lib/celebrate";
 import { showInvalidFormToast } from "@/lib/form-feedback";
 import { useCreateGoalContributionMutation } from "../goals.mutations";
 import { getGoalContributionErrorMessage, goalContributionKindLabels } from "../goals.presentation";
@@ -61,10 +63,15 @@ export function GoalContributionDialog({
         return;
       }
       try {
-        await mutation.mutateAsync({ id: goal.id, input: parsed.data });
-        toast.success(
-          parsed.data.movement === "deposit" ? "Aporte registrado" : "Retirada registrada",
-        );
+        const result = await mutation.mutateAsync({ id: goal.id, input: parsed.data });
+        if (hasReachedGoal(goal, result.goal)) {
+          celebrate();
+          toast.success(`Meta concluída: ${goal.name}`);
+        } else {
+          toast.success(
+            parsed.data.movement === "deposit" ? "Aporte registrado" : "Retirada registrada",
+          );
+        }
         onOpenChange(false);
       } catch (error) {
         setSubmitError(getGoalContributionErrorMessage(error));

@@ -2,8 +2,7 @@ import { CircleCheck } from "lucide-react";
 import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { DialogDescription, DialogTitle } from "@/components/ui/dialog";
-
-const confettiColors = ["#fc941d", "#fda164", "#ffd4a8", "#c96524", "#8f4218"];
+import { celebrate as celebrateWin } from "@/lib/celebrate";
 
 export function PaymentSuccess({
   celebrate,
@@ -17,61 +16,7 @@ export function PaymentSuccess({
   title: string;
 }) {
   useEffect(() => {
-    if (!celebrate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-    let cancelled = false;
-    const timers: number[] = [];
-
-    void import("canvas-confetti")
-      .then(({ default: confetti }) => {
-        if (cancelled) return;
-
-        confetti({
-          colors: confettiColors,
-          gravity: 1.15,
-          origin: { x: 0.5, y: 0.42 },
-          particleCount: 64,
-          scalar: 0.85,
-          spread: 68,
-          startVelocity: 26,
-          ticks: 170,
-        });
-
-        timers.push(
-          window.setTimeout(() => {
-            confetti({
-              colors: confettiColors,
-              gravity: 1.1,
-              origin: { x: 0.32, y: 0.46 },
-              particleCount: 20,
-              scalar: 0.75,
-              spread: 46,
-              startVelocity: 20,
-              ticks: 150,
-            });
-          }, 140),
-          window.setTimeout(() => {
-            confetti({
-              colors: confettiColors,
-              gravity: 1.1,
-              origin: { x: 0.68, y: 0.46 },
-              particleCount: 20,
-              scalar: 0.75,
-              spread: 46,
-              startVelocity: 20,
-              ticks: 150,
-            });
-          }, 220),
-        );
-      })
-      .catch(() => undefined);
-
-    return () => {
-      cancelled = true;
-      timers.forEach((timer) => {
-        window.clearTimeout(timer);
-      });
-    };
+    if (celebrate) return celebrateWin();
   }, [celebrate]);
 
   return (

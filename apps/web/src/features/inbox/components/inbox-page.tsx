@@ -96,6 +96,17 @@ export function InboxPage({
     inboxItemsQueryOptions(status, sourceAppName, notificationDate, ruleId, page),
   );
   const pendingIds = status === "pending" ? (query.data?.items ?? []).map((item) => item.id) : [];
+  // Inbox zero is celebrated only when it happens here, as the last pending capture is handled,
+  // never on arriving at an inbox that was already empty.
+  const pendingCount = query.data?.counts.pending;
+  const [previousPending, setPreviousPending] = useState({ status, count: pendingCount });
+  const [hasJustClearedInbox, setHasJustClearedInbox] = useState(false);
+  if (status !== previousPending.status || pendingCount !== previousPending.count) {
+    setPreviousPending({ status, count: pendingCount });
+    setHasJustClearedInbox(
+      status === previousPending.status && (previousPending.count ?? 0) > 0 && pendingCount === 0,
+    );
+  }
   const matchStatusesQuery = useQuery(inboxMatchStatusesQueryOptions(pendingIds));
   const matchStatusById = new Map(
     (matchStatusesQuery.data?.items ?? []).map((match) => [match.id, match]),
@@ -481,6 +492,7 @@ export function InboxPage({
           </div>
         ) : (
           <InboxEmpty
+            celebrate={hasJustClearedInbox}
             filtered={Boolean(sourceAppName || notificationDate || ruleId)}
             status={status}
           />

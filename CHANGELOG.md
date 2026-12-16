@@ -7,6 +7,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+### Adicionado
+
+- Metas: o aporte que conclui uma meta comemora com confete nas cores do tema.
+- Caixa de entrada: tratar a última captura pendente mostra Tudo em dia, com um brilho curto.
+
 ### Alterado
 
 - Interface: botões de ação principais ganharam acabamento em relevo, com brilho no topo e sombra
@@ -17,6 +22,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   apagar os dados usa o tom de atenção, para não se confundir com a exclusão.
 - Interface: botões de copiar confirmam com um ✓ no próprio botão, e o olho do modo privacidade
   troca de ícone com transição.
+- Pagamentos: o confete ao pagar uma fatura ou conta passa a usar as cores do tema.
 - Novidades: aviso do canal beta redesenhado, com a versão instalada.
 
 ### Corrigido

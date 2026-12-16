@@ -31,6 +31,23 @@
   }
 }
 
+/* Sparkles thrown out once from a check, e.g. when the inbox has just been cleared. */
+@keyframes sparkle-burst {
+  0% {
+    opacity: 0;
+    scale: 0.4;
+    translate: 0 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    scale: 1;
+    translate: var(--sparkle-x) var(--sparkle-y);
+  }
+}
+
 /* A hold that completes clicks into place: a quick swell and settle, like a switch locking. */
 @keyframes hold-settle {
   40% {

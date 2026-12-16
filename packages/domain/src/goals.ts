@@ -239,3 +239,11 @@ export function buildGoalContributionHistory(input: {
     };
   });
 }
+
+/** True when a movement takes a goal from short of its target to fully funded. */
+export function hasReachedGoal(
+  before: { remainingAmount: number },
+  after: { remainingAmount: number },
+) {
+  return before.remainingAmount > 0 && after.remainingAmount === 0;
+}

@@ -8,6 +8,7 @@ import {
   createGoalBalanceAdjustmentDraft,
   createGoalContributionDraft,
   GoalContributionError,
+  hasReachedGoal,
   resolveGoalPaceStatus,
   snapshotLinkedGoalBalance,
 } from "./goals";
@@ -179,4 +180,10 @@ test("contribution history carries earlier movements into the opening balance", 
     { period: "2026-02", deposits: 200, withdrawals: 50, balance: 650 },
     { period: "2026-03", deposits: 100, withdrawals: 0, balance: 750 },
   ]);
+});
+
+test("a goal is reached only when a movement closes the remaining amount", () => {
+  assert.equal(hasReachedGoal({ remainingAmount: 150 }, { remainingAmount: 0 }), true);
+  assert.equal(hasReachedGoal({ remainingAmount: 150 }, { remainingAmount: 20 }), false);
+  assert.equal(hasReachedGoal({ remainingAmount: 0 }, { remainingAmount: 0 }), false);
 });
