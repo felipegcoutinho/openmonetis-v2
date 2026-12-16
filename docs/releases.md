@@ -63,7 +63,8 @@ alterações pendentes antes de preparar a release; não as misture ao commit de
    `pnpm build`, `pnpm test:integration` e `pnpm test:e2e`. `test:coverage` executa a suíte de
    `pnpm test` e verifica os limites de cobertura. Prepare os ambientes isolados conforme
    [o guia de testes](testing.md); falhas ou verificações obrigatórias sem execução impedem a
-   publicação. O workflow de publicação repete a CI completa.
+   publicação. O workflow de publicação reaproveita a CI do mesmo commit e só a repete se ela não
+   tiver passado.
 6. Crie o commit de preparação da versão, incluindo somente os metadados e o changelog consolidado.
 7. Envie os commits para a branch correspondente (`main` para estável, `beta` para pré-release) e
    aguarde a CI do mesmo SHA passar antes de criar e enviar a tag.
@@ -120,9 +121,12 @@ divergência.
 
 A publicação só é iniciada por uma tag anotada `vX.Y.Z` (na `main`) ou `vX.Y.Z-beta.N` (na `beta`)
 que aponte para o commit validado na respectiva branch. O workflow verifica que a referência é uma
-tag anotada, confirma que o commit pertence à história da branch esperada, repete a CI e confere os
-metadados novamente. Cada imagem é compilada separadamente em runners nativos `ubuntu-24.04`
-(AMD64) e `ubuntu-24.04-arm` (ARM64), sem QEMU, com cache independente por imagem e arquitetura.
+tag anotada, confirma que o commit pertence à história da branch esperada e confere os metadados
+novamente. Se a CI (`ci.yml`) de um push já passou nesse mesmo commit, o workflow a reaproveita; caso
+contrário, executa a CI completa antes dos builds. Cada imagem é compilada separadamente em runners
+nativos `ubuntu-24.04` (AMD64) e `ubuntu-24.04-arm` (ARM64), sem QEMU. O cache de build fica no GHCR
+(`openmonetis-buildcache`), com uma entrada por imagem e arquitetura, para que uma release reaproveite
+o que a anterior compilou; o cache do GitHub Actions não serve aqui porque fica isolado em cada tag.
 
 Os oito builds (API, web, migrator e `ai`, em duas arquiteturas) enviam imagens ao GHCR somente por
 digest. Depois que todos concluem com sucesso, o workflow reúne os dois digests de cada imagem em

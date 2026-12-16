@@ -45,15 +45,51 @@ jobs:
           fi
           node scripts/validate-release.mjs --tag "$GITHUB_REF_NAME"
 
+  ci-status:
+    name: Find CI result for release commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      passed: ${{ steps.lookup.outputs.passed }}
+
+    steps:
+      # A successful push run of ci.yml tested this exact commit, so the release reuses it.
+      # Pull request runs test a merge commit and do not count.
+      - name: Look up successful CI run for this commit
+        id: lookup
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push&status=success&per_page=1" --jq '.total_count')
+          if [[ "$runs" =~ ^[1-9][0-9]*$ ]]; then
+            echo "CI already passed for $GITHUB_SHA; skipping the repeated run."
+            echo "passed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No successful CI run found for $GITHUB_SHA; running the full CI."
+            echo "passed=false" >> "$GITHUB_OUTPUT"
+          fi
+
   quality:
     name: Validate release source
+    needs: ci-status
+    if: needs.ci-status.outputs.passed != 'true'
     uses: ./.github/workflows/ci.yml
 
   build:
     name: Build ${{ matrix.target }} (${{ matrix.platform.arch }})
     needs:
       - release-metadata
+      - ci-status
       - quality
+    # quality is skipped when the commit already passed CI; skipped jobs would otherwise
+    # skip every job after them.
+    if: >-
+      !cancelled()
+      && needs.release-metadata.result == 'success'
+      && needs.ci-status.result == 'success'
+      && (needs.quality.result == 'success' || needs.quality.result == 'skipped')
     runs-on: ${{ matrix.platform.runner }}
     timeout-minutes: 20
     permissions:
@@ -110,8 +146,10 @@ jobs:
           platforms: linux/${{ matrix.platform.arch }}
           outputs: type=image,name=ghcr.io/${{ github.repository_owner }}/openmonetis-${{ matrix.target }},push-by-digest=true,name-canonical=true,push=true
           labels: ${{ steps.metadata.outputs.labels }}
-          cache-from: type=gha,scope=${{ matrix.target }}-${{ matrix.platform.arch }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.target }}-${{ matrix.platform.arch }}
+          # Registry cache, not gha: the Actions cache is scoped to each tag, so one release
+          # could never read what the previous one stored.
+          cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/openmonetis-buildcache:${{ matrix.target }}-${{ matrix.platform.arch }}
+          cache-to: type=registry,ref=ghcr.io/${{ github.repository_owner }}/openmonetis-buildcache:${{ matrix.target }}-${{ matrix.platform.arch }},mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true
           provenance: mode=max
           sbom: true
 
@@ -136,6 +174,10 @@ jobs:
     needs:
       - release-metadata
       - build
+    if: >-
+      !cancelled()
+      && needs.release-metadata.result == 'success'
+      && needs.build.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -239,6 +281,10 @@ jobs:
     needs:
       - release-metadata
       - publish
+    if: >-
+      !cancelled()
+      && needs.release-metadata.result == 'success'
+      && needs.publish.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
