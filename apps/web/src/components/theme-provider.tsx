@@ -144,12 +144,56 @@ function paintStatusBar(color: string) {
   meta.content = color;
 }
 
+const THEME_REVEAL_DURATION_MS = 480;
+const THEME_REVEAL_EASING = "cubic-bezier(0.65, 0, 0.35, 1)";
+
+/** Where the next theme change should grow from; set by the control that asked for it. */
+let pendingRevealOrigin: { x: number; y: number } | null = null;
+
+/**
+ * Call right before a theme switch made from a visible control (the sun/moon toggle): the new
+ * theme then spreads from that control in a growing circle instead of cross-fading.
+ */
+export function revealNextThemeFrom(element: Element) {
+  const rect = element.getBoundingClientRect();
+  pendingRevealOrigin = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+}
+
+function revealFrom(origin: { x: number; y: number }, update: () => void) {
+  const transition = document.startViewTransition({ update, types: ["theme-reveal"] });
+  // The circle must reach the farthest corner of the viewport from the origin.
+  const radius = Math.hypot(
+    Math.max(origin.x, window.innerWidth - origin.x),
+    Math.max(origin.y, window.innerHeight - origin.y),
+  );
+  transition.ready
+    .then(() => {
+      document.documentElement.animate(
+        {
+          clipPath: [
+            `circle(0px at ${origin.x}px ${origin.y}px)`,
+            `circle(${radius}px at ${origin.x}px ${origin.y}px)`,
+          ],
+        },
+        {
+          duration: THEME_REVEAL_DURATION_MS,
+          easing: THEME_REVEAL_EASING,
+          pseudoElement: "::view-transition-new(root)",
+        },
+      );
+    })
+    .catch(() => undefined);
+}
+
 /**
  * Cross-fades the page into a new mode or palette, so switching between very different themes
- * does not flash. Skipped when nothing visible changes, when the person asks for less motion, and
- * in browsers without typed view transitions, which would also run the navigation styles.
+ * does not flash; a switch from the toggle grows from it instead. Skipped when nothing visible
+ * changes, when the person asks for less motion, and in browsers without typed view transitions,
+ * which would also run the navigation styles.
  */
 function applyAppearanceSmoothly(appearance: Appearance) {
+  const origin = pendingRevealOrigin;
+  pendingRevealOrigin = null;
   const root = document.documentElement;
   const mode = resolveMode(appearance.theme);
   const palette = mode === "dark" ? appearance.darkPalette : appearance.lightPalette;
@@ -162,6 +206,10 @@ function applyAppearanceSmoothly(appearance: Appearance) {
 
   if (unchanged || !canAnimate) {
     applyAppearance(appearance);
+    return;
+  }
+  if (origin) {
+    revealFrom(origin, () => applyAppearance(appearance));
     return;
   }
   document.startViewTransition({ update: () => applyAppearance(appearance), types: ["theme"] });

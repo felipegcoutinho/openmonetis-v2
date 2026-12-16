@@ -26,6 +26,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   carregamento.
 - Interface: botões de copiar confirmam com um ✓ no próprio botão, e o olho do modo privacidade
   troca de ícone com transição.
+- Aparência: trocar o modo pelo botão de tema espalha o novo tema em círculo a partir dele.
 - Pagamentos: o confete ao pagar uma fatura ou conta passa a usar as cores do tema.
 - Novidades: aviso do canal beta redesenhado, com a versão instalada.
 

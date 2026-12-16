@@ -175,6 +175,14 @@
  * Theme changes cross-fade the page (`theme-provider.tsx`). Short and eased out, so the new
  * colours settle quickly; the provider skips it when the person asks for less motion.
  */
+/* A switch from the toggle grows as a circle (`theme-provider.tsx`): the old page stays put under
+   the new one, which is clipped from the toggle outward, so no cross-fade or blending runs. */
+html:active-view-transition-type(theme-reveal)::view-transition-old(root),
+html:active-view-transition-type(theme-reveal)::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
 html:active-view-transition-type(theme)::view-transition-old(root),
 html:active-view-transition-type(theme)::view-transition-new(root) {
   animation-duration: var(--duration-fast);

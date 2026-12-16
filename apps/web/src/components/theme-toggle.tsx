@@ -1,6 +1,7 @@
 import { type ApplicationTheme, applicationThemes } from "@openmonetis/domain/preferences";
 import { useNavigate } from "@tanstack/react-router";
 import { Monitor, Moon, Sun } from "lucide-react";
+import { useRef } from "react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -21,7 +22,7 @@ import {
 } from "@/features/preferences/preferences.presentation";
 import { useSaveAppearance } from "@/features/preferences/useSaveAppearance";
 import { cn } from "@/lib/utils";
-import { useTheme } from "./theme-provider";
+import { revealNextThemeFrom, useTheme } from "./theme-provider";
 
 const modeIcons = {
   system: Monitor,
@@ -34,6 +35,7 @@ export function ThemeToggle({ card = false, className }: { card?: boolean; class
   const { appearance, mode } = useTheme();
   const { saveAppearance, isPending } = useSaveAppearance();
   const navigate = useNavigate();
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   if (card) {
     return (
@@ -44,7 +46,10 @@ export function ThemeToggle({ card = false, className }: { card?: boolean; class
           className,
         )}
         disabled={isPending}
-        onClick={() => saveAppearance({ theme: mode === "dark" ? "light" : "dark" })}
+        onClick={(event) => {
+          revealNextThemeFrom(event.currentTarget);
+          saveAppearance({ theme: mode === "dark" ? "light" : "dark" });
+        }}
         type="button"
         variant="outline"
       >
@@ -73,6 +78,7 @@ export function ThemeToggle({ card = false, className }: { card?: boolean; class
                     "relative text-muted-foreground hover:bg-muted hover:text-foreground",
                     className,
                   )}
+                  ref={triggerRef}
                   disabled={isPending}
                   size="icon-sm"
                   type="button"
@@ -90,7 +96,11 @@ export function ThemeToggle({ card = false, className }: { card?: boolean; class
         <DropdownMenuGroup>
           <DropdownMenuLabel>Modo</DropdownMenuLabel>
           <DropdownMenuRadioGroup
-            onValueChange={(theme: ApplicationTheme) => saveAppearance({ theme })}
+            onValueChange={(theme: ApplicationTheme) => {
+              // The menu closes with the choice, so the theme grows from the toggle behind it.
+              if (triggerRef.current) revealNextThemeFrom(triggerRef.current);
+              saveAppearance({ theme });
+            }}
             value={appearance.theme}
           >
             {applicationThemes.map((theme) => {
