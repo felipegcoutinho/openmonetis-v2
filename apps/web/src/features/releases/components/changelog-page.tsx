@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ExternalLink, History, RefreshCw } from "lucide-react";
+import { ExternalLink, FlaskConical, History, RefreshCw } from "lucide-react";
 import { ProtectedRoute } from "@/components/auth/protected-route";
 import { GithubIcon } from "@/components/github-icon";
 import { AppShell } from "@/components/navigation/app-shell";
@@ -29,17 +29,21 @@ export function ChangelogPage() {
             description={
               <>
                 Acompanhe novidades, melhorias e correções disponíveis no{" "}
-                <a
-                  className="inline-flex items-center gap-1 font-medium text-foreground underline-offset-4 hover:underline focus-visible:underline"
-                  href={openMonetisRepositoryUrl}
-                  rel="noopener noreferrer"
-                  target="_blank"
-                >
-                  <GithubIcon className="size-4 shrink-0" />
-                  OpenMonetis
-                  <span className="sr-only"> (repositório no GitHub, abre em nova aba)</span>
-                </a>
-                .
+                {/* Inline, not inline-flex: a flex link takes the icon's bottom edge as its
+                    baseline, which lifts the name above the sentence and leaves the period low. */}
+                <span className="whitespace-nowrap">
+                  <a
+                    className="font-medium text-foreground underline-offset-4 hover:underline focus-visible:underline"
+                    href={openMonetisRepositoryUrl}
+                    rel="noopener noreferrer"
+                    target="_blank"
+                  >
+                    <GithubIcon className="mr-1 inline-block size-[1.1em] align-[-0.2em]" />
+                    OpenMonetis
+                    <span className="sr-only"> (repositório no GitHub, abre em nova aba)</span>
+                  </a>
+                  .
+                </span>
               </>
             }
             eyebrow="Aplicativo"
@@ -68,19 +72,25 @@ export function ChangelogPage() {
           {releasesQuery.data ? (
             <div className="grid grid-cols-1 gap-5 wrap-anywhere">
               {currentRelease?.isPrerelease ? (
-                <Card className="border-border bg-muted/40">
-                  <CardContent>
-                    <div className="flex w-full max-w-4xl flex-col gap-1.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge variant="secondary">Canal beta</Badge>
-                        <p className="font-medium text-pretty text-sm">
-                          Esta instalação está executando uma versão de testes
-                        </p>
+                <Card className="border-warning/30 bg-warning/5">
+                  <CardContent className="flex items-start gap-4">
+                    <span
+                      aria-hidden="true"
+                      className="grid size-10 shrink-0 place-items-center rounded-lg bg-warning/10 text-warning"
+                    >
+                      <FlaskConical className="size-5" />
+                    </span>
+                    <div className="flex min-w-0 max-w-4xl flex-col gap-1">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <p className="font-medium text-pretty">Você está no canal beta</p>
+                        <Badge className="border-warning/30 bg-warning/10 font-mono text-warning tabular-nums">
+                          v{releasesQuery.data.currentVersion}
+                        </Badge>
                       </div>
                       <p className="text-muted-foreground text-pretty text-sm">
-                        Versões beta servem para validar novidades antes do lançamento estável.
-                        Mantenha um backup do banco de dados antes de atualizar ou retornar para uma
-                        versão estável anterior.
+                        Esta instalação roda uma versão de testes, que valida novidades antes do
+                        lançamento estável. Mantenha um backup do banco de dados antes de atualizar
+                        ou voltar para uma versão estável anterior.
                       </p>
                     </div>
                   </CardContent>

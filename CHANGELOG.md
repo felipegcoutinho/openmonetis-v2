@@ -15,6 +15,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   barra só.
 - Ajustes > Dados da conta: excluir o acesso e apagar os dados financeiros exigem segurar o botão;
   apagar os dados usa o tom de atenção, para não se confundir com a exclusão.
+- Novidades: aviso do canal beta redesenhado, com a versão instalada.
 
 ### Corrigido
 
