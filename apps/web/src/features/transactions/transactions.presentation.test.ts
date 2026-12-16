@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { invoicePaymentCategoryName } from "@openmonetis/domain/categories";
 import {
+  canSettleBySwipe,
   describeBulkTransactionAction,
   describeImportResult,
   formatBulkTransactionResult,
@@ -10,6 +12,7 @@ import {
   formatPaymentMethodTable,
   formatTransactionConditionSummary,
   formatTransactionSettlementSummary,
+  getSwipeSettleLabel,
   getTransactionDateLabel,
   getTransactionMutationErrorMessage,
   getTransactionSettlementAction,
@@ -310,4 +313,30 @@ test("a transfer blocked by the balance points to the account option that allows
     getTransactionMutationErrorMessage({ code: "INSUFFICIENT_TRANSFER_BALANCE" }),
     /Permitir saldo negativo/,
   );
+});
+
+test("only open, regular transactions the person pays themselves can be swiped to settle", () => {
+  const open = {
+    categoryName: "Mercado",
+    isSettled: false,
+    origin: "regular",
+    paymentMethod: "pix",
+    recordId: "record",
+    recurringRuleId: null,
+  } as const;
+
+  assert.equal(canSettleBySwipe(open), true);
+  assert.equal(canSettleBySwipe({ ...open, recordId: null, recurringRuleId: "rule" }), true);
+  assert.equal(canSettleBySwipe({ ...open, isSettled: true }), false);
+  assert.equal(canSettleBySwipe({ ...open, isSettled: null }), false);
+  assert.equal(canSettleBySwipe({ ...open, paymentMethod: "credit_card" }), false);
+  assert.equal(canSettleBySwipe({ ...open, origin: "debtPayment" }), false);
+  assert.equal(canSettleBySwipe({ ...open, categoryName: invoicePaymentCategoryName }), false);
+  assert.equal(canSettleBySwipe({ ...open, recordId: null }), false);
+});
+
+test("the swipe strip names the settlement in one short verb", () => {
+  assert.equal(getSwipeSettleLabel({ type: "expense" }), "Pagar");
+  assert.equal(getSwipeSettleLabel({ type: "income" }), "Receber");
+  assert.equal(getSwipeSettleLabel({ type: "transfer" }), "Confirmar");
 });

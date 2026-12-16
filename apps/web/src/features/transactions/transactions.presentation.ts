@@ -1,4 +1,8 @@
-import { lateChargeCategoryName } from "@openmonetis/domain/categories";
+import {
+  balanceAdjustmentCategoryName,
+  invoicePaymentCategoryName,
+  lateChargeCategoryName,
+} from "@openmonetis/domain/categories";
 import type { BulkTransactionTarget } from "@openmonetis/domain/transactions";
 import { dateOnlyToSafeInstant, formatDateInBrazil } from "@openmonetis/shared/date-time";
 import {
@@ -737,4 +741,37 @@ export function getDefaultLateChargeCategoryId(categories: CategoryOutput[]) {
 
 export function formatDaysPaidLate(days: number) {
   return days === 1 ? "Pago com 1 dia de atraso." : `Pago com ${days} dias de atraso.`;
+}
+
+/**
+ * Whether a row in the phone list can be swiped to settle: an open, regular transaction whose
+ * payment the person controls (not a card purchase, an invoice payment, a balance adjustment or a
+ * line the system generates). Settled rows are undone from their details, never by a swipe.
+ */
+export function canSettleBySwipe(
+  transaction: Pick<
+    TransactionOutput,
+    "categoryName" | "isSettled" | "origin" | "paymentMethod" | "recordId" | "recurringRuleId"
+  >,
+) {
+  if (transaction.isSettled !== false) return false;
+  if (transaction.paymentMethod === null || transaction.paymentMethod === "credit_card")
+    return false;
+  if (transaction.origin !== "regular") return false;
+  if (
+    transaction.categoryName === invoicePaymentCategoryName ||
+    transaction.categoryName === balanceAdjustmentCategoryName
+  ) {
+    return false;
+  }
+  return transaction.recordId !== null || transaction.recurringRuleId !== null;
+}
+
+/** Short verb shown in the strip a swipe reveals. */
+export function getSwipeSettleLabel(transaction: Pick<TransactionOutput, "type">) {
+  return transaction.type === "income"
+    ? "Receber"
+    : transaction.type === "transfer"
+      ? "Confirmar"
+      : "Pagar";
 }

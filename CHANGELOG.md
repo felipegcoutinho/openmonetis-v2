@@ -9,6 +9,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Adicionado
 
+- Lançamentos: no celular, deslizar um lançamento em aberto para a direita abre a baixa, com
+  vibração ao passar do ponto.
 - Metas: o aporte que conclui uma meta comemora com confete nas cores do tema.
 - Caixa de entrada: tratar a última captura pendente mostra Tudo em dia, com um brilho curto.
 - Visão geral: um mês passado com resultado positivo mostra Mês fechado no azul, com uma faixa de
