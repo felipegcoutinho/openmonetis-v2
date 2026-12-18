@@ -2290,6 +2290,41 @@ test("divided transactions become allocation rows linked to the same editable re
     ListTransactionsQuerySchema.parse({ period: "2026-09", sort: "amount" }),
   );
   assert.equal(byAmount.items[0]?.amount, -600);
+  const namedTransactions = [
+    { id: "a1", name: "uber", amount: "-30.00", day: "05" },
+    { id: "a2", name: "Água", amount: "-20.00", day: "10" },
+    { id: "a3", name: "Uber", amount: "-40.00", day: "20" },
+    { id: "a4", name: "Zelo", amount: "-10.00", day: "15" },
+  ];
+  listedTransactions = namedTransactions.map(({ id, name, amount, day }) =>
+    transactionFixture({
+      id: `${id}000000-0000-4000-8000-000000000001`,
+      name,
+      amount,
+      purchaseDate: new Date(`2026-08-${day}T00:00:00.000Z`),
+    }),
+  );
+  const expectedOrders = {
+    name: ["Água", "Uber", "uber", "Zelo"],
+    nameDesc: ["Zelo", "Uber", "uber", "Água"],
+    amount: ["Uber", "uber", "Água", "Zelo"],
+    amountAsc: ["Zelo", "Água", "uber", "Uber"],
+    oldest: ["uber", "Água", "Zelo", "Uber"],
+  };
+  for (const [sort, expectedNames] of Object.entries(expectedOrders)) {
+    const sorted = await service.listTransactions(
+      userId,
+      ListTransactionsQuerySchema.parse({ period: "2026-09", sort }),
+    );
+    const names = sorted.items.map((item) => item.name);
+    assert.deepEqual([...new Set(names)], expectedNames, sort);
+  }
+  listedTransactions = [
+    transaction,
+    ...Array.from({ length: 5 }, (_, index) =>
+      transactionFixture({ id: `${index + 7}0000000-0000-4000-8000-000000000001` }),
+    ),
+  ];
   const searched = await service.listTransactions(
     userId,
     ListTransactionsQuerySchema.parse({ period: "2026-09", q: "única" }),

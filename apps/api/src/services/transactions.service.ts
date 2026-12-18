@@ -100,6 +100,7 @@ import type {
   TransactionInput,
   TransactionOutput,
   TransactionRefundOutput,
+  TransactionSort,
   UpdateRecurringRuleQuery,
   UpdateTransactionInput,
 } from "@openmonetis/validators/transactions";
@@ -2181,28 +2182,7 @@ export function createTransactionsService(
           }) === period
         );
       })
-      .sort(
-        (a, b) =>
-          (query.sort === "oldest"
-            ? (accountStatement ? (a.postingDate ?? a.purchaseDate) : a.purchaseDate).localeCompare(
-                accountStatement ? (b.postingDate ?? b.purchaseDate) : b.purchaseDate,
-              )
-            : query.sort === "dueDate"
-              ? (a.dueDate ?? "9999-12-31").localeCompare(b.dueDate ?? "9999-12-31")
-              : query.sort === "amount"
-                ? Math.abs(b.amount) - Math.abs(a.amount)
-                : (accountStatement
-                    ? (b.postingDate ?? b.purchaseDate)
-                    : b.purchaseDate
-                  ).localeCompare(
-                    accountStatement ? (a.postingDate ?? a.purchaseDate) : a.purchaseDate,
-                  )) ||
-          a.name.localeCompare(b.name) ||
-          (a.allocation?.personName ?? a.personName).localeCompare(
-            b.allocation?.personName ?? b.personName,
-          ) ||
-          a.id.localeCompare(b.id),
-      );
+      .sort((a, b) => compareTransactions(a, b, query.sort, accountStatement));
     const transferIdsByRecordId = new Map(
       transactions.map((transaction) => [transaction.id, transaction.transferId]),
     );
@@ -2258,6 +2238,52 @@ export function createTransactionsService(
       item.dueDate !== null &&
       (item.origin === "debtPayment" || item.origin === "recordedDebtPayment")
     );
+  }
+
+  function compareTransactions(
+    a: TransactionOutput,
+    b: TransactionOutput,
+    sort: TransactionSort | undefined,
+    accountStatement: boolean,
+  ) {
+    return (
+      compareBySort(a, b, sort, accountStatement) ||
+      a.name.localeCompare(b.name) ||
+      (a.allocation?.personName ?? a.personName).localeCompare(
+        b.allocation?.personName ?? b.personName,
+      ) ||
+      a.id.localeCompare(b.id)
+    );
+  }
+
+  function compareBySort(
+    a: TransactionOutput,
+    b: TransactionOutput,
+    sort: TransactionSort | undefined,
+    accountStatement: boolean,
+  ) {
+    const listDate = (item: TransactionOutput) =>
+      accountStatement ? (item.postingDate ?? item.purchaseDate) : item.purchaseDate;
+    const byMostRecent = listDate(b).localeCompare(listDate(a));
+    const byName = a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base" });
+    const byAmount = Math.abs(a.amount) - Math.abs(b.amount);
+
+    switch (sort) {
+      case "oldest":
+        return -byMostRecent;
+      case "dueDate":
+        return (a.dueDate ?? "9999-12-31").localeCompare(b.dueDate ?? "9999-12-31");
+      case "amount":
+        return -byAmount;
+      case "amountAsc":
+        return byAmount;
+      case "name":
+        return byName || byMostRecent;
+      case "nameDesc":
+        return -byName || byMostRecent;
+      default:
+        return byMostRecent;
+    }
   }
 
   function matchesTransactionFilters(item: TransactionOutput, query: ListTransactionsQuery) {

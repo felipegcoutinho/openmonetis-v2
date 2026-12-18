@@ -461,6 +461,16 @@ export const TransactionRefundOutputSchema = z
   })
   .openapi("TransactionRefund");
 
+export const transactionSorts = [
+  "recent",
+  "oldest",
+  "dueDate",
+  "amount",
+  "amountAsc",
+  "name",
+  "nameDesc",
+] as const;
+
 export const ListTransactionsQuerySchema = z
   .object({
     period: periodSchema.optional().openapi({
@@ -480,7 +490,7 @@ export const ListTransactionsQuerySchema = z
       .literal("true")
       .transform(() => true as const)
       .optional(),
-    sort: z.enum(["recent", "oldest", "dueDate", "amount"]).optional(),
+    sort: z.enum(transactionSorts).optional(),
     personIds: csvUuidSchema,
     categoryIds: csvUuidSchema,
     tagIds: csvUuidSchema.optional(),
@@ -1097,6 +1107,7 @@ export const RecentEstablishmentsOutputSchema = z
 
 export type TransactionInput = z.infer<typeof TransactionInputSchema>;
 export type UpdateTransactionInput = z.infer<typeof UpdateTransactionInputSchema>;
+export type TransactionSort = (typeof transactionSorts)[number];
 export type ListTransactionsQuery = z.infer<typeof ListTransactionsQuerySchema>;
 export type TransactionOutput = z.infer<typeof TransactionOutputSchema>;
 export type PaginatedTransactionsOutput = z.infer<typeof PaginatedTransactionsOutputSchema>;

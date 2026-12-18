@@ -8,6 +8,7 @@ import { useTransactionSelection } from "../useTransactionSelection";
 import { TransactionBulkActionDock } from "./transaction-bulk-action-dock";
 import { TransactionRow } from "./transaction-row";
 import { TransactionsPagination } from "./transactions-pagination";
+import { TransactionsSortableHead } from "./transactions-sortable-head";
 import type { TransactionsTableProps } from "./transactions-table.types";
 
 export function TransactionsTable({
@@ -31,6 +32,8 @@ export function TransactionsTable({
   pageCount,
   pageSize,
   period,
+  sort,
+  onSortChange,
   totalItems,
   onPageChange,
   onPageSizeChange,
@@ -60,8 +63,23 @@ export function TransactionsTable({
                             />
                           </TableHead>
                         ) : null}
-                        <TableHead className="font-mono">Descrição</TableHead>
-                        <TableHead className="font-mono text-right">Valor</TableHead>
+                        <TransactionsSortableHead
+                          label="Descrição"
+                          ascending="name"
+                          descending="nameDesc"
+                          firstSort="name"
+                          onSortChange={onSortChange}
+                          sort={sort}
+                        />
+                        <TransactionsSortableHead
+                          align="end"
+                          label="Valor"
+                          ascending="amountAsc"
+                          descending="amount"
+                          firstSort="amount"
+                          onSortChange={onSortChange}
+                          sort={sort}
+                        />
                         <TableHead className="font-mono pl-5">Condição</TableHead>
                         <TableHead className="font-mono">Forma</TableHead>
                         <TableHead className="font-mono">Conta/Cartão</TableHead>

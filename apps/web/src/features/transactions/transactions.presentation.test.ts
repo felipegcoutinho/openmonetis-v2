@@ -19,6 +19,7 @@ import {
   getTransactionSettlementLabel,
   getTransactionSettlementShortLabel,
   groupTransactionRows,
+  isSortedByDay,
   labelTransactionExportFileName,
   selectBulkTransactionIds,
   validateTransactionsSearch,
@@ -141,6 +142,19 @@ test("settlement copy distinguishes receipts, payments and invoice-controlled am
     "invoice",
   );
   assert.equal(validateTransactionsSearch({ sort: "invalid" }).sort, undefined);
+});
+
+test("every transaction sort survives the URL and only date sorts keep day headings", () => {
+  const sorts = ["recent", "oldest", "dueDate", "amount", "amountAsc", "name", "nameDesc"] as const;
+  assert.deepEqual(
+    sorts.map((sort) => validateTransactionsSearch({ sort }).sort),
+    sorts,
+  );
+  assert.deepEqual(
+    sorts.filter((sort) => isSortedByDay(sort)),
+    ["recent", "oldest"],
+  );
+  assert.equal(isSortedByDay(undefined), true);
 });
 
 test("tag filters keep stable identifiers when labels are renamed or deleted", () => {

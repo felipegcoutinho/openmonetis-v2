@@ -1,3 +1,4 @@
+import type { TransactionSort } from "@openmonetis/validators/transactions";
 import type { TransactionCreateType } from "./transactions-screen.types";
 
 export const createTransactionLabels: Record<TransactionCreateType, string> = {
@@ -12,9 +13,12 @@ export const defaultCreateTypes: readonly TransactionCreateType[] = [
   "transfer",
 ];
 
-export const transactionSortLabels = {
+export const transactionSortLabels: Record<TransactionSort, string> = {
   recent: "Mais recentes",
   oldest: "Mais antigos",
   dueDate: "Vencimento",
   amount: "Maior valor",
-} as const;
+  amountAsc: "Menor valor",
+  name: "Descrição A–Z",
+  nameDesc: "Descrição Z–A",
+};

@@ -10,11 +10,13 @@ import {
   budgetBucketFilterValues,
 } from "@openmonetis/validators/budget-rule";
 import type { CategoryOutput } from "@openmonetis/validators/categories";
-import type {
-  InstallmentOptionOutput,
-  TransactionImportResult,
-  TransactionInput,
-  TransactionOutput,
+import {
+  type InstallmentOptionOutput,
+  type TransactionImportResult,
+  type TransactionInput,
+  type TransactionOutput,
+  type TransactionSort,
+  transactionSorts,
 } from "@openmonetis/validators/transactions";
 import {
   Banknote,
@@ -76,7 +78,7 @@ export type TransactionsSearch = {
   paymentMethod?: PaymentMethod;
   settlement?: "paid" | "unpaid" | "invoice";
   budgetBucket?: BudgetBucketFilter;
-  sort?: "recent" | "oldest" | "dueDate" | "amount";
+  sort?: TransactionSort;
   people?: string;
   categories?: string;
   tags?: string;
@@ -98,12 +100,7 @@ const datePattern = /^[1-9]\d{3}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const periodPattern = /^[1-9]\d{3}-(0[1-9]|1[0-2])$/;
 const slugListPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*(?:,[a-z0-9]+(?:-[a-z0-9]+)*)*$/;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const validSorts = new Set<NonNullable<TransactionsSearch["sort"]>>([
-  "recent",
-  "oldest",
-  "dueDate",
-  "amount",
-]);
+const validSorts = new Set<TransactionSort>(transactionSorts);
 const validBudgetBuckets = new Set<BudgetBucketFilter>(budgetBucketFilterValues);
 
 function isValidIsoDate(value: string) {
@@ -187,9 +184,8 @@ export function validateTransactionsSearch(search: Record<string, unknown>): Tra
         ? (search.budgetBucket as BudgetBucketFilter)
         : undefined,
     sort:
-      typeof search.sort === "string" &&
-      validSorts.has(search.sort as NonNullable<TransactionsSearch["sort"]>)
-        ? (search.sort as TransactionsSearch["sort"])
+      typeof search.sort === "string" && validSorts.has(search.sort as TransactionSort)
+        ? (search.sort as TransactionSort)
         : undefined,
     people: slugList(search.people),
     categories: slugList(search.categories),
@@ -478,6 +474,11 @@ export function getTransactionMutationErrorMessage(error: unknown) {
   return typeof code === "string" && Object.hasOwn(transactionMutationErrorMessages, code)
     ? transactionMutationErrorMessages[code]
     : "Não foi possível concluir. Tente novamente em instantes.";
+}
+
+/** Day headings only make sense while the list itself follows the dates. */
+export function isSortedByDay(sort: TransactionSort = "recent") {
+  return sort === "recent" || sort === "oldest";
 }
 
 /** Keep the visible shares of one purchase together without joining separate occurrences. */

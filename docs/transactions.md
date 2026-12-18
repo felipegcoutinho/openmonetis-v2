@@ -89,6 +89,22 @@ aceitam de `1` a `500` itens, executando de forma atômica:
 Ocorrências recorrentes não confirmadas, transferências e lançamentos gerados são rejeitados em
 ações em lote não aplicáveis (`400 BULK_ACTION_UNSUPPORTED`).
 
+## Ordenação da listagem
+
+O parâmetro `sort` de `GET /transactions` vale para o período inteiro, antes da paginação:
+
+| `sort` | Ordem |
+| --- | --- |
+| `recent` (padrão) e `oldest` | Data da compra ou, em `view=accountStatement`, data do movimento |
+| `dueDate` | Vencimento mais próximo; lançamentos sem vencimento ficam no fim |
+| `amount` e `amountAsc` | Maior ou menor valor, sem considerar o sinal; compras divididas usam o total |
+| `name` e `nameDesc` | Descrição de A a Z ou de Z a A, sem diferenciar maiúsculas e acentos; nomes iguais ficam do mais recente ao mais antigo |
+
+No computador, os cabeçalhos **Descrição** e **Valor** alternam essas ordens, e o seletor **Ordenar
+por** mostra a ordem ativa. No celular, que não tem cabeçalho, a lista só é separada por dia em
+`recent` e `oldest`; nas outras ordens ela é corrida e cada lançamento mostra a própria data. O
+comportamento é o mesmo no extrato da conta, na fatura, na categoria e na pessoa.
+
 ## Cópias e exportação
 
 - **Cópias (`POST /transactions/{id}/copy` e `POST /transactions/recurring-rules/{id}/copy`):**
@@ -96,7 +112,7 @@ ações em lote não aplicáveis (`400 BULK_ACTION_UNSUPPORTED`).
   preservando rateios, etiquetas, observações e anexos finalizados. Ao copiar uma parcela, a nova
   série usa `installment_series.original_amount` (sem multiplicar o valor arredondado de uma única
   parcela) e reaplica o rateio proporcionalmente.
-- **Exportação (`GET /transactions/export?format=csv|xlsx`):** aplica todos os filtros de
+- **Exportação (`GET /transactions/export?format=csv|xlsx`):** aplica todos os filtros e a ordem de
   `GET /transactions` sem paginação (período padrão = mês atual no Brasil), devolvendo
   `{ fileName, contentType, contentBase64, rowCount }` com 18 colunas em PT-BR e pernas de
   transferência separadas (`mergeTransfers: false`). O CSV usa UTF-8 BOM, delimitador `;` e

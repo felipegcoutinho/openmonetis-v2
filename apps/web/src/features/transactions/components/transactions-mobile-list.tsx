@@ -8,7 +8,7 @@ import {
   formatDateInBrazil,
   getCurrentDateInBrazil,
 } from "@openmonetis/shared/date-time";
-import type { TransactionOutput } from "@openmonetis/validators/transactions";
+import type { TransactionOutput, TransactionSort } from "@openmonetis/validators/transactions";
 import { Link } from "@tanstack/react-router";
 import { Image } from "@unpic/react";
 import {
@@ -35,6 +35,7 @@ import {
   formatCompactDate,
   getSwipeSettleLabel,
   getTransactionSettlementShortLabel,
+  isSortedByDay,
   shouldShowPositiveSign,
 } from "../transactions.presentation";
 import { useSwipeToSettle } from "../useSwipeToSettle";
@@ -54,6 +55,7 @@ type TransactionsMobileListProps = {
   transactions: TransactionOutput[];
   currentPage: number;
   pageCount: number;
+  sort?: TransactionSort;
   totalItems: number;
   onView: (transaction: TransactionOutput) => void;
   onPageChange: (page: number) => void;
@@ -71,13 +73,10 @@ export function TransactionsMobileList(props: TransactionsMobileListProps) {
   const selection = useTransactionSelection(props.transactions);
   const today = getCurrentDateInBrazil();
   const yesterday = getCurrentDateInBrazil(new Date(Date.now() - 24 * 60 * 60 * 1000));
-  const groups = new Map<string, TransactionOutput[]>();
-  for (const transaction of props.transactions) {
-    const date = props.accountStatement
-      ? (transaction.postingDate ?? transaction.purchaseDate)
-      : transaction.purchaseDate;
-    groups.set(date, [...(groups.get(date) ?? []), transaction]);
-  }
+  const sortedByDay = isSortedByDay(props.sort);
+  const sections = sortedByDay
+    ? groupByListDate(props.transactions, props.accountStatement)
+    : [{ date: null, transactions: props.transactions }];
 
   if (!props.transactions.length) {
     return (
@@ -139,16 +138,24 @@ export function TransactionsMobileList(props: TransactionsMobileListProps) {
         )}
       </div>
       {/* One inset card per day; the date label sits on the page background above it and
-          scrolls with it, so no header ever overlaps a card. */}
+          scrolls with it, so no header ever overlaps a card. Other orders use a single card
+          and each row carries its own date. */}
       <div className="grid min-w-0 gap-4">
-        {[...groups.entries()].map(([date, transactions]) => (
-          <section aria-labelledby={`transactions-${date}`} className="min-w-0" key={date}>
-            <h2
-              className="px-1 pb-2 font-medium text-muted-foreground text-xs"
-              id={`transactions-${date}`}
-            >
-              {formatGroupDate(date, today, yesterday)}
-            </h2>
+        {sections.map(({ date, transactions }) => (
+          <section
+            aria-label={date ? undefined : "Lançamentos"}
+            aria-labelledby={date ? `transactions-${date}` : undefined}
+            className="min-w-0"
+            key={date ?? "all"}
+          >
+            {date ? (
+              <h2
+                className="px-1 pb-2 font-medium text-muted-foreground text-xs"
+                id={`transactions-${date}`}
+              >
+                {formatGroupDate(date, today, yesterday)}
+              </h2>
+            ) : null}
             <Card className="min-w-0 gap-0 overflow-clip py-0">
               <ul>
                 {transactions.map((transaction) => (
@@ -161,6 +168,7 @@ export function TransactionsMobileList(props: TransactionsMobileListProps) {
                     selected={selection.isSelected(transaction.id)}
                     selectable={selection.isSelectable(transaction)}
                     selectionMode={selectionMode}
+                    showDate={!sortedByDay}
                     transaction={transaction}
                   />
                 ))}
@@ -214,12 +222,14 @@ function MobileTransactionRow({
   selectionMode,
   selected,
   selectable,
+  showDate,
   onSelectionChange,
 }: TransactionsMobileListProps & {
   transaction: TransactionOutput;
   selectionMode: boolean;
   selected: boolean;
   selectable: boolean;
+  showDate: boolean;
   onSelectionChange: (selected: boolean) => void;
 }) {
   const visibleAmount = transaction.allocation?.amount ?? transaction.amount;
@@ -348,6 +358,14 @@ function MobileTransactionRow({
               ) : null}
             </span>
             <span className="mt-1 flex min-w-0 items-center gap-1.5 text-muted-foreground text-xs">
+              {showDate ? (
+                <>
+                  <span className="shrink-0">
+                    {formatRowDate(getListDate(transaction, accountStatement))}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                </>
+              ) : null}
               {isTransferPair ? (
                 <span
                   className="flex min-w-0 items-center gap-1"
@@ -442,6 +460,28 @@ function MobileTransactionRow({
       </div>
     </li>
   );
+}
+
+function getListDate(transaction: TransactionOutput, accountStatement = false) {
+  return accountStatement
+    ? (transaction.postingDate ?? transaction.purchaseDate)
+    : transaction.purchaseDate;
+}
+
+function groupByListDate(transactions: TransactionOutput[], accountStatement?: boolean) {
+  const groups = new Map<string, TransactionOutput[]>();
+  for (const transaction of transactions) {
+    const date = getListDate(transaction, accountStatement);
+    groups.set(date, [...(groups.get(date) ?? []), transaction]);
+  }
+  return [...groups.entries()].map(([date, transactions]) => ({ date, transactions }));
+}
+
+function formatRowDate(value: string) {
+  return formatDateInBrazil(dateOnlyToSafeInstant(value), {
+    day: "2-digit",
+    month: "short",
+  }).replaceAll(".", "");
 }
 
 function formatGroupDate(value: string, today: string, yesterday: string) {

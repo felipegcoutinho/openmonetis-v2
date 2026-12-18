@@ -7,6 +7,23 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+### Adicionado
+
+- Lançamentos: no computador, clicar em Descrição ou Valor no cabeçalho da tabela ordena a lista, e
+  um segundo clique inverte a ordem. Vale também em contas, faturas, categorias e pessoas.
+- API: valores `name`, `nameDesc` e `amountAsc` no campo `sort` de `GET /transactions` e
+  `GET /transactions/export`.
+
+### Alterado
+
+- Lançamentos: no celular, Maior valor e Vencimento mostram uma lista corrida, com a data em cada
+  lançamento, em vez de separar por dia.
+
+### Notas de atualização
+
+- API: `sort` aceita valores novos e opcionais; os existentes não mudaram. Sem migration, variável
+  de ambiente ou alteração no Compose.
+
 ## [0.24.0] - 2026-12-16
 
 Chega a base para o aplicativo Android, com pareamento por QR Code, API versionada e sessões

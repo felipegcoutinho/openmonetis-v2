@@ -2,6 +2,7 @@ import type {
   RecurringOccurrenceActionInput,
   TransactionActionScope,
   TransactionOutput,
+  TransactionSort,
 } from "@openmonetis/validators/transactions";
 
 export type TransactionsTableProps = {
@@ -33,6 +34,8 @@ export type TransactionsTableProps = {
   pageCount: number;
   pageSize: number;
   period: string;
+  sort?: TransactionSort;
+  onSortChange: (sort: TransactionSort) => void;
   totalItems: number;
   onPageChange: (page: number) => void;
   onPageSizeChange: (size: number) => void;

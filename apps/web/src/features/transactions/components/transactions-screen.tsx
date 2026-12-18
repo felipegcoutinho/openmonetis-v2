@@ -111,6 +111,12 @@ export function TransactionsScreen({
   const page = urlSearch.page ?? 1;
   const pageSize = urlSearch.pageSize ?? defaultPageSize;
   const selectionScopeKey = JSON.stringify([period, page, { ...urlSearch, edit: undefined }]);
+  // Sorting keeps the table mounted, so the clicked header does not lose keyboard focus.
+  const tableScopeKey = JSON.stringify([
+    period,
+    page,
+    { ...urlSearch, edit: undefined, sort: undefined },
+  ]);
   const hiddenFilterSet = new Set(hiddenFilters);
   const showHeaderCreateMenu = !header && allowCreate && createTypes.length > 0;
   const showInlineCreateButtons = allowCreate && createTypes.length > 0 && !showHeaderCreateMenu;
@@ -439,6 +445,7 @@ export function TransactionsScreen({
           onSettleRecurringOccurrence={onSettleRecurringOccurrence}
           onView={setViewingTransaction}
           pageCount={pageCount}
+          sort={urlSearch.sort}
           totalItems={totalItems}
           transactions={transactions}
         />
@@ -446,7 +453,7 @@ export function TransactionsScreen({
       {!isLoading && !hasLoadError && isMobile === false ? (
         <TransactionsTable
           accountStatement={accountStatement}
-          key={`desktop:${selectionScopeKey}:${selectionMode}`}
+          key={`desktop:${tableScopeKey}:${selectionMode}`}
           selectionMode={selectionMode}
           adminPersonId={adminPersonId}
           currentPage={Math.min(page, pageCount)}
@@ -473,6 +480,8 @@ export function TransactionsScreen({
           pageCount={pageCount}
           pageSize={pageSize}
           period={period}
+          sort={urlSearch.sort}
+          onSortChange={(sort) => onSearchChange({ sort, page: undefined })}
           totalItems={totalItems}
           transactions={transactions}
         />
