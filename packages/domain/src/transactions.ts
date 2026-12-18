@@ -356,7 +356,7 @@ export function parseOfxStatement(content: string): ImportedStatement {
   const transactions = transactionBlocks.flatMap<ImportedTransaction>((block) => {
     const purchaseDate = parseOfxDate(readOfxField(block, "DTPOSTED"));
     const rawAmount = readOfxField(block, "TRNAMT");
-    const amount = rawAmount ? Number.parseFloat(rawAmount.replace(",", ".")) : Number.NaN;
+    const amount = rawAmount ? parseOfxAmount(rawAmount) : Number.NaN;
     const rawName = readOfxField(block, "MEMO") ?? readOfxField(block, "NAME") ?? "";
     const name = decodeOfxText(rawName).replace(/\s+/g, " ").trim();
 
@@ -384,6 +384,23 @@ export function parseOfxStatement(content: string): ImportedStatement {
     isCreditCard,
     transactions,
   };
+}
+
+/**
+ * OFX amounts use a point or a comma for decimals, but some banks also group thousands. The last
+ * of two different separators is the decimal one; a repeated separator only groups thousands.
+ */
+function parseOfxAmount(value: string) {
+  const text = value.replace(/\s/g, "");
+  if (/^[+-]?\d{1,3}(?:\.\d{3})+,\d+$/.test(text) || /^[+-]?\d{1,3}(?:\.\d{3}){2,}$/.test(text)) {
+    return Number(text.replace(/\./g, "").replace(",", "."));
+  }
+  if (/^[+-]?\d{1,3}(?:,\d{3})+\.\d+$/.test(text) || /^[+-]?\d{1,3}(?:,\d{3}){2,}$/.test(text)) {
+    return Number(text.replace(/,/g, ""));
+  }
+  return /^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(text)
+    ? Number(text.replace(",", "."))
+    : Number.NaN;
 }
 
 export function deriveImportedPeriod(transactions: ImportedTransaction[]) {

@@ -22,6 +22,7 @@ import {
   listRecurrenceDatesInPeriod,
   maximumRecurrenceOccurrenceCount,
   mergeTransferLegs,
+  parseOfxStatement,
   previewInstallmentOptions,
   projectTransferOccurrenceLegs,
   rebalanceTwoAmountShares,
@@ -780,4 +781,19 @@ test("the purchase months scanned for an invoice cover every card closing rule",
       }
     }
   }
+});
+
+test("OFX amounts keep their value with or without grouped thousands", () => {
+  const readAmount = (amount: string) =>
+    parseOfxStatement(
+      `<OFX><STMTTRN><DTPOSTED>20261201<TRNAMT>${amount}<FITID>1<MEMO>Loja</STMTTRN></OFX>`,
+    ).transactions.map((transaction) => [transaction.type, transaction.amount]);
+
+  for (const amount of ["-1234.56", "-1234,56", "-1.234,56", "-1,234.56"]) {
+    assert.deepEqual(readAmount(amount), [["expense", 1234.56]], amount);
+  }
+  assert.deepEqual(readAmount("1.234.567,89"), [["income", 1234567.89]]);
+  assert.deepEqual(readAmount("+1.234.567"), [["income", 1234567]]);
+  assert.deepEqual(readAmount("-.50"), [["expense", 0.5]]);
+  assert.throws(() => readAmount("1,23,45"), /No valid transactions/);
 });

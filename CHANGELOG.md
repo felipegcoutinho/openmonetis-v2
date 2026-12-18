@@ -43,6 +43,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Visão geral: a comparação com o mês anterior, por categoria e por pessoa, inclui as compras
   recorrentes no cartão que entram na fatura dois ou três meses depois.
 - Calendário: o fechamento da fatura aparece também quando cai dois meses antes do mês de referência.
+- Importação: valores de OFX com separador de milhar, como `-1.234,56`, são lidos por inteiro.
 
 ### Notas de atualização
 

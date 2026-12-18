@@ -139,6 +139,7 @@ de importação cobre:
   `Descrição`, `Valor`, `Tipo` (`despesa,receita`) e `Categoria`.
 - **Prévia (`POST /transactions/imports/preview`):** aceita `.ofx`, `.qfx` (Windows-1252) e `.xlsx`
   até **5 MiB** (`400 IMPORT_FILE_TOO_LARGE`) e até **1.000 linhas** (`400 IMPORT_TOO_MANY_ROWS`).
+  Valores de OFX aceitam ponto ou vírgula decimal, com ou sem separador de milhar.
   Calcula `sourceFingerprint` (SHA-256), sinaliza duplicatas já importadas ou conciliadas e sugere
   categorias aprendidas em `import_category_mappings` por descrição normalizada.
 - **Confirmação (`POST /transactions/imports`):** exige coerência com o destino (cartão requer
