@@ -182,7 +182,8 @@ e adiciona o contexto esperado pela aplicação.
 Por padrão, a API limita mutações autenticadas (`POST`, `PUT`, `PATCH`, `DELETE`) em `120 req/min`
 por usuário, além de limites menores em rotas específicas (como operações em lote, regras, envios de
 e-mail e IA). Automações que executam muitas gravações em sequência podem receber HTTP `429` com o
-cabeçalho `Retry-After`.
+cabeçalho `Retry-After`. As que usam [tokens de API](api-tokens.md) têm contagem própria e não
+bloqueiam o uso da interface.
 
 Para ajustar sem abrir mão da proteção, configure no `.env` e recrie a API:
 

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
+import type { CreatedApiTokenOutput } from "@openmonetis/validators/api-tokens";
 import { createTestApiClient } from "./test-support/api-client";
 import { withIntegrationDatabase } from "./test-support/integration-database";
 
@@ -190,5 +191,42 @@ test("API rate limit env configuration controls mutations while keeping auth lim
         assert.equal(limitedMobile.status, 429);
       },
     );
+
+    await t.test("API token writes do not consume the interface's budgets", async () => {
+      const { token } = await api.data<CreatedApiTokenOutput>(
+        await api.request("/api-tokens", user, "POST", {
+          name: "Runaway script",
+          permission: "readWrite",
+        }),
+        201,
+      );
+
+      // The global limit and the stricter one of a specific resource.
+      for (const { method, path, max } of [
+        { method: "POST", path: "/transactions", max: 120 },
+        { method: "PATCH", path: "/transactions/bulk/category", max: 30 },
+      ]) {
+        const limitedApp = await loadAppWithRateLimitEnv({});
+        const sendInvalidWrite = async (credential: Record<string, string>) => {
+          const response = await limitedApp.request(`http://localhost:7001${path}`, {
+            method,
+            headers: {
+              origin: "http://localhost:7002",
+              "content-type": "application/json",
+              ...credential,
+            },
+            body: "{}",
+          });
+          return response.status;
+        };
+
+        const script = { authorization: `Bearer ${token}` };
+        for (let i = 0; i < max; i += 1) {
+          assert.equal(await sendInvalidWrite(script), 400, path);
+        }
+        assert.equal(await sendInvalidWrite(script), 429, path);
+        assert.equal(await sendInvalidWrite({ cookie: user.cookie }), 400, path);
+      }
+    });
   });
 });

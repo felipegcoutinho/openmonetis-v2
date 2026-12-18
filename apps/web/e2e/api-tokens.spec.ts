@@ -41,9 +41,23 @@ test("an API token is created, used through the public API, renewed and revoked"
   await expect(dialog.getByRole("radio", { name: /Só leitura/ })).toBeChecked();
   await dialog.getByLabel("Nome do token").fill("Agente de IA");
   await dialog.getByRole("radio", { name: /Leitura e escrita/ }).click();
+  // Neither closing during the request nor a stray click may lose a secret shown only once.
+  let releaseCreation = () => {};
+  const creationReleased = new Promise<void>((resolve) => {
+    releaseCreation = resolve;
+  });
+  await page.route("**/api-proxy/api-tokens", async (route) => {
+    if (route.request().method() === "POST") await creationReleased;
+    await route.continue();
+  });
   await dialog.getByRole("button", { name: "Criar token" }).click();
+  await expect(dialog.getByRole("button", { name: "Criando…" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  releaseCreation();
 
   const token = await readShownToken();
+  await page.mouse.click(5, 5);
+  await expect(dialog).toBeVisible();
   expect(await readAccounts(token)).toBe(200);
   await dialog.getByRole("button", { name: "Concluir" }).click();
   await expect(dialog).toBeHidden();

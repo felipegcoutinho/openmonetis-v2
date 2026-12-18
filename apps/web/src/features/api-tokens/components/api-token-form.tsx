@@ -24,7 +24,7 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { showInvalidFormToast } from "@/lib/form-feedback";
-import { useCreateApiTokenMutation } from "../api-tokens.mutations";
+import type { useCreateApiTokenMutation } from "../api-tokens.mutations";
 import {
   apiTokenLifetimeLabels,
   apiTokenPermissionDescriptions,
@@ -47,14 +47,15 @@ const defaultValues: ApiTokenFormValues = {
 };
 
 export function ApiTokenForm({
+  createMutation,
   onCancel,
   onCreated,
 }: {
+  createMutation: ReturnType<typeof useCreateApiTokenMutation>;
   onCancel: () => void;
   onCreated: (token: CreatedApiTokenOutput) => void;
 }) {
   const id = useId();
-  const createMutation = useCreateApiTokenMutation();
   const form = useForm({
     defaultValues,
     onSubmitInvalid: showInvalidFormToast,

@@ -14,6 +14,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - API: rotas `/api-tokens`, autenticação `apiTokenBearer` nas operações financeiras e erros
   `api_token_read_only` e `api_token_operation_not_allowed`. Migration `0048_api_tokens`
   (#16, @vtnorton).
+- API: as escritas feitas com token têm contagem própria no rate limit e não bloqueiam o uso da
+  interface (#16, @vtnorton).
 - Lançamentos: no computador, clicar em Descrição ou Valor no cabeçalho da tabela ordena a lista, e
   um segundo clique inverte a ordem. Vale também em contas, faturas, categorias e pessoas
   (#17, @vtnorton).

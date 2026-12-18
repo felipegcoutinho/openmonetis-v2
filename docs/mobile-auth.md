@@ -9,7 +9,7 @@ Na topologia de produção (atrás do servidor web HTTPS), os clientes nativos u
 - `GET /api/health` — saúde e versão da instância (para checagem de compatibilidade);
 - `/api/auth/*` — endpoints do Better Auth e troca de pareamento mobile (`/api/auth/mobile/pair/exchange`);
 - `/api/inbox` e `/api/inbox/batch` — captura em background via `device-token` (`opm_...`), conforme [contrato do Companion](companion-api.md);
-- `/api/v1/*` — prefixo público versionado que encaminha para todas as rotas financeiras da API (mantendo `/api-proxy/*` para o cliente web).
+- `/api/v1/*` — prefixo público versionado que encaminha para todas as rotas financeiras da API (mantendo `/api-proxy/*` para o cliente web). Scripts e agentes usam o mesmo prefixo com [tokens de API](api-tokens.md) (`opma_...`), que abrem só parte dessas rotas.
 
 ## Sessões Bearer (Better Auth)
 

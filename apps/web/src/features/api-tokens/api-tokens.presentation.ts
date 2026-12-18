@@ -1,6 +1,6 @@
 import type { ApiTokenLifetimeInDays, ApiTokenPermission } from "@openmonetis/domain/api-tokens";
 import { formatDateInBrazil } from "@openmonetis/shared/date-time";
-import { ApiClientError } from "@/lib/api-client";
+import { ApiClientError } from "../../lib/api-client";
 
 export const apiTokenPermissionLabels: Record<ApiTokenPermission, string> = {
   read: "Só leitura",
@@ -23,7 +23,9 @@ export function formatApiTokenDate(value: string) {
     day: "2-digit",
     month: "short",
     year: "numeric",
-  }).replace(" de ", " ");
+  })
+    .replaceAll(" de ", " ")
+    .replace(".", "");
 }
 
 export function formatApiTokenLastUsed(value: string | null) {

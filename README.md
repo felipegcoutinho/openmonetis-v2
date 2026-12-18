@@ -52,6 +52,8 @@
   além da confirmação em lote das capturas que as regras já completaram;
 - modos claro e escuro com múltiplas paletas de temas, um aplicativo instalável pelo navegador,
   pensado para o celular, e pareamento por QR Code com o aplicativo Android;
+- **acesso por API** com tokens pessoais para scripts, automações e agentes de IA, só de leitura ou com
+  escrita, com validade e revogação;
 - assistente de IA opcional, com diagnóstico da saúde financeira do mês e chat sobre os seus dados,
   usando a própria assinatura de Claude, ChatGPT (Codex) ou a conta Google (Antigravity) de cada
   pessoa.

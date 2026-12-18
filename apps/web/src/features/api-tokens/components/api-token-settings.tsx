@@ -20,7 +20,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useRevokeApiTokenMutation, useRotateApiTokenMutation } from "../api-tokens.mutations";
+import {
+  useCreateApiTokenMutation,
+  useRevokeApiTokenMutation,
+  useRotateApiTokenMutation,
+} from "../api-tokens.mutations";
 import { apiTokenLifetimeLabels } from "../api-tokens.presentation";
 import { apiTokensQueryOptions } from "../api-tokens.queries";
 import { ApiTokenForm } from "./api-token-form";
@@ -29,6 +33,7 @@ import { CreatedApiToken } from "./created-api-token";
 
 export function ApiTokenSettings() {
   const query = useQuery(apiTokensQueryOptions());
+  const createMutation = useCreateApiTokenMutation();
   const revokeMutation = useRevokeApiTokenMutation();
   const rotateMutation = useRotateApiTokenMutation();
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -37,16 +42,23 @@ export function ApiTokenSettings() {
   const [tokenToRevoke, setTokenToRevoke] = useState<ApiTokenOutput | null>(null);
 
   function changeDialogOpen(open: boolean) {
+    // Closing now would create a token whose secret the person never sees.
+    if (createMutation.isPending) return;
     setDialogOpen(open);
     if (!open) setCreatedToken(null);
+  }
+
+  // Opens the dialog even if it was closed meanwhile: the secret cannot be shown again later.
+  function showCreatedToken(token: CreatedApiTokenOutput) {
+    setCreatedToken(token);
+    setDialogOpen(true);
   }
 
   async function rotate(id: string) {
     try {
       const rotated = await rotateMutation.mutateAsync(id);
       setTokenToRotate(null);
-      setCreatedToken(rotated);
-      setDialogOpen(true);
+      showCreatedToken(rotated);
       toast.success("Token renovado");
     } catch {
       toast.error("Não foi possível renovar o token.");
@@ -110,7 +122,12 @@ export function ApiTokenSettings() {
         )
       ) : null}
 
-      <Dialog onOpenChange={changeDialogOpen} open={dialogOpen}>
+      <Dialog
+        // The secret is shown only once, so a stray click outside must not discard it.
+        disablePointerDismissal={Boolean(createdToken)}
+        onOpenChange={changeDialogOpen}
+        open={dialogOpen}
+      >
         <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto" guarded>
           <DialogHeader>
             <DialogTitle>{createdToken ? "Copie o token" : "Criar token"}</DialogTitle>
@@ -123,7 +140,11 @@ export function ApiTokenSettings() {
           {createdToken ? (
             <CreatedApiToken onClose={() => changeDialogOpen(false)} token={createdToken} />
           ) : (
-            <ApiTokenForm onCancel={() => changeDialogOpen(false)} onCreated={setCreatedToken} />
+            <ApiTokenForm
+              createMutation={createMutation}
+              onCancel={() => changeDialogOpen(false)}
+              onCreated={showCreatedToken}
+            />
           )}
         </DialogContent>
       </Dialog>

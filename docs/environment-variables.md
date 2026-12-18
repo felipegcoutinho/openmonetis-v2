@@ -160,7 +160,8 @@ dos demais. Consulte o [assistente de IA](ai-diagnoses.md) para o fluxo completo
 As rotas de mutação da API (`POST`, `PUT`, `PATCH`, `DELETE`) aplicam limites por usuário ou token
 de dispositivo (teto global de `120 req/min` mais tetos específicos por recurso) e retornam HTTP
 `429` com cabeçalho `Retry-After` quando excedidos. Requisições `GET` não passam por esse
-middleware.
+middleware. As escritas feitas com [tokens de API](api-tokens.md) têm os mesmos tetos, em uma contagem
+separada da interface.
 
 | Variável | Padrão | Descrição |
 | --- | --- | --- |

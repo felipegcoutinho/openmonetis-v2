@@ -518,6 +518,11 @@ function createApiMutationRateLimit(
 ) {
   return createMutationRateLimit({
     ...options,
+    // Scripts have their own budgets, so a runaway one never blocks its owner in the interface.
+    key: (context) => {
+      const key = options.key(context);
+      return key !== null && context.get("usesApiToken") ? `api-token:${key}` : key;
+    },
     enabled: mutationRateLimitConfig.enabled,
     multiplier: mutationRateLimitConfig.multiplier,
   });

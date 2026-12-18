@@ -15,11 +15,43 @@ curl "https://financas.exemplo.com/api/v1/transactions?period=2026-12" \
   -H "Authorization: Bearer $OPENMONETIS_API_TOKEN"
 ```
 
-`GET /api/v1/openapi.json` descreve a API. As operações que aceitam o token listam o security scheme
-`apiTokenBearer`, e `x-api-token-permission` informa a permissão mínima de cada uma.
+As respostas de sucesso seguem o formato `{ "data": ..., "error": null }`, e os erros,
+`{ "error": true, "message": "...", "code": "..." }`. A lista de lançamentos é paginada por `page` e
+`pageSize` (`5`, `10`, `20`, `30`, `40`, `50` ou `100`) e devolve `items`, `total`, `page` e
+`pageSize` em `data`. O parâmetro `sort` define a [ordem](transactions.md#ordenação-da-listagem).
 
-Para repetir uma criação com segurança, envie `Idempotency-Key` em `POST /transactions`, conforme a
-[idempotência](mobile-auth.md#idempotência-idempotency-key).
+Para criar um lançamento, use um token com escrita. Os identificadores vêm de `GET /people`,
+`GET /categories` e `GET /accounts`:
+
+```bash
+curl -X POST "https://financas.exemplo.com/api/v1/transactions" \
+  -H "Authorization: Bearer $OPENMONETIS_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: mercado-2026-12-18-001" \
+  -d '{
+    "type": "expense",
+    "paymentMethod": "pix",
+    "name": "Mercado",
+    "amount": 123.45,
+    "purchaseDate": "2026-12-18",
+    "personId": "<id da pessoa>",
+    "categoryId": "<id da categoria>",
+    "accountId": "<id da conta>"
+  }'
+```
+
+`Idempotency-Key` é opcional e evita duplicar o lançamento se o script repetir a requisição, conforme
+a [idempotência](mobile-auth.md#idempotência-idempotency-key).
+
+`GET /api/v1/openapi.json` descreve todos os campos e rotas. As operações que aceitam o token listam o
+security scheme `apiTokenBearer`, e `x-api-token-permission` informa a permissão mínima de cada uma.
+
+### Cuidados
+
+- Guarde o token em uma variável de ambiente ou cofre de segredos, nunca no código ou no repositório.
+- Use HTTPS fora da máquina local e um token por programa, para revogar um sem afetar os demais.
+- Prefira **Só leitura** quando o programa não precisar gravar, principalmente em agentes de IA. O que
+  o agente consulta pode ser enviado ao fornecedor do modelo que ele usa.
 
 ## Permissão
 
@@ -56,6 +88,7 @@ pendentes.
 | Token inválido, expirado ou revogado | `401` | `unauthorized` |
 | Escrita com token de leitura | `403` | `api_token_read_only` |
 | Operação fechada para tokens, ou desfazer uma baixa | `403` | `api_token_operation_not_allowed` |
+| Limite de escritas excedido; aguarde os segundos de `Retry-After` | `429` | `rate_limited` |
 
 Quando o cabeçalho traz um token de API, ele prevalece sobre o cookie de sessão.
 
@@ -65,8 +98,12 @@ Quando o cabeçalho traz um token de API, ele prevalece sobre o cookie de sessã
 - Renovar gera outro token com o mesmo nome, a mesma permissão e a mesma duração, e o anterior para
   de funcionar na hora.
 - Revogar encerra o acesso imediatamente. Zerar os dados financeiros também revoga todos os tokens.
+- Trocar a senha encerra as outras sessões, mas não revoga os tokens. Se a conta foi exposta, revise
+  também esta lista.
 - Cada usuário mantém até dez tokens ativos. Tokens expirados ou revogados saem da lista.
-- As mutações seguem o [rate limit da API](environment-variables.md).
+- As escritas seguem o [rate limit da API](environment-variables.md#rate-limit-da-api): até 120 por
+  minuto por usuário, com tetos menores em alguns recursos, como as ações em lote. A contagem soma
+  todos os tokens do usuário e é separada da interface. Consultas não têm esse limite.
 
 ## Armazenamento
 
