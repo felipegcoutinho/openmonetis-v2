@@ -120,7 +120,7 @@ test("calendar gathers bills, invoices of neighbouring months and tasks by day",
   const { service, requestedInvoicePeriods, taskRange } = setup();
   const calendar = await service.get("2026-11", userId);
 
-  assert.deepEqual(requestedInvoicePeriods.sort(), ["2026-10", "2026-11", "2026-12"]);
+  assert.deepEqual(requestedInvoicePeriods.sort(), ["2026-10", "2026-11", "2026-12", "2027-01"]);
   assert.deepEqual(taskRange(), ["2026-11-01", "2026-11-30"]);
   assert.deepEqual(calendar.summary, {
     openAmount: 1900,

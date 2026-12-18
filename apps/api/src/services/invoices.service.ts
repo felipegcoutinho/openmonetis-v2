@@ -19,9 +19,9 @@ import {
   validateInvoicePaymentAllocations,
 } from "@openmonetis/domain/invoices";
 import {
-  addMonthsToPeriod,
   deriveTransactionPeriod,
   getPeriodEndDate,
+  listInvoicePurchasePeriods,
   listRecurrenceDatesInPeriod,
   type PaymentMethod,
   type RecurrenceFrequency,
@@ -578,11 +578,7 @@ function expandRecurringMovements(
   rules: InvoiceRecurringMovementRecord[],
   invoicePeriod: string,
 ): InvoiceMovementRecord[] {
-  const purchasePeriods = [
-    addMonthsToPeriod(invoicePeriod, -2),
-    addMonthsToPeriod(invoicePeriod, -1),
-    invoicePeriod,
-  ];
+  const purchasePeriods = listInvoicePurchasePeriods(invoicePeriod);
   return rules.flatMap((rule) =>
     purchasePeriods.flatMap((purchasePeriod) =>
       listRecurrenceDatesInPeriod({

@@ -19,6 +19,7 @@ import {
   addMonthsToPeriod,
   deriveTransactionPeriod,
   getPeriodEndDate,
+  listInvoicePurchasePeriods,
   listRecurrenceDatesInPeriod,
   type PaymentMethod,
   type RecurrenceFrequency,
@@ -467,11 +468,7 @@ function expandRecurringInvoiceMovements(
 ): CardMovementRecord[] {
   return rules.flatMap((rule) =>
     invoicePeriods.flatMap((invoicePeriod) =>
-      [
-        addMonthsToPeriod(invoicePeriod, -2),
-        addMonthsToPeriod(invoicePeriod, -1),
-        invoicePeriod,
-      ].flatMap((purchasePeriod) =>
+      listInvoicePurchasePeriods(invoicePeriod).flatMap((purchasePeriod) =>
         listRecurrenceDatesInPeriod({
           anchorDate: rule.anchorDate,
           startDate: rule.startDate,

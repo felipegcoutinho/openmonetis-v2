@@ -39,8 +39,11 @@ type CalendarSourceEntry = CalendarEntryInput &
     | { kind: "task"; noteId: string; amount: null; openAmount: 0 }
   );
 
-/** An invoice of a neighbouring reference month can close or fall due in the requested one. */
-const invoicePeriodOffsets = [-1, 0, 1];
+/**
+ * An invoice of a neighbouring reference month can close or fall due in the requested one. Long
+ * closing rules close up to two months before the reference month.
+ */
+const invoicePeriodOffsets = [-1, 0, 1, 2];
 
 export function createCalendarService(
   sources: CalendarSources,

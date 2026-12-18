@@ -11,12 +11,14 @@ import {
   calculateRefund,
   canApplyBulkTransactionAction,
   canAssignBulkCategory,
+  deriveTransactionPeriod,
   deriveTransactionPostingDate,
   getPeriodEndDate,
   getTransferLeg,
   InsufficientTransferBalanceError,
   isTransactionSelectionItemSelectable,
   isUpcomingTransaction,
+  listInvoicePurchasePeriods,
   listRecurrenceDatesInPeriod,
   maximumRecurrenceOccurrenceCount,
   mergeTransferLegs,
@@ -754,4 +756,28 @@ test("a transaction is upcoming only after today and while it is not settled", (
   assert.equal(isUpcoming("2026-12-19", true), false, "paid ahead of time");
   assert.equal(isUpcoming("2026-12-18", false), false, "today already happened");
   assert.equal(isUpcoming("2026-12-01", false), false, "late, not upcoming");
+});
+
+test("the purchase months scanned for an invoice cover every card closing rule", () => {
+  for (let dueDay = 1; dueDay <= 31; dueDay += 1) {
+    for (let days = 1; days <= 31; days += 1) {
+      for (const closingRule of [
+        { type: "fixedDay" as const, closingDay: days, closingDayPurchasesNextInvoice: true },
+        { type: "daysBeforeDue" as const, days, mode: "calendarDays" as const },
+        { type: "daysBeforeDue" as const, days, mode: "weekdays" as const },
+      ]) {
+        for (const purchaseDate of ["2027-01-01", "2027-01-30", "2027-01-31", "2028-02-29"]) {
+          const period = deriveTransactionPeriod({
+            paymentMethod: "credit_card",
+            purchaseDate,
+            card: { closingDay: null, closingRule, dueDay },
+          });
+          assert.ok(
+            listInvoicePurchasePeriods(period).includes(purchaseDate.slice(0, 7)),
+            `${purchaseDate} -> ${period} (${JSON.stringify(closingRule)}, due ${dueDay})`,
+          );
+        }
+      }
+    }
+  }
 });

@@ -9,6 +9,7 @@ import { RecurringTransitionError } from "@openmonetis/domain/recurring-transact
 import {
   addMonthsToPeriod,
   deriveTransactionPeriod,
+  listInvoicePurchasePeriods,
   listRecurrenceDatesInPeriod,
   validateTransactionSplits,
 } from "@openmonetis/domain/transactions";
@@ -157,7 +158,8 @@ export function createRecurringExpensesService(
 
   return {
     async list(period: string, userId: string): Promise<RecurringExpensesOutput> {
-      const periodStart = new Date(`${addMonthsToPeriod(period, -2)}-01T00:00:00.000Z`);
+      const purchasePeriods = listInvoicePurchasePeriods(period);
+      const periodStart = new Date(`${purchasePeriods[0]}-01T00:00:00.000Z`);
       const periodEnd = lastInstantOfPeriod(period);
       const rules = await repository.listForPeriod(userId, periodStart, periodEnd);
       const ruleIds = rules.map((rule) => rule.id);
@@ -173,11 +175,6 @@ export function createRecurringExpensesService(
           state.isSettled,
         ]),
       );
-      const purchasePeriods = [
-        addMonthsToPeriod(period, -2),
-        addMonthsToPeriod(period, -1),
-        period,
-      ];
       const items = rules.flatMap<RecurringExpensesOutput["items"][number]>((rule) => {
         if (rule.adminAmount === null) return [];
         const startDate = dateString(rule.startDate);

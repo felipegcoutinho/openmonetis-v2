@@ -20,10 +20,10 @@ A lógica de datas e ciclos fica em `packages/domain/src/cards.ts` e `packages/d
     (`calendarDays`) ou dias úteis (`weekdays`).
   - `closingDayPurchasesNextInvoice`: quando ativo, recua o fechamento efetivo em 1 dia corrido para
     que compras feitas no dia do fechamento entrem na fatura seguinte.
-- **Período da compra:** `deriveTransactionPeriod` avalia faturas nos deslocamentos `[-1, 0, +1, +2]`
+- **Período da compra:** `deriveTransactionPeriod` avalia faturas nos deslocamentos de `-1` a `+3`
   a partir do mês da compra e escolhe a primeira com `purchaseDate <= closingDate`. Compras
-  recorrentes no cartão são projetadas nos meses `[period-2, period-1, period]` e contabilizadas na
-  fatura correspondente.
+  recorrentes no cartão são projetadas de `period-3` a `period` (`listInvoicePurchasePeriods`) e
+  contabilizadas na fatura correspondente.
 - **Vencimento efetivo:** o vencimento nominal passa pelas [regras de vencimento](due-date-rules.md).
   Datas personalizadas (`PATCH /invoices/{cardId}/{period}/dates`), faturas pagas ou faturas com
   pagamentos preservam as datas gravadas (`datesCustomized`, `paymentStatus === "paid"` ou

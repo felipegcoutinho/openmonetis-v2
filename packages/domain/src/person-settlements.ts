@@ -5,7 +5,12 @@ import {
   projectRecurringMonthAllocations,
   type RecurringAllocationRule,
 } from "./recurring-expenses";
-import { addMonthsToPeriod, deriveTransactionPeriod, type PaymentMethod } from "./transactions";
+import {
+  addMonthsToPeriod,
+  deriveTransactionPeriod,
+  listInvoicePurchasePeriods,
+  type PaymentMethod,
+} from "./transactions";
 
 export type PersonRecurringBalanceRule = RecurringAllocationRule & {
   paymentMethod: PaymentMethod;
@@ -13,8 +18,7 @@ export type PersonRecurringBalanceRule = RecurringAllocationRule & {
 };
 
 export function getPersonRecurringBalanceOccurrencePeriods(period: string) {
-  // Inverse of deriveTransactionPeriod's invoice offsets (-1 through +2).
-  return [-2, -1, 0, 1].map((offset) => addMonthsToPeriod(period, offset));
+  return [...listInvoicePurchasePeriods(period), addMonthsToPeriod(period, 1)];
 }
 
 export function projectPersonRecurringBalanceAllocations(input: {

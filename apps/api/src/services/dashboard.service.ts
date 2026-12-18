@@ -35,6 +35,7 @@ import {
   deriveTransactionPeriod,
   getPeriodEndDate,
   getPeriodFromDate,
+  listInvoicePurchasePeriods,
   listRecurrenceDatesInPeriod,
   normalizeTransactionAmount,
   type PaymentMethod,
@@ -459,12 +460,7 @@ function expandRecurringExpenseDistributionEntries(
   rules: DashboardRecurringRuleRecord[],
   period: string,
 ) {
-  const purchasePeriods = [
-    addMonthsToPeriod(period, -2),
-    addMonthsToPeriod(period, -1),
-    period,
-    addMonthsToPeriod(period, 1),
-  ];
+  const purchasePeriods = [...listInvoicePurchasePeriods(period), addMonthsToPeriod(period, 1)];
 
   return rules.flatMap((rule) => {
     if (rule.adminAmount === null) return [];
@@ -936,7 +932,7 @@ export function createDashboardService(
       const recurringTransactions = expandRecurringRules(
         recurringRules,
         period,
-        addMonthsToPeriod(previousPeriod, -1),
+        listInvoicePurchasePeriods(previousPeriod)[0],
       );
       const entries: DashboardCategoryBreakdownEntry[] = [
         ...[...transactions, ...recurringTransactions].flatMap((transaction) => {
@@ -1020,7 +1016,11 @@ export function createDashboardService(
       const entries: DashboardPersonExpenseEntry[] = [
         ...buildPersonExpenseEntries(transactions, transactionSplitsById),
         ...buildPersonExpenseEntries(
-          expandRecurringRules(recurringRules, period, addMonthsToPeriod(previousPeriod, -1)),
+          expandRecurringRules(
+            recurringRules,
+            period,
+            listInvoicePurchasePeriods(previousPeriod)[0],
+          ),
           recurringSplitsById,
         ),
       ];

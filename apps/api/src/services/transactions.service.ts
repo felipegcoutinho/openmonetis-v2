@@ -65,6 +65,7 @@ import {
   type ImportTransferDirection,
   InsufficientTransferBalanceError,
   isUpcomingTransaction,
+  listInvoicePurchasePeriods,
   listRecurrenceDatesInPeriod,
   mergeTransferLegs,
   normalizeImportedAmount,
@@ -445,10 +446,6 @@ export function createTransactionsService(
   function getPeriodStart(period: string) {
     const [year, month] = period.split("-").map(Number);
     return new Date(Date.UTC(year, month - 1, 1));
-  }
-
-  function getPreviousPeriod(period: string) {
-    return addMonthsToPeriod(period, -1);
   }
 
   function getEarlierPeriod(period: string) {
@@ -1919,12 +1916,7 @@ export function createTransactionsService(
                 : getPeriodFromDate(periodStart),
               addMonthsToPeriod(getPeriodFromDate(periodEnd), 1),
             )
-          : [
-              getEarlierPeriod(period),
-              getPreviousPeriod(period),
-              period,
-              addMonthsToPeriod(period, 1),
-            ];
+          : [...listInvoicePurchasePeriods(period), addMonthsToPeriod(period, 1)];
     const scheduledOccurrences = scheduledRecurringRules.flatMap((rule) => {
       const occurrenceDates = occurrencePeriods.flatMap((occurrencePeriod) =>
         listRecurrenceDatesInPeriod({
@@ -2021,7 +2013,9 @@ export function createTransactionsService(
           : query.dateStart || query.dateEnd
             ? periodStart
             : getPeriodStart(
-                query.payables ? addMonthsToPeriod(period, -13) : getEarlierPeriod(period),
+                query.payables
+                  ? addMonthsToPeriod(period, -13)
+                  : (listInvoicePurchasePeriods(period)[0] as string),
               ),
         query.payables ? getPeriodEndDate(addMonthsToPeriod(period, 13)) : periodEnd,
         userId,

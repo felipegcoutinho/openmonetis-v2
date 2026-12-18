@@ -699,6 +699,16 @@ export function resolveEditedTransactionPeriod(input: {
   return sameSchedule ? current.period : input.derivedPeriod;
 }
 
+/** Farthest invoice a card purchase can reach, in months after the month of the purchase. */
+const maximumInvoicePeriodOffset = 3;
+
+/** Months whose card purchases can belong to the invoice of `period`, oldest first. */
+export function listInvoicePurchasePeriods(period: string) {
+  return Array.from({ length: maximumInvoicePeriodOffset + 1 }, (_, index) =>
+    addMonthsToPeriod(period, index - maximumInvoicePeriodOffset),
+  );
+}
+
 export function deriveTransactionPeriod(input: {
   paymentMethod: PaymentMethod;
   purchaseDate: string;
@@ -707,7 +717,7 @@ export function deriveTransactionPeriod(input: {
 }) {
   if (input.paymentMethod === "credit_card" && input.card) {
     const purchasePeriod = getPeriodFromDate(input.purchaseDate);
-    for (const offset of [-1, 0, 1, 2, 3]) {
+    for (let offset = -1; offset <= maximumInvoicePeriodOffset; offset += 1) {
       const candidatePeriod = addMonthsToPeriod(purchasePeriod, offset);
       const { closingDate } = getInvoiceDates({
         period: candidatePeriod,
@@ -717,7 +727,7 @@ export function deriveTransactionPeriod(input: {
       });
       if (input.purchaseDate <= closingDate) return candidatePeriod;
     }
-    return addMonthsToPeriod(purchasePeriod, 3);
+    return addMonthsToPeriod(purchasePeriod, maximumInvoicePeriodOffset);
   }
   if (input.paymentMethod !== "credit_card" && input.dueDate)
     return getPeriodFromDate(input.dueDate);

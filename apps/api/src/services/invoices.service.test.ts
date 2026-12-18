@@ -581,6 +581,37 @@ test("recurring card purchases enter only their derived invoice through their in
   assert.equal((await service.get("2026-11", userId)).items.length, 0);
 });
 
+test("a recurring purchase before a long closing enters the invoice three months later", async () => {
+  const repo = createRepository(() => undefined, {
+    listMovements: async () => [],
+    listRecurringMovements: async () => [
+      {
+        cardId,
+        personId: adminPersonId,
+        personName: "Owner",
+        personAvatarUrl: null,
+        personRole: "admin",
+        amount: "-75.01",
+        anchorDate: "2027-01-30",
+        startDate: "2027-01-30",
+        endDate: "2027-01-30",
+        frequency: "monthly",
+        paymentMethod: "credit_card",
+        dueDate: null,
+        closingDay: null,
+        closingRuleType: "daysBeforeDue",
+        closingOffsetDays: 21,
+        closingOffsetMode: "weekdays",
+        closingDayPurchasesNextInvoice: false,
+        dueDay: 1,
+      },
+    ],
+  });
+  const service = createInvoicesService(repo, () => "2027-02-10");
+  assert.equal((await service.get("2027-04", userId)).items[0]?.amount, 75.01);
+  assert.equal((await service.get("2027-03", userId)).items.length, 0);
+});
+
 for (const operation of ["get", "pay", "adjust", "reopen"] as const) {
   test(`invoice ${operation} propagates an I/O failure without retry`, async () => {
     const failure = new Error("Database unavailable");

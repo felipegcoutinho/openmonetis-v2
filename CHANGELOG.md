@@ -36,6 +36,14 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Ajustes: o aplicativo Android e o Companion ficam em um único card, com passo a passo para baixar,
   entrar por QR Code e ativar a captura de notificações.
 
+### Corrigido
+
+- Recorrências: compras no cartão com fechamento longo, como 21 dias úteis antes do vencimento, não
+  somem mais das faturas, do limite, dos lançamentos, das despesas recorrentes e do saldo por pessoa.
+- Visão geral: a comparação com o mês anterior, por categoria e por pessoa, inclui as compras
+  recorrentes no cartão que entram na fatura dois ou três meses depois.
+- Calendário: o fechamento da fatura aparece também quando cai dois meses antes do mês de referência.
+
 ### Notas de atualização
 
 - Banco: a migration `0048_api_tokens` cria a tabela `api_tokens` e o enum `api_token_permission`, sem

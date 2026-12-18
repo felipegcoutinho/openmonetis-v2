@@ -786,3 +786,37 @@ test("pending debt agreement installments reduce projected balance and respect r
   });
   assert.equal(after.categoryBreakdown.expensesTotal, 1787.83);
 });
+
+test("previous month comparisons include recurring card purchases billed two months later", async () => {
+  const service = createDashboardService(
+    {
+      ...scenarioRepository(),
+      listRecurringRules: async () => [
+        {
+          ...recurringBoleto,
+          accountId: null,
+          amount: "-80.00",
+          adminAmount: "-80.00",
+          anchorDate: "2026-06-28",
+          startDate: "2026-06-28",
+          dueDate: null,
+          paymentMethod: "credit_card",
+          cardId,
+          card: {
+            closingDay: 25,
+            closingRule: { type: "fixedDay", closingDay: 25 },
+            dueDay: 1,
+          },
+        },
+      ],
+    },
+    { list: async () => [] },
+  );
+
+  const breakdown = await service.getCategoryBreakdown("2026-09", userId);
+  const people = await service.getPeopleExpenses("2026-09", userId);
+
+  assert.equal((await service.getCategoryBreakdown("2026-08", userId)).expensesTotal, 80);
+  assert.match(JSON.stringify(breakdown), /"previousAmount":80/);
+  assert.match(JSON.stringify(people), /"previousAmount":80/);
+});

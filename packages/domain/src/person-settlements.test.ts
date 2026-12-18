@@ -217,3 +217,30 @@ test("people without activity in the period are not part of the settlement summa
     true,
   );
 });
+
+test("a purchase far before a long closing still reaches the person's balance", () => {
+  const longClosingRule: PersonRecurringBalanceRule = {
+    ...rule,
+    anchorDate: "2027-01-30",
+    startDate: "2027-01-30",
+    endDate: "2027-01-30",
+    configuredEndDate: "2027-01-30",
+    card: {
+      closingDay: null,
+      closingRuleType: "daysBeforeDue",
+      closingOffsetDays: 21,
+      closingOffsetMode: "weekdays",
+      closingDayPurchasesNextInvoice: false,
+      dueDay: 1,
+    },
+  };
+  assert.deepEqual(
+    projectPersonRecurringBalanceAllocations({ period: "2027-04", rules: [longClosingRule] }).map(
+      ({ occurrenceDate, personId }) => [occurrenceDate, personId],
+    ),
+    [
+      ["2027-01-30", "admin"],
+      ["2027-01-30", "camila"],
+    ],
+  );
+});
