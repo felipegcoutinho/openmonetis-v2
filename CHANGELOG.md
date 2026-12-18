@@ -45,6 +45,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Calendário: o fechamento da fatura aparece também quando cai dois meses antes do mês de referência.
 - Caixa de entrada: capturas como `3x R$ 40,00` ou `12x sem juros` ficam fora da confirmação em lote.
 - Importação: valores de OFX com separador de milhar, como `-1.234,56`, são lidos por inteiro.
+- Textos: nomes de juros e multa e iniciais de avatar não cortam mais um emoji ao meio.
 
 ### Notas de atualização
 

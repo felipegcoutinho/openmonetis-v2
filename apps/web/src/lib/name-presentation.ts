@@ -3,7 +3,7 @@ export function getInitials(name: string) {
     .trim()
     .split(/\s+/)
     .slice(0, 2)
-    .map((part) => part.charAt(0))
+    .map((part) => Array.from(part)[0] ?? "")
     .join("")
     .toLocaleUpperCase("pt-BR");
 }

@@ -6,6 +6,7 @@ import {
   type PaymentMethod,
   type TransactionOrigin,
   type TransactionType,
+  truncateTransactionName,
 } from "./transactions";
 
 export type SettlementAllocation = {
@@ -94,7 +95,6 @@ export function getOccurrenceAmount(
 
 /** Prefix of the expense that records interest and fines paid together with a bill. */
 export const lateChargeNamePrefix = "Juros e multa";
-const transactionNameMaxLength = 160;
 const maximumMoneyAmount = 999_999_999.99;
 
 export type LateChargeSource = {
@@ -138,13 +138,9 @@ export function planLateCharge(input: {
     throw new SettlementError("INVALID_LATE_CHARGE_AMOUNT");
   if (input.category?.type !== "expense" || input.category.isSystem)
     throw new SettlementError("LATE_CHARGE_CATEGORY_INVALID");
-  const name = `${lateChargeNamePrefix} · ${input.source.name.trim()}`;
   return {
     amount: (-Math.round(input.amount * 100) / 100).toFixed(2),
-    name:
-      name.length > transactionNameMaxLength
-        ? `${name.slice(0, transactionNameMaxLength - 1).trimEnd()}…`
-        : name,
+    name: truncateTransactionName(`${lateChargeNamePrefix} · ${input.source.name.trim()}`),
     purchaseDate: input.settledDate,
     period: getPeriodFromDate(input.settledDate),
   };

@@ -34,6 +34,7 @@ import {
   summarizeTransactionSelection,
   type TransactionSelectionItem,
   transferEditNeedsBalanceCheck,
+  truncateTransactionName,
 } from "./transactions";
 
 test("transfers conserve cents between distinct source and destination accounts", () => {
@@ -796,4 +797,14 @@ test("OFX amounts keep their value with or without grouped thousands", () => {
   assert.deepEqual(readAmount("+1.234.567"), [["income", 1234567]]);
   assert.deepEqual(readAmount("-.50"), [["expense", 0.5]]);
   assert.throws(() => readAmount("1,23,45"), /No valid transactions/);
+});
+
+test("shortened names never split an emoji", () => {
+  for (let length = 150; length <= 160; length += 1) {
+    const name = truncateTransactionName(`${"a".repeat(length)}😀${"b".repeat(10)}`);
+    assert.ok(name.length <= 160);
+    assert.ok(name.endsWith("…"));
+    assert.doesNotThrow(() => encodeURIComponent(name));
+  }
+  assert.equal(truncateTransactionName("a".repeat(160)), "a".repeat(160));
 });

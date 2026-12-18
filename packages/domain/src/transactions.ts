@@ -403,6 +403,19 @@ function parseOfxAmount(value: string) {
     : Number.NaN;
 }
 
+const transactionNameMaximumLength = 160;
+
+/** Shortens a generated name to the transaction limit without splitting an emoji in half. */
+export function truncateTransactionName(name: string) {
+  if (name.length <= transactionNameMaximumLength) return name;
+  let shortened = "";
+  for (const character of name) {
+    if (shortened.length + character.length >= transactionNameMaximumLength) break;
+    shortened += character;
+  }
+  return `${shortened.trimEnd()}…`;
+}
+
 export function deriveImportedPeriod(transactions: ImportedTransaction[]) {
   if (!transactions.length) return null;
   const dates = transactions.map((transaction) => transaction.purchaseDate).sort();

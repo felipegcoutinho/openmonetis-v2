@@ -1,5 +1,5 @@
 import { fromCents, toCents } from "./money";
-import type { TransactionOrigin } from "./transactions";
+import { type TransactionOrigin, truncateTransactionName } from "./transactions";
 
 /**
  * A debt is money owed outside the accounts: an old bill, a collection, an agreement to come.
@@ -28,7 +28,6 @@ export const maximumDebtAgreementInstallments = 120;
 /** Installment number reserved for an agreement's optional down payment. */
 export const debtAgreementDownPaymentNumber = 0;
 const maximumMoneyCents = 99_999_999_999;
-const transactionNameMaxLength = 160;
 const millisecondsPerDay = 86_400_000;
 
 export const debtErrorCodes = [
@@ -559,7 +558,5 @@ export function getDebtPaymentName(
       ? `Entrada · ${debtName.trim()}`
       : `Parcela ${installment.number}/${installment.count} · ${debtName.trim()}`
     : `Pagamento de dívida · ${debtName.trim()}`;
-  return name.length > transactionNameMaxLength
-    ? `${name.slice(0, transactionNameMaxLength - 1).trimEnd()}…`
-    : name;
+  return truncateTransactionName(name);
 }
