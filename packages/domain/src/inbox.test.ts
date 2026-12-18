@@ -64,6 +64,19 @@ test("hasUnsafeInboxBatchCaptureText flags refunds, incoming transfers, and inst
     true,
   );
   assert.equal(hasUnsafeInboxBatchCaptureText("Compra", "Compra aprovada em 3x de R$ 40,00"), true);
+  for (const text of [
+    "Compra aprovada 3x R$ 40,00 LOJA",
+    "Compra aprovada 3x R$40,00 LOJA",
+    "Compra aprovada 12 x de R$ 40,00 LOJA",
+    "Compra de R$ 480,00 12x sem juros",
+    "Compra de R$ 480,00 12x s/ juros",
+    "Compra de R$ 480,00 12x LOJA",
+  ]) {
+    assert.equal(hasUnsafeInboxBatchCaptureText("Compra", text), true, text);
+  }
+  for (const text of ["Compra 1x R$ 40,00 LOJA", "Compra de R$ 40,00 em Oficina 4x4"]) {
+    assert.equal(hasUnsafeInboxBatchCaptureText("Compra", text), false, text);
+  }
   assert.equal(
     hasUnsafeInboxBatchCaptureText("Compra aprovada", "Compra no crédito R$ 40,00 em Drogaria X"),
     false,

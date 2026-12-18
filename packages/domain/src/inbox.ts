@@ -263,7 +263,8 @@ const unsafeInboxBatchTextPatterns = [
   /\b(estorno|estornad[oa]|reembolso|reembolsad[oa]|cancelad[oa]|cancelamento|devolvid[oa]|devolucao)\b/,
   /\b(recebeu|recebid[oa]|creditad[oa]|deposito|rendimento|cashback)\b/,
   /\b(parcela|parcelas|parcelad[oa]|em\s+(?:[2-9]|[1-9]\d+)\s*x)\b/,
-  /\b([2-9]|[1-9]\d+)\s*x\s*(de|r\$)\b/,
+  /\b([2-9]|[1-9]\d+)\s*x\s*(de\b|r\$|(sem|com)\s+juros\b|s\/\s*juros\b)/,
+  /\d,\d{2}\s*(em\s+)?([2-9]|[1-9]\d+)\s*x\b/,
 ];
 
 /**
