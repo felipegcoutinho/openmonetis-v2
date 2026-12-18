@@ -7,6 +7,13 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+## [0.25.0-beta.1] - 2026-12-18
+
+Chega o Acesso por API, com tokens para scripts e agentes de IA, só de leitura ou com escrita, e mais
+formas de ordenar os lançamentos, com os próximos separados no topo da lista. A versão também corrige
+compras recorrentes que sumiam de faturas com fechamento longo, valores de OFX com separador de milhar
+e parceladas que passavam na confirmação em lote.
+
 ### Adicionado
 
 - Integrações: Acesso por API em Ajustes, com tokens para scripts e agentes de IA, só de leitura ou
@@ -52,8 +59,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Banco: a migration `0048_api_tokens` cria a tabela `api_tokens` e o enum `api_token_permission`, sem
   alterar registros existentes. Faça backup do PostgreSQL antes de atualizar e acompanhe
   `docker compose logs migrator`; desfazer a migration exige restaurar o backup anterior.
-- API: adicionadas as rotas `/api-tokens`. As sessões e os tokens do Companion funcionam como antes, e
-  nenhuma rota existente muda de contrato.
+- API: adicionadas as rotas `/api-tokens`. As sessões e os tokens do Companion funcionam como antes.
 - Ambiente: nenhuma variável nova. Os tokens de API usam `DEVICE_TOKEN_SECRET`; trocar esse segredo
   também os invalida.
 - API: `sort` aceita valores novos e opcionais. Em `GET /transactions` e na exportação, a ordem padrão
