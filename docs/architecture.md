@@ -37,7 +37,7 @@ O navegador e os clientes nativos usam uma única origem pública:
 ```text
 /api/*       -> mantém o path; Better Auth e compatibilidade do Companion
 /api-proxy/* -> remove o prefixo; endpoints financeiros do cliente web
-/api/v1/*    -> remove o prefixo; endpoints financeiros para clientes nativos (sessão Bearer)
+/api/v1/*    -> remove o prefixo; endpoints financeiros para clientes nativos (sessão Bearer) e tokens de API
 ```
 
 No desenvolvimento, o proxy encaminha para `http://localhost:7001`. No Compose, `API_INTERNAL_URL`
@@ -113,9 +113,11 @@ Cada funcionalidade portada deve ser reavaliada antes de entrar na V2.
 - O Companion e o aplicativo Android são externos ao monorepo. O Companion usa os endpoints de
   compatibilidade; o aplicativo se conecta por pareamento com QR Code e consome `/api/v1/*` com
   sessão Bearer, conforme a [autenticação mobile](mobile-auth.md).
+- Scripts e agentes usam [tokens de API](api-tokens.md), restritos a uma lista explícita de operações
+  financeiras que não inclui exclusões.
 - Não existe package SDK; o OpenAPI é a base para um cliente futuro.
 - A suíte automatizada cobre regras de domínio, services, contratos HTTP, middlewares de segurança
-  e apresentação do cliente. A CI executa `pnpm check`, `pnpm test:coverage`, `pnpm build`, as 17
+  e apresentação do cliente. A CI executa `pnpm check`, `pnpm test:coverage`, `pnpm build`, as 18
   suítes de integração com PostgreSQL e S3Mock e `pnpm test:e2e` em Chromium, descritas em
   [CONTRIBUTING.md](../CONTRIBUTING.md#testes-de-integração) e [Testes](testing.md).
 - Recorrências distinguem série, versões e estados por ocorrência; o prazo final é opcional e

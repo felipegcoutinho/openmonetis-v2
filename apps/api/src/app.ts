@@ -6,7 +6,7 @@ import { ListTransactionsQuerySchema } from "@openmonetis/validators/transaction
 import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { auth, authConfiguration, createMobileSession } from "./auth";
-import { requireAuth } from "./middlewares/auth";
+import { createRequireAuth } from "./middlewares/auth";
 import { createRequireDeviceToken } from "./middlewares/device-auth";
 import { errorHandler, notFoundHandler } from "./middlewares/errors";
 import {
@@ -21,6 +21,7 @@ import { aiDataSharingRepository } from "./repositories/ai-data-sharing.reposito
 import { aiDiagnosesRepository } from "./repositories/ai-diagnoses.repository";
 import { aiProvidersRepository } from "./repositories/ai-providers.repository";
 import { aiToolsRepository } from "./repositories/ai-tools.repository";
+import { apiTokensRepository } from "./repositories/api-tokens.repository";
 import { attachmentsRepository } from "./repositories/attachments.repository";
 import { billsRepository } from "./repositories/bills.repository";
 import { budgetRuleRepository } from "./repositories/budget-rule.repository";
@@ -83,6 +84,7 @@ import { createAiDataSharingRoute } from "./routes/ai-data-sharing";
 import { createAiDiagnosesRoute } from "./routes/ai-diagnoses";
 import { createAiProvidersRoute } from "./routes/ai-providers";
 import { createAiToolsRoute } from "./routes/ai-tools";
+import { createApiTokensRoute } from "./routes/api-tokens";
 import { createAttachmentsRoute } from "./routes/attachments";
 import { createAuthConfigRoute } from "./routes/auth-config";
 import { createBillsRoute } from "./routes/bills";
@@ -126,6 +128,7 @@ import { createAiDataSharingService } from "./services/ai-data-sharing.service";
 import { createAiDiagnosesService } from "./services/ai-diagnoses.service";
 import { createAiProvidersService } from "./services/ai-providers.service";
 import { createAiToolsService } from "./services/ai-tools.service";
+import { createApiTokensService } from "./services/api-tokens.service";
 import { createAttachmentsService } from "./services/attachments.service";
 import { createAuthConfigService } from "./services/auth-config.service";
 import { createBillsService } from "./services/bills.service";
@@ -174,7 +177,7 @@ import { aiServiceGateway } from "./utils/ai-service";
 import { createEmailAssetReader, readEmailAssetsDirectory } from "./utils/email-assets";
 import { assertProductionSecret, getRequiredProductionEnv, parseCsvEnv } from "./utils/env";
 import { logoDevGateway } from "./utils/logo-dev";
-import { validationHook } from "./utils/openapi";
+import { documentApiTokenSecurity, validationHook } from "./utils/openapi";
 import { createResendEmailSender, readEmailEnvironment } from "./utils/resend";
 import { attachmentStorage } from "./utils/storage";
 
@@ -190,6 +193,13 @@ app.openAPIRegistry.registerComponent("securitySchemes", "sessionBearer", {
   scheme: "bearer",
   bearerFormat: "Better Auth signed session token",
   description: "Revocable Better Auth session token for native mobile clients.",
+});
+app.openAPIRegistry.registerComponent("securitySchemes", "apiTokenBearer", {
+  type: "http",
+  scheme: "bearer",
+  bearerFormat: "OpenMonetis API token",
+  description:
+    "Personal, revocable token for scripts and automations. Only the operations that list this scheme accept it.",
 });
 app.openAPIRegistry.registerComponent("securitySchemes", "sessionCookie", {
   type: "apiKey",
@@ -390,6 +400,8 @@ const deviceTokensService = createDeviceTokensService(deviceTokensRepository, {
   secret: deviceTokenSecret,
 });
 const deviceTokensRoute = createDeviceTokensRoute(deviceTokensService);
+const apiTokensService = createApiTokensService(apiTokensRepository, { secret: deviceTokenSecret });
+const apiTokensRoute = createApiTokensRoute(apiTokensService);
 const companionDeviceRoute = createCompanionDeviceRoute();
 const mobilePairingService = createMobilePairingService(
   mobilePairingRepository,
@@ -485,6 +497,7 @@ const notificationsRoute = createNotificationsRoute(
     preferencesService,
   ),
 );
+const requireAuth = createRequireAuth(apiTokensService);
 const requireDeviceToken = createRequireDeviceToken(deviceTokensService);
 
 const corsOrigins = parseCsvEnv(getRequiredProductionEnv("CORS_ORIGIN", "http://localhost:7002"));
@@ -791,6 +804,18 @@ app.use(
     key: (context) => `user:${context.get("userId")}`,
   }),
 );
+for (const path of ["/api-tokens", "/api-tokens/*"]) {
+  app.use(path, privateCache);
+  app.use(path, requireAuth);
+}
+app.use(
+  "/api-tokens/*",
+  createApiMutationRateLimit({
+    windowMs: 60_000,
+    max: 5,
+    key: (context) => `api-tokens:${context.get("userId")}`,
+  }),
+);
 app.use("/mobile-pairing", privateCache);
 app.use("/mobile-pairing/*", privateCache);
 app.use("/mobile-pairing", requireAuth);
@@ -1006,6 +1031,7 @@ app.route("/settings", settingsRoute);
 app.route("/preferences", preferencesRoute);
 app.route("/due-date-rules", dueDateRulesRoute);
 app.route("/device-tokens", deviceTokensRoute);
+app.route("/api-tokens", apiTokensRoute);
 app.route("/mobile-pairing", mobilePairingRoute);
 app.route("/inbox", inboxRoute);
 app.route("/inbox-rules", inboxRulesRoute);
@@ -1069,25 +1095,28 @@ app.openapi(
     ),
 );
 
-app.doc("/openapi.json", {
-  openapi: "3.0.0",
-  info: {
-    title: "OpenMonetis API",
-    version: applicationVersion,
-    description: "API-first financial core for OpenMonetis V2 clients.",
-  },
-  servers: [
-    {
-      url: "/api/v1",
-      description: "Versioned public OpenMonetis API",
+const openApiDocument = documentApiTokenSecurity(
+  app.getOpenAPIDocument({
+    openapi: "3.0.0",
+    info: {
+      title: "OpenMonetis API",
+      version: applicationVersion,
+      description: "API-first financial core for OpenMonetis V2 clients.",
     },
-    {
-      url: "/api-proxy",
-      description: "Same-origin OpenMonetis web API proxy",
-    },
-  ],
-  security: [{ sessionBearer: [] }, { secureSessionCookie: [] }, { sessionCookie: [] }],
-});
+    servers: [
+      {
+        url: "/api/v1",
+        description: "Versioned public OpenMonetis API",
+      },
+      {
+        url: "/api-proxy",
+        description: "Same-origin OpenMonetis web API proxy",
+      },
+    ],
+    security: [{ sessionBearer: [] }, { secureSessionCookie: [] }, { sessionCookie: [] }],
+  }),
+);
+app.get("/openapi.json", (context) => context.json(openApiDocument));
 
 app.onError(errorHandler);
 app.notFound(notFoundHandler);

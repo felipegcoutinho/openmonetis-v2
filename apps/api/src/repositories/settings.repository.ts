@@ -1,5 +1,6 @@
 import {
   account,
+  apiTokens,
   attachments,
   budgetRules,
   budgets,
@@ -100,6 +101,7 @@ async function clearApplicationDataForUser(transaction: DatabaseTransaction, use
     );
   await transaction.delete(inboxItems).where(eq(inboxItems.userId, userId));
   await transaction.delete(inboxRules).where(eq(inboxRules.userId, userId));
+  await transaction.delete(apiTokens).where(eq(apiTokens.userId, userId));
   await transaction.delete(deviceTokens).where(eq(deviceTokens.userId, userId));
   await transaction.delete(notificationStates).where(eq(notificationStates.userId, userId));
   await transaction.delete(userPreferences).where(eq(userPreferences.userId, userId));

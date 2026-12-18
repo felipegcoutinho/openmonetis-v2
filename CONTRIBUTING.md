@@ -76,6 +76,7 @@ suítes relacionadas à mudança, além dos comandos acima. A CI executa as inte
 | Mudança | Comando | Cobertura principal |
 | --- | --- | --- |
 | Autenticação | `pnpm test:auth:integration` | Cadastro aberto/fechado e login existente por senha e Google, com callback OAuth simulado. |
+| Tokens de API | `pnpm test:api-tokens:integration` | Permissões, lista de operações abertas, renovação, revogação, expiração e isolamento entre usuários. |
 | Categorias | `pnpm test:categories:integration` | Hierarquia, unicidade, ownership e integridade dos vínculos financeiros. |
 | Etiquetas | `pnpm test:tags:integration` | Persistência, ownership e vínculos de lançamentos e escopos de recorrência. |
 | Recorrências | `pnpm test:recurring:integration` | Ações datadas, histórico, prazo final, projeções e relatórios. |

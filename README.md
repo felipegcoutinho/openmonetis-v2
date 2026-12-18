@@ -218,7 +218,10 @@ detalhes e as convenções no [`guia de arquitetura`](docs/architecture.md).
 - [`docs/companion-api.md`](docs/companion-api.md): contrato do Companion;
 - [`docs/mobile-auth.md`](docs/mobile-auth.md): autenticação mobile por sessão Bearer, `/api/v1/*`,
   pareamento por QR Code e `Idempotency-Key`;
-- [`docs/device-token-secret.md`](docs/device-token-secret.md): geração e rotação do segredo do Companion;
+- [`docs/api-tokens.md`](docs/api-tokens.md): tokens pessoais para scripts e agentes de IA, com permissões e
+  operações abertas;
+- [`docs/device-token-secret.md`](docs/device-token-secret.md): geração e rotação do segredo do Companion e dos
+  tokens de API;
 - [`docs/ai-diagnoses.md`](docs/ai-diagnoses.md): assistente de IA, permissões de dados, serviço
   `openmonetis-ai` e atualização das CLIs;
 - [`docs/themes.md`](docs/themes.md): modo, temas de cada modo, como adicionar um tema e regras de contraste.

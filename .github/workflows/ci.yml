@@ -74,7 +74,9 @@ jobs:
       - name: Test registration policy against PostgreSQL
         env:
           TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/openmonetis_test
-        run: pnpm test:auth:integration
+        run: |
+          pnpm test:auth:integration
+          pnpm test:api-tokens:integration
 
       - name: Test financial persistence against PostgreSQL
         env:

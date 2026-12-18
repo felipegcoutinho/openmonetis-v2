@@ -1,11 +1,8 @@
 import type { DeviceTokenOutput } from "@openmonetis/validators/device-tokens";
 import { Image } from "@unpic/react";
-import type { LucideIcon } from "lucide-react";
 import { CalendarClock, History, Inbox, RefreshCw, Unplug } from "lucide-react";
-import type { ReactNode } from "react";
+import { TokenAction, TokenDetail } from "@/components/token-item-parts";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import {
   formatDeviceTokenDate,
@@ -14,60 +11,6 @@ import {
 } from "../device-tokens.presentation";
 
 const androidHeadIconPath = "/images/android-head-3d.svg";
-
-function DeviceTokenDetail({
-  children,
-  className,
-  icon: Icon,
-}: {
-  children: ReactNode;
-  className?: string;
-  icon: LucideIcon;
-}) {
-  return (
-    <li className={cn("flex items-center gap-1.5", className)}>
-      <Icon aria-hidden="true" className="size-3.5 shrink-0" />
-      {children}
-    </li>
-  );
-}
-
-function DeviceTokenAction({
-  children,
-  className,
-  disabled,
-  label,
-  onClick,
-  tooltip,
-}: {
-  children: ReactNode;
-  className?: string;
-  disabled: boolean;
-  label: string;
-  onClick: () => void;
-  tooltip: string;
-}) {
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            aria-label={label}
-            className={cn("text-muted-foreground", className)}
-            disabled={disabled}
-            onClick={onClick}
-            size="icon"
-            type="button"
-            variant="ghost"
-          />
-        }
-      >
-        {children}
-      </TooltipTrigger>
-      <TooltipContent>{tooltip}</TooltipContent>
-    </Tooltip>
-  );
-}
 
 export function DeviceTokenItem({
   actionsDisabled,
@@ -117,30 +60,28 @@ export function DeviceTokenItem({
           ) : null}
         </div>
         <ul className="font-mono mt-1.5 flex flex-col gap-1 text-muted-foreground text-xs sm:flex-row sm:flex-wrap sm:gap-x-4">
-          <DeviceTokenDetail icon={History}>
-            {formatDeviceTokenLastUsed(token.lastUsedAt)}
-          </DeviceTokenDetail>
-          <DeviceTokenDetail icon={Inbox}>
+          <TokenDetail icon={History}>{formatDeviceTokenLastUsed(token.lastUsedAt)}</TokenDetail>
+          <TokenDetail icon={Inbox}>
             {formatDeviceTokenRecentCaptures(token.recentCaptureCount)}
-          </DeviceTokenDetail>
-          <DeviceTokenDetail
+          </TokenDetail>
+          <TokenDetail
             className={token.expiresSoon ? "text-warning" : undefined}
             icon={CalendarClock}
           >
             Expira em {formatDeviceTokenDate(token.expiresAt)}
-          </DeviceTokenDetail>
+          </TokenDetail>
         </ul>
       </div>
       <div className="flex shrink-0 items-center gap-1">
-        <DeviceTokenAction
+        <TokenAction
           disabled={actionsDisabled}
           label={`Renovar token de ${token.name}`}
           onClick={onRotate}
           tooltip="Renovar token"
         >
           <RefreshCw aria-hidden="true" />
-        </DeviceTokenAction>
-        <DeviceTokenAction
+        </TokenAction>
+        <TokenAction
           className="hover:bg-destructive/10 hover:text-destructive"
           disabled={actionsDisabled}
           label={`Revogar acesso de ${token.name}`}
@@ -148,7 +89,7 @@ export function DeviceTokenItem({
           tooltip="Revogar acesso"
         >
           <Unplug aria-hidden="true" />
-        </DeviceTokenAction>
+        </TokenAction>
       </div>
     </li>
   );

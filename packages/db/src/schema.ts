@@ -19,6 +19,7 @@ import {
   aiToolEventStatuses,
   aiToolFailureCodes,
 } from "@openmonetis/domain/ai-tools";
+import { type ApiTokenLifetimeInDays, apiTokenPermissions } from "@openmonetis/domain/api-tokens";
 import { budgetBuckets } from "@openmonetis/domain/budget-rule";
 import { debtEntryKinds } from "@openmonetis/domain/debts";
 import type {
@@ -102,6 +103,8 @@ export const cardClosingOffsetMode = pgEnum("card_closing_offset_mode", [
 export const categoryType = pgEnum("category_type", ["income", "expense"]);
 
 export const invoicePaymentStatus = pgEnum("invoice_payment_status", ["pending", "paid"]);
+
+export const apiTokenPermission = pgEnum("api_token_permission", apiTokenPermissions);
 
 export const inboxItemStatus = pgEnum("inbox_item_status", ["pending", "processed", "discarded"]);
 export const inboxItemResolution = pgEnum("inbox_item_resolution", ["created", "reconciled"]);
@@ -1109,6 +1112,36 @@ export const deviceTokens = pgTable(
     index("device_tokens_user_id_created_at_idx").on(table.userId, table.createdAt),
     check("device_tokens_name_not_blank_check", sql`btrim(${table.name}) <> ''`),
     check("device_tokens_expiration_check", sql`${table.expiresAt} > ${table.createdAt}`),
+  ],
+);
+
+export const apiTokens = pgTable(
+  "api_tokens",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 80 }).notNull(),
+    permission: apiTokenPermission("permission").notNull(),
+    lifetimeInDays: integer("lifetime_in_days").$type<ApiTokenLifetimeInDays>().notNull(),
+    tokenDigest: varchar("token_digest", { length: 64 }).notNull(),
+    tokenPrefix: varchar("token_prefix", { length: 12 }).notNull(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    uniqueIndex("api_tokens_token_digest_unique").on(table.tokenDigest),
+    index("api_tokens_user_id_created_at_idx").on(table.userId, table.createdAt),
+    check("api_tokens_name_not_blank_check", sql`btrim(${table.name}) <> ''`),
+    check("api_tokens_lifetime_check", sql`${table.lifetimeInDays} in (30, 90, 365)`),
+    check("api_tokens_expiration_check", sql`${table.expiresAt} > ${table.createdAt}`),
   ],
 );
 

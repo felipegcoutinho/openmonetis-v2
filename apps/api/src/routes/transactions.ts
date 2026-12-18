@@ -42,6 +42,7 @@ import {
 import type { IdempotencyService } from "../services/idempotency.service";
 import type { TransactionsService } from "../services/transactions.service";
 import type { ApiVariables } from "../types/context";
+import { forbidden } from "../utils/errors";
 import { ErrorResponseSchema as errorSchema, validationHook } from "../utils/openapi";
 
 const transactionResponseSchema = z
@@ -503,6 +504,9 @@ export function createTransactionsRoute(
     }),
     async (c) => {
       const input = c.req.valid("json");
+      if (!input.isSettled && c.get("usesApiToken")) {
+        throw forbidden("API tokens cannot undo settlements", "api_token_operation_not_allowed");
+      }
       return c.json(
         ok(
           await settleRecurringOccurrence(
@@ -736,6 +740,9 @@ export function createTransactionsRoute(
     }),
     async (c) => {
       const input = c.req.valid("json");
+      if (!input.isSettled && c.get("usesApiToken")) {
+        throw forbidden("API tokens cannot undo settlements", "api_token_operation_not_allowed");
+      }
       return c.json(
         ok(
           await settleTransactions(

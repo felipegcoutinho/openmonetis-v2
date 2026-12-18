@@ -1,4 +1,5 @@
-import { type Hook, z } from "@hono/zod-openapi";
+import { type Hook, type OpenAPIHono, z } from "@hono/zod-openapi";
+import { type ApiTokenPermission, canApiTokenPerform } from "@openmonetis/domain/api-tokens";
 import { fail } from "@openmonetis/shared/api";
 import type { ApiVariables } from "../types/context";
 
@@ -13,6 +14,30 @@ export function errorResponse(description: string) {
     description,
     content: { "application/json": { schema: ErrorResponseSchema } },
   } as const;
+}
+
+const documentedMethods = ["get", "post", "put", "patch", "delete"] as const;
+
+type OpenApiDocument = ReturnType<OpenAPIHono["getOpenAPIDocument"]>;
+
+function resolveMinimumApiTokenPermission(method: string, path: string): ApiTokenPermission | null {
+  if (canApiTokenPerform("read", method, path)) return "read";
+  if (canApiTokenPerform("readWrite", method, path)) return "readWrite";
+  return null;
+}
+
+export function documentApiTokenSecurity(document: OpenApiDocument): OpenApiDocument {
+  for (const [path, pathItem] of Object.entries(document.paths)) {
+    for (const method of documentedMethods) {
+      const operation = pathItem[method];
+      const permission = resolveMinimumApiTokenPermission(method.toUpperCase(), path);
+      if (!operation || !permission) continue;
+      const acceptedSecurity = operation.security ?? document.security ?? [];
+      operation.security = [...acceptedSecurity, { apiTokenBearer: [] }];
+      operation["x-api-token-permission"] = permission;
+    }
+  }
+  return document;
 }
 
 export const validationHook: Hook<unknown, { Variables: ApiVariables }, string, unknown> = (

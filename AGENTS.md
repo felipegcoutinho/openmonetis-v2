@@ -122,7 +122,7 @@ Regras adicionais de padronização:
 ## 7. Segurança (não negociável)
 
 - Todo endpoint financeiro exige sessão autenticada; toda query/update/delete filtra por `userId`; mutations validam ownership de todo ID relacionado.
-- Nunca expor `userId`, digests, hashes, segredos da instalação, stack traces ou paths internos em resposta pública. Tokens do Companion e de convites entre pessoas são entregues somente na criação autorizada pela sessão web, sem logs, persistência no cliente ou recuperação posterior do valor original.
+- Nunca expor `userId`, digests, hashes, segredos da instalação, stack traces ou paths internos em resposta pública. Tokens do Companion, de API e de convites entre pessoas são entregues somente na criação autorizada pela sessão web, sem logs, persistência no cliente ou recuperação posterior do valor original.
 - Todo input externo validado com Zod antes do service; Drizzle sempre parametrizado (SQL raw só com justificativa, nunca com input concatenado).
 - CORS com credenciais nunca usa `*`; endpoints privados enviam `Cache-Control: private, no-store`; login/signup/mutations têm rate limit.
 - Produção exige `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `WEB_URL`, `CORS_ORIGIN`, `DEVICE_TOKEN_SECRET` e `PERSON_CONNECTION_SECRET` sem placeholder (além de `AI_SERVICE_SECRET` e `AI_HOME_SECRET` quando `AI_ENABLED=true`); cookies com `httpOnly`, `sameSite`, `secure`.
@@ -178,7 +178,7 @@ escopo.
 
 ## 14. Validação e Checklist de PR
 
-**Comandos principais:** `pnpm check` (Biome + `lint:ui` + typecheck + `db:migrations:check`), `pnpm test` (unitários sem banco via `node:test`/`tsx`), `pnpm test:coverage`, `pnpm test:integration` (17 suítes PostgreSQL + S3Mock), `pnpm test:e2e` (Playwright/Chromium), `pnpm build`, `pnpm db:generate` e `pnpm release:check`.
+**Comandos principais:** `pnpm check` (Biome + `lint:ui` + typecheck + `db:migrations:check`), `pnpm test` (unitários sem banco via `node:test`/`tsx`), `pnpm test:coverage`, `pnpm test:integration` (20 suítes PostgreSQL + S3Mock), `pnpm test:e2e` (Playwright/Chromium), `pnpm build`, `pnpm db:generate` e `pnpm release:check`.
 
 **Onde criar testes:** unitários colocalizados em `src/**/*.test.ts(x)` (descobertos automaticamente por `pnpm test`), integrações em `apps/api/src/**/*.integration.test.ts` e E2E em `apps/web/e2e/*.spec.ts`. Consulte `docs/testing.md`.
 

@@ -1,8 +1,8 @@
-# Segredo dos tokens do Companion
+# Segredo dos tokens do Companion e da API
 
-`DEVICE_TOKEN_SECRET` protege as credenciais usadas pelos dispositivos OpenMonetis Companion. Ele é
-um segredo da instalação e não deve ser enviado ao cliente, registrado em logs ou armazenado no
-repositório.
+`DEVICE_TOKEN_SECRET` protege as credenciais usadas pelos dispositivos OpenMonetis Companion e os
+[tokens de API](api-tokens.md). Ele é um segredo da instalação e não deve ser enviado ao cliente,
+registrado em logs ou armazenado no repositório.
 
 ## Geração
 
@@ -24,15 +24,16 @@ Não reutilize `BETTER_AUTH_SECRET`, `PERSON_CONNECTION_SECRET`, `AI_SERVICE_SEC
 ## Efeito da rotação
 
 Os tokens persistidos são derivados do segredo da instalação. Alterar `DEVICE_TOKEN_SECRET` invalida
-as credenciais existentes: os registros podem continuar visíveis, mas os dispositivos não conseguirão
-autenticar novas requisições.
+as credenciais existentes: os registros podem continuar visíveis, mas os dispositivos e os programas
+que usam tokens de API não conseguirão autenticar novas requisições.
 
 Depois de uma rotação:
 
 1. revogue os tokens antigos na interface;
 2. crie uma credencial nova para cada dispositivo;
 3. atualize o Companion com o novo token exibido;
-4. confirme o recebimento de um item de teste no inbox.
+4. confirme o recebimento de um item de teste no inbox;
+5. renove cada token de API em uso e atualize o programa que o usa.
 
 O token completo é exibido apenas na criação. Se ele for perdido, crie outro; não existe fluxo para
 recuperar o valor anterior.

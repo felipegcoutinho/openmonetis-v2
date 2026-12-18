@@ -44,7 +44,7 @@ export const settingsSections = [
   {
     value: "integrations",
     label: "Integrações",
-    description: "Companion e assistentes de IA",
+    description: "Aplicativos, acesso por API e assistentes de IA",
     icon: Plug,
   },
   {
