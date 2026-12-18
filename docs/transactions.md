@@ -95,10 +95,22 @@ O parâmetro `sort` de `GET /transactions` vale para o período inteiro, antes d
 
 | `sort` | Ordem |
 | --- | --- |
-| `recent` (padrão) e `oldest` | Data da compra ou, em `view=accountStatement`, data do movimento |
+| `recent` (padrão) | Até hoje, do mais recente ao mais antigo; depois os próximos, do mais perto ao mais distante |
+| `oldest` | Do mais antigo ao mais recente, inclusive datas futuras |
 | `dueDate` | Vencimento mais próximo; lançamentos sem vencimento ficam no fim |
 | `amount` e `amountAsc` | Maior ou menor valor, sem considerar o sinal; compras divididas usam o total |
 | `name` e `nameDesc` | Descrição de A a Z ou de Z a A, sem diferenciar maiúsculas e acentos; nomes iguais ficam do mais recente ao mais antigo |
+
+Em `recent` e `oldest`, a data é a da compra ou, em `view=accountStatement`, a do movimento. Um
+lançamento é **próximo** quando a data é posterior a hoje (no Brasil) e ele ainda não foi baixado,
+inclusive cobranças futuras no cartão. Assim, ocorrências de recorrências que ainda não aconteceram
+não aparecem antes do último lançamento real.
+
+O filtro opcional `timing` separa os dois grupos: `upcoming` devolve só os próximos e `current`, todos
+os demais; `total` e a paginação consideram apenas o grupo pedido. Na ordem padrão, a interface usa
+esse filtro para mostrar **Próximos** em um bloco recolhível no topo da lista, fora da paginação, com
+a contagem sempre visível e até os 100 mais próximos. Ele começa fechado quando há lançamentos até
+hoje. Nas outras ordens, tudo fica em uma lista só.
 
 O seletor **Ordenar por** oferece todas as ordens. No computador, os cabeçalhos **Descrição** e
 **Valor** também alternam as ordens dessas colunas. No celular, a lista só é separada por dia em

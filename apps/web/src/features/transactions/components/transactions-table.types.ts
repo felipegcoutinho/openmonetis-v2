@@ -5,7 +5,16 @@ import type {
   TransactionSort,
 } from "@openmonetis/validators/transactions";
 
+/** What is still to come, listed apart from the paginated transactions. */
+export type UpcomingTransactions = {
+  transactions: TransactionOutput[];
+  total: number;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+};
+
 export type TransactionsTableProps = {
+  upcoming: UpcomingTransactions;
   accountStatement?: boolean;
   adminPersonId: string | null;
   selectionMode?: boolean;

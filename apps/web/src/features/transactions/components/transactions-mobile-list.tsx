@@ -47,6 +47,8 @@ import {
   TransactionsMobileActionsMenu,
   type TransactionsMobileExport,
 } from "./transactions-mobile-actions-menu";
+import type { UpcomingTransactions } from "./transactions-table.types";
+import { UpcomingTransactionsToggle } from "./upcoming-transactions-toggle";
 
 type TransactionsMobileListProps = {
   accountStatement?: boolean;
@@ -56,6 +58,7 @@ type TransactionsMobileListProps = {
   currentPage: number;
   pageCount: number;
   sort?: TransactionSort;
+  upcoming: UpcomingTransactions;
   totalItems: number;
   onView: (transaction: TransactionOutput) => void;
   onPageChange: (page: number) => void;
@@ -70,15 +73,25 @@ type TransactionsMobileListProps = {
 
 export function TransactionsMobileList(props: TransactionsMobileListProps) {
   const [selectionMode, setSelectionMode] = useState(false);
-  const selection = useTransactionSelection(props.transactions);
+  const { upcoming } = props;
+  const visibleUpcoming = upcoming.open ? upcoming.transactions : [];
+  const selection = useTransactionSelection([...visibleUpcoming, ...props.transactions]);
   const today = getCurrentDateInBrazil();
   const yesterday = getCurrentDateInBrazil(new Date(Date.now() - 24 * 60 * 60 * 1000));
   const sortedByDay = isSortedByDay(props.sort);
-  const sections = sortedByDay
-    ? groupByListDate(props.transactions, props.accountStatement)
-    : [{ date: null, transactions: props.transactions }];
+  const sections = [
+    ...(upcoming.total ? [{ id: "upcoming" as const, transactions: visibleUpcoming }] : []),
+    ...(props.transactions.length
+      ? [{ id: "current" as const, transactions: props.transactions }]
+      : []),
+  ].map(({ id, transactions }) => ({
+    id,
+    groups: sortedByDay
+      ? groupByListDate(transactions, props.accountStatement)
+      : [{ date: null, transactions }],
+  }));
 
-  if (!props.transactions.length) {
+  if (!sections.length) {
     return (
       <Card className="grid min-h-52 place-items-center border-dashed p-8 text-center">
         <div>
@@ -140,42 +153,61 @@ export function TransactionsMobileList(props: TransactionsMobileListProps) {
       {/* One inset card per day; the date label sits on the page background above it and
           scrolls with it, so no header ever overlaps a card. Other orders use a single card
           and each row carries its own date. */}
-      <div className="grid min-w-0 gap-4">
-        {sections.map(({ date, transactions }) => (
-          <section
-            aria-label={date ? undefined : "Lançamentos"}
-            aria-labelledby={date ? `transactions-${date}` : undefined}
-            className="min-w-0"
-            key={date ?? "all"}
-          >
-            {date ? (
-              <h2
-                className="px-1 pb-2 font-medium text-muted-foreground text-xs"
-                id={`transactions-${date}`}
-              >
-                {formatGroupDate(date, today, yesterday)}
-              </h2>
-            ) : null}
-            <Card className="min-w-0 gap-0 overflow-clip py-0">
-              <ul>
-                {transactions.map((transaction) => (
-                  <MobileTransactionRow
-                    key={transaction.id}
-                    {...props}
-                    onSelectionChange={(selected) =>
-                      selection.setSelected(transaction.id, selected)
-                    }
-                    selected={selection.isSelected(transaction.id)}
-                    selectable={selection.isSelectable(transaction)}
-                    selectionMode={selectionMode}
-                    showDate={!sortedByDay}
-                    transaction={transaction}
+      <div className="grid min-w-0 gap-6">
+        {sections.map(({ id, groups }) => {
+          const DayHeading = upcoming.total ? "h3" : "h2";
+          return (
+            <div className="grid min-w-0 gap-4" key={id}>
+              {id === "upcoming" ? (
+                <h2>
+                  <UpcomingTransactionsToggle
+                    className="h-11 w-full border bg-card text-sm"
+                    onOpenChange={upcoming.onOpenChange}
+                    open={upcoming.open}
+                    total={upcoming.total}
                   />
-                ))}
-              </ul>
-            </Card>
-          </section>
-        ))}
+                </h2>
+              ) : upcoming.total ? (
+                <h2 className="px-1 font-semibold text-sm">Até hoje</h2>
+              ) : null}
+              {groups.map(({ date, transactions }) => (
+                <section
+                  aria-label={date ? undefined : "Lançamentos"}
+                  aria-labelledby={date ? `transactions-${id}-${date}` : undefined}
+                  className="min-w-0"
+                  key={date ?? "all"}
+                >
+                  {date ? (
+                    <DayHeading
+                      className="px-1 pb-2 font-medium text-muted-foreground text-xs"
+                      id={`transactions-${id}-${date}`}
+                    >
+                      {formatGroupDate(date, today, yesterday)}
+                    </DayHeading>
+                  ) : null}
+                  <Card className="min-w-0 gap-0 overflow-clip py-0">
+                    <ul>
+                      {transactions.map((transaction) => (
+                        <MobileTransactionRow
+                          key={transaction.id}
+                          {...props}
+                          onSelectionChange={(selected) =>
+                            selection.setSelected(transaction.id, selected)
+                          }
+                          selected={selection.isSelected(transaction.id)}
+                          selectable={selection.isSelectable(transaction)}
+                          selectionMode={selectionMode}
+                          showDate={!sortedByDay}
+                          transaction={transaction}
+                        />
+                      ))}
+                    </ul>
+                  </Card>
+                </section>
+              ))}
+            </div>
+          );
+        })}
       </div>
       <TransactionBulkActionDock
         onClear={selection.clear}

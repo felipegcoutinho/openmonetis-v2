@@ -28,6 +28,7 @@ import {
   getTransactionMutationErrorMessage,
   parseFilterSlugs,
   type TransactionsSearch,
+  upcomingTransactionsLimit,
 } from "../transactions.presentation";
 import { transactionsQueryOptions } from "../transactions.queries";
 import type { TransactionCreateDefaults } from "./transaction-form.validation";
@@ -111,10 +112,27 @@ export function TransactionsContainer({
     accountIds: scope?.accountIds ?? resolveFilterIds(search.accounts, accountsSlugMap.slugToId),
     cardIds: scope?.cardIds ?? resolveFilterIds(search.cards, cardsSlugMap.slugToId),
   };
+  // In the default order, what is still to come is listed apart and never takes up a page.
+  const separatesUpcoming = (search.sort ?? "recent") === "recent" && !scope?.view;
   const transactionsQuery = useQuery({
-    ...transactionsQueryOptions(transactionsSearch),
+    ...transactionsQueryOptions({
+      ...transactionsSearch,
+      timing: separatesUpcoming ? "current" : undefined,
+    }),
     enabled: !scope?.contentOverride,
   });
+  const upcomingQuery = useQuery({
+    ...transactionsQueryOptions({
+      ...transactionsSearch,
+      timing: "upcoming",
+      page: 1,
+      pageSize: upcomingTransactionsLimit,
+    }),
+    enabled: separatesUpcoming && !scope?.contentOverride,
+  });
+  const upcomingTransactions = (separatesUpcoming && upcomingQuery.data?.items) || [];
+  const upcomingTotal = (separatesUpcoming && upcomingQuery.data?.total) || 0;
+  const listedTransactions = [...(transactionsQuery.data?.items ?? []), ...upcomingTransactions];
   const deleteTransaction = useDeleteTransactionMutation();
   const exportMutation = useExportTransactionsMutation();
   const deleteInvoiceAdjustment = useDeleteInvoiceAdjustmentMutation();
@@ -172,18 +190,23 @@ export function TransactionsContainer({
         accountStatement={scope?.view === "accountStatement"}
         onRetry={() => {
           void transactionsQuery.refetch();
+          if (separatesUpcoming) void upcomingQuery.refetch();
           void accountsQuery.refetch();
           void cardsQuery.refetch();
           void categoriesQuery.refetch();
           void tagsQuery.refetch();
           void peopleQuery.refetch();
         }}
-        isUpdating={transactionsQuery.isPlaceholderData}
+        isUpdating={
+          transactionsQuery.isPlaceholderData ||
+          (separatesUpcoming && upcomingQuery.isPlaceholderData)
+        }
         accounts={accountsQuery.data ?? []}
         cards={cardsQuery.data ?? []}
         categories={categoriesQuery.data ?? []}
         hasLoadError={
           transactionsQuery.isError ||
+          (separatesUpcoming && upcomingQuery.isError) ||
           accountsQuery.isError ||
           cardsQuery.isError ||
           categoriesQuery.isError ||
@@ -191,7 +214,8 @@ export function TransactionsContainer({
           peopleQuery.isError
         }
         isLoading={
-          (!scope?.contentOverride && transactionsQuery.isLoading) ||
+          (!scope?.contentOverride &&
+            (transactionsQuery.isLoading || (separatesUpcoming && upcomingQuery.isLoading))) ||
           accountsQuery.isLoading ||
           cardsQuery.isLoading ||
           categoriesQuery.isLoading ||
@@ -200,10 +224,9 @@ export function TransactionsContainer({
         }
         onDeleteTransaction={handleDeleteTransaction}
         onSettleTransactions={async (ids, isSettled, settledDate) => {
-          const selected =
-            transactionsQuery.data?.items.filter((item) =>
-              ids.includes(item.recordId ?? item.id),
-            ) ?? [];
+          const selected = listedTransactions.filter((item) =>
+            ids.includes(item.recordId ?? item.id),
+          );
           const item = selected[0];
           if (isSettled && item && item.type !== "transfer") {
             setSettlementTarget({
@@ -220,9 +243,7 @@ export function TransactionsContainer({
           }
           try {
             await settleTransactions.mutateAsync({ ids, isSettled, settledDate });
-            const item = transactionsQuery.data?.items.find((item) =>
-              ids.includes(item.recordId ?? item.id),
-            );
+            const item = listedTransactions.find((item) => ids.includes(item.recordId ?? item.id));
             toast.success(
               isSettled
                 ? item?.type === "income"
@@ -264,7 +285,7 @@ export function TransactionsContainer({
           isSettled,
           settledDate,
         ) => {
-          const selected = transactionsQuery.data?.items.find(
+          const selected = listedTransactions.find(
             (item) =>
               item.recurringRuleId === recurringRuleId && item.purchaseDate === purchaseDate,
           );
@@ -289,7 +310,7 @@ export function TransactionsContainer({
               isSettled,
               settledDate,
             });
-            const item = transactionsQuery.data?.items.find(
+            const item = listedTransactions.find(
               (item) =>
                 item.recurringRuleId === recurringRuleId && item.purchaseDate === purchaseDate,
             );
@@ -364,7 +385,7 @@ export function TransactionsContainer({
           ),
         )}
         defaultPageSize={defaultPageSize}
-        totalItems={transactionsQuery.data?.total ?? 0}
+        totalItems={(transactionsQuery.data?.total ?? 0) + upcomingTotal}
         period={selectedPeriod}
         search={search}
         allowCreate={scope?.allowCreate}
@@ -374,6 +395,8 @@ export function TransactionsContainer({
         header={scope?.header}
         hiddenFilters={scope?.hiddenFilters}
         transactions={transactionsQuery.data?.items ?? []}
+        upcomingTotal={upcomingTotal}
+        upcomingTransactions={upcomingTransactions}
       />
       {settlementTarget ? (
         <TransactionSettlementDialog

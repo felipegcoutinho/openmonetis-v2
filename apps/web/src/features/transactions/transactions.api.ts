@@ -24,6 +24,7 @@ import type {
   TransactionInput,
   TransactionOutput,
   TransactionRefundOutput,
+  TransactionTiming,
   UpdateTransactionInput,
 } from "@openmonetis/validators/transactions";
 import { ApiClientError, requestApi } from "@/lib/api-client";
@@ -34,6 +35,7 @@ export type TransactionsApiSearch = Omit<
   "people" | "categories" | "accounts" | "cards" | "tags" | "edit"
 > & {
   view?: "accountStatement";
+  timing?: TransactionTiming;
   personIds?: string[];
   categoryIds?: string[];
   tagIds?: string[];
@@ -67,6 +69,7 @@ function transactionsSearchParams(search: TransactionsApiSearch) {
     budgetBucket: search.budgetBucket,
     view: search.view,
     sort: search.sort,
+    timing: search.timing,
     minAmount: search.minAmount,
     maxAmount: search.maxAmount,
     dateStart: search.dateStart,

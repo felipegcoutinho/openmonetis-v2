@@ -16,6 +16,7 @@ import {
   getTransferLeg,
   InsufficientTransferBalanceError,
   isTransactionSelectionItemSelectable,
+  isUpcomingTransaction,
   listRecurrenceDatesInPeriod,
   maximumRecurrenceOccurrenceCount,
   mergeTransferLegs,
@@ -741,4 +742,16 @@ test("a biweekly recurrence repeats every 14 days across month and year boundari
     ["2026-02-02"],
     "the deadline is inclusive",
   );
+});
+
+test("a transaction is upcoming only after today and while it is not settled", () => {
+  const today = "2026-12-18";
+  const isUpcoming = (purchaseDate: string, isSettled: boolean | null) =>
+    isUpcomingTransaction({ purchaseDate, isSettled }, today);
+
+  assert.equal(isUpcoming("2026-12-19", false), true);
+  assert.equal(isUpcoming("2026-12-19", null), true, "a future card charge");
+  assert.equal(isUpcoming("2026-12-19", true), false, "paid ahead of time");
+  assert.equal(isUpcoming("2026-12-18", false), false, "today already happened");
+  assert.equal(isUpcoming("2026-12-01", false), false, "late, not upcoming");
 });

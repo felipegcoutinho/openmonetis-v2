@@ -149,8 +149,8 @@ test("a biweekly transfer created in the form repeats every 14 days and moves mo
   expect(await balances(), "a pending occurrence does not move money").toEqual([1000, 0]);
 
   await page.reload();
-  // The table sorts most recent first, so the last matching row is today's earliest occurrence.
-  const row = page.getByRole("row").filter({ hasText: "Aporte na reserva" }).last();
+  // What already happened comes before what is still to come, so today's occurrence is first.
+  const row = page.getByRole("row").filter({ hasText: "Aporte na reserva" }).first();
   // The list marks the occurrence as recurring; a transfer settles in one click, without a dialog.
   await expect(row.getByText("Recorrente")).toBeVisible();
   await row.getByRole("button", { name: /Em aberto/ }).click();

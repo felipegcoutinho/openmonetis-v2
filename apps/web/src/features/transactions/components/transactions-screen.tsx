@@ -35,6 +35,8 @@ export type {
 export function TransactionsScreen({
   accountStatement = false,
   transactions,
+  upcomingTransactions,
+  upcomingTotal,
   accounts,
   cards,
   categories,
@@ -70,6 +72,14 @@ export function TransactionsScreen({
 }: TransactionsScreenProps) {
   const isMobile = useIsMobile();
   const [selectionMode, setSelectionMode] = useState(false);
+  const [upcomingOpen, setUpcomingOpen] = useState<boolean | null>(null);
+  const upcoming = {
+    transactions: upcomingTransactions,
+    total: upcomingTotal,
+    // Closed while there are current transactions to read, until the person chooses.
+    open: upcomingOpen ?? transactions.length === 0,
+    onOpenChange: setUpcomingOpen,
+  };
   const adminPersonId = people.find((person) => person.role === "admin")?.id ?? null;
   const {
     isDialogOpen,
@@ -448,6 +458,7 @@ export function TransactionsScreen({
           sort={urlSearch.sort}
           totalItems={totalItems}
           transactions={transactions}
+          upcoming={upcoming}
         />
       ) : null}
       {!isLoading && !hasLoadError && isMobile === false ? (
@@ -484,6 +495,7 @@ export function TransactionsScreen({
           onSortChange={(sort) => onSearchChange({ sort, page: undefined })}
           totalItems={totalItems}
           transactions={transactions}
+          upcoming={upcoming}
         />
       ) : null}
       <TransactionsDialogs

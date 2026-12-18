@@ -64,6 +64,7 @@ import {
   getTransferLeg,
   type ImportTransferDirection,
   InsufficientTransferBalanceError,
+  isUpcomingTransaction,
   listRecurrenceDatesInPeriod,
   mergeTransferLegs,
   normalizeImportedAmount,
@@ -2154,9 +2155,12 @@ export function createTransactionsService(
       })),
     );
 
+    const today = getCurrentDateInBrazil();
     const filtered = output
       .filter((item) => {
         if (!matchesTransactionFilters(item, query)) return false;
+        if (query.timing && isUpcomingTransaction(item, today) !== (query.timing === "upcoming"))
+          return false;
         if (
           query.payables &&
           !query.dateStart &&
@@ -2182,7 +2186,7 @@ export function createTransactionsService(
           }) === period
         );
       })
-      .sort((a, b) => compareTransactions(a, b, query.sort, accountStatement));
+      .sort((a, b) => compareTransactions(a, b, query.sort, accountStatement, today));
     const transferIdsByRecordId = new Map(
       transactions.map((transaction) => [transaction.id, transaction.transferId]),
     );
@@ -2245,9 +2249,10 @@ export function createTransactionsService(
     b: TransactionOutput,
     sort: TransactionSort | undefined,
     accountStatement: boolean,
+    today: string,
   ) {
     return (
-      compareBySort(a, b, sort, accountStatement) ||
+      compareBySort(a, b, sort, accountStatement, today) ||
       a.name.localeCompare(b.name) ||
       (a.allocation?.personName ?? a.personName).localeCompare(
         b.allocation?.personName ?? b.personName,
@@ -2261,6 +2266,7 @@ export function createTransactionsService(
     b: TransactionOutput,
     sort: TransactionSort | undefined,
     accountStatement: boolean,
+    today: string,
   ) {
     const listDate = (item: TransactionOutput) =>
       accountStatement ? (item.postingDate ?? item.purchaseDate) : item.purchaseDate;
@@ -2281,8 +2287,12 @@ export function createTransactionsService(
         return byName || byMostRecent;
       case "nameDesc":
         return -byName || byMostRecent;
-      default:
-        return byMostRecent;
+      default: {
+        // What already happened comes first; what is still to come follows, the nearest first.
+        const isUpcoming = isUpcomingTransaction(a, today);
+        if (isUpcoming !== isUpcomingTransaction(b, today)) return isUpcoming ? 1 : -1;
+        return isUpcoming ? -byMostRecent : byMostRecent;
+      }
     }
   }
 

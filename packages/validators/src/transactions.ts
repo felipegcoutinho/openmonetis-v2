@@ -471,6 +471,8 @@ export const transactionSorts = [
   "nameDesc",
 ] as const;
 
+export const transactionTimings = ["current", "upcoming"] as const;
+
 export const ListTransactionsQuerySchema = z
   .object({
     period: periodSchema.optional().openapi({
@@ -491,6 +493,10 @@ export const ListTransactionsQuerySchema = z
       .transform(() => true as const)
       .optional(),
     sort: z.enum(transactionSorts).optional(),
+    timing: z.enum(transactionTimings).optional().openapi({
+      description:
+        "upcoming keeps only unsettled entries dated after today; current keeps all the others. Omit for both.",
+    }),
     personIds: csvUuidSchema,
     categoryIds: csvUuidSchema,
     tagIds: csvUuidSchema.optional(),
@@ -1108,6 +1114,7 @@ export const RecentEstablishmentsOutputSchema = z
 export type TransactionInput = z.infer<typeof TransactionInputSchema>;
 export type UpdateTransactionInput = z.infer<typeof UpdateTransactionInputSchema>;
 export type TransactionSort = (typeof transactionSorts)[number];
+export type TransactionTiming = (typeof transactionTimings)[number];
 export type ListTransactionsQuery = z.infer<typeof ListTransactionsQuerySchema>;
 export type TransactionOutput = z.infer<typeof TransactionOutputSchema>;
 export type PaginatedTransactionsOutput = z.infer<typeof PaginatedTransactionsOutputSchema>;

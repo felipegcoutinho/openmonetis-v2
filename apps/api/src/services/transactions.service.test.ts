@@ -3,6 +3,7 @@ import test from "node:test";
 import { RecurringTransitionError } from "@openmonetis/domain/recurring-transactions";
 import { SettlementError } from "@openmonetis/domain/settlements";
 import { InsufficientTransferBalanceError } from "@openmonetis/domain/transactions";
+import { getCurrentDateInBrazil } from "@openmonetis/shared/date-time";
 import {
   ExportTransactionsQuerySchema,
   InstallmentOptionsOutputSchema,
@@ -2318,6 +2319,44 @@ test("divided transactions become allocation rows linked to the same editable re
     );
     const names = sorted.items.map((item) => item.name);
     assert.deepEqual([...new Set(names)], expectedNames, sort);
+  }
+  const dayFromToday = (days: number) => {
+    const date = new Date(`${getCurrentDateInBrazil()}T00:00:00.000Z`);
+    date.setUTCDate(date.getUTCDate() + days);
+    return date;
+  };
+  listedTransactions = [
+    { id: "b1", name: "Em dois meses", days: 60, isSettled: false },
+    { id: "b2", name: "Ontem", days: -1, isSettled: true },
+    { id: "b3", name: "Amanhã", days: 1, isSettled: false },
+    { id: "b4", name: "Hoje", days: 0, isSettled: false },
+  ].map(({ id, name, days, isSettled }) =>
+    transactionFixture({
+      id: `${id}000000-0000-4000-8000-000000000001`,
+      name,
+      purchaseDate: dayFromToday(days),
+      isSettled,
+    }),
+  );
+  const recent = await service.listTransactions(
+    userId,
+    ListTransactionsQuerySchema.parse({ period: "2026-09" }),
+  );
+  assert.deepEqual(
+    [...new Set(recent.items.map((item) => item.name))],
+    ["Hoje", "Ontem", "Amanhã", "Em dois meses"],
+    "what is still to come follows the latest transactions, the nearest first",
+  );
+  for (const [timing, expectedNames] of [
+    ["current", ["Hoje", "Ontem"]],
+    ["upcoming", ["Amanhã", "Em dois meses"]],
+  ] as const) {
+    const listed = await service.listTransactions(
+      userId,
+      ListTransactionsQuerySchema.parse({ period: "2026-09", timing }),
+    );
+    assert.deepEqual([...new Set(listed.items.map((item) => item.name))], expectedNames);
+    assert.equal(listed.total, 2, "the total counts only the requested timing");
   }
   listedTransactions = [
     transaction,

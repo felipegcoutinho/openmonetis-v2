@@ -184,8 +184,9 @@ test("an agreement with down payment can edit unpaid installments and be paid fr
   await expect(card).toContainText("Entrada pendente · 0 de 2 parcelas pagas");
   await expect(card.getByRole("button", { name: "Pagar entrada" })).toBeVisible();
 
-  // Confirm pending down payment and installment appear in Transactions before payment.
-  await page.goto(`/transactions?period=${period}`);
+  // Confirm pending down payment and installment appear in Transactions before payment. Oldest keeps
+  // every date in one list, whatever the day the test runs.
+  await page.goto(`/transactions?period=${period}&sort=oldest`);
   const downPaymentRow = page.locator("tr", { hasText: "Entrada · Banco Alfa" });
   await expect(downPaymentRow).toBeVisible();
   await expect(downPaymentRow).toContainText("Definir no pagamento");

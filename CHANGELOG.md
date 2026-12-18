@@ -21,11 +21,16 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   (#17, @vtnorton).
 - Lançamentos: o seletor Ordenar por ganhou Menor valor, Descrição A–Z e Descrição Z–A, também no
   celular (#17, @vtnorton).
+- API: filtro `timing` (`current` ou `upcoming`) em `GET /transactions` e `GET /transactions/export`.
 - API: valores `name`, `nameDesc` e `amountAsc` no campo `sort` de `GET /transactions` e
   `GET /transactions/export` (#17, @vtnorton).
 
 ### Alterado
 
+- Lançamentos: em Mais recentes, o que ainda não aconteceu fica em Próximos, um bloco recolhível no
+  topo da lista, que passa a começar pelo último lançamento até hoje.
+- API: sem o filtro `timing`, `sort=recent` (padrão) devolve os lançamentos até hoje e, depois deles,
+  os próximos, também na exportação.
 - Lançamentos: no celular, as ordens por valor, descrição e vencimento mostram uma lista corrida, com
   a data em cada lançamento, em vez de separar por dia (#17, @vtnorton).
 
@@ -38,8 +43,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   nenhuma rota existente muda de contrato.
 - Ambiente: nenhuma variável nova. Os tokens de API usam `DEVICE_TOKEN_SECRET`; trocar esse segredo
   também os invalida.
-- API: `sort` aceita valores novos e opcionais; os existentes não mudaram. Sem migration, variável
-  de ambiente ou alteração no Compose.
+- API: `sort` aceita valores novos e opcionais. Em `GET /transactions` e na exportação, a ordem padrão
+  `recent` agora põe os lançamentos futuros não baixados depois dos demais; integrações que dependem da
+  ordem por data podem usar `oldest` ou separar os grupos com `timing`. Sem migration, variável de
+  ambiente ou alteração no Compose.
 
 ## [0.24.0] - 2026-12-16
 

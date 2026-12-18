@@ -141,6 +141,14 @@ export function summarizeTransactionSelection(
   };
 }
 
+/** Still to happen: dated after today and not settled ahead of time. */
+export function isUpcomingTransaction(
+  transaction: { purchaseDate: string; isSettled: boolean | null },
+  today: string,
+) {
+  return transaction.purchaseDate > today && transaction.isSettled !== true;
+}
+
 export function canDeleteTransactionOrigin(origin: TransactionOrigin) {
   return origin === "regular" || origin === "refund" || origin === "accountBalanceAdjustment";
 }

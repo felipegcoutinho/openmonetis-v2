@@ -1,5 +1,5 @@
 import type { TransactionSort } from "@openmonetis/validators/transactions";
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TableHead } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
@@ -27,7 +27,7 @@ export function TransactionsSortableHead({
   const isDescending = sort === descending;
   const isActive = isAscending || isDescending;
   const reversedSort = isAscending ? descending : ascending;
-  const DirectionIcon = isAscending ? ArrowUp : ArrowDown;
+  const SortIcon = isAscending ? ArrowUp : isDescending ? ArrowDown : ArrowUpDown;
 
   return (
     <TableHead
@@ -38,7 +38,8 @@ export function TransactionsSortableHead({
         aria-label={`Ordenar por ${label}`}
         className={cn(
           "gap-1 px-1.5 text-[length:inherit] uppercase",
-          align === "end" ? "-mr-1.5" : "-ml-1.5",
+          // The icon goes before an end-aligned label, which stays lined up with the values.
+          align === "end" ? "-mr-1.5 flex-row-reverse" : "-ml-1.5",
           !isActive && "text-muted-foreground",
         )}
         onClick={() => onSortChange(isActive ? reversedSort : firstSort)}
@@ -47,7 +48,7 @@ export function TransactionsSortableHead({
         variant="ghost"
       >
         {label}
-        {isActive ? <DirectionIcon aria-hidden="true" className="size-3" /> : null}
+        <SortIcon aria-hidden="true" className={cn("size-3", !isActive && "opacity-50")} />
       </Button>
     </TableHead>
   );

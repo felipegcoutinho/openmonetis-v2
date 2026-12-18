@@ -481,6 +481,15 @@ export function isSortedByDay(sort: TransactionSort = "recent") {
   return sort === "recent" || sort === "oldest";
 }
 
+/** The list loads at most this many of the transactions still to come, the nearest ones. */
+export const upcomingTransactionsLimit = 100;
+
+export function formatUpcomingCount(total: number) {
+  if (total > upcomingTransactionsLimit)
+    return `${upcomingTransactionsLimit} mais próximos de ${total}`;
+  return total === 1 ? "1 lançamento" : `${total} lançamentos`;
+}
+
 /** Keep the visible shares of one purchase together without joining separate occurrences. */
 export function groupTransactionRows<
   T extends Pick<

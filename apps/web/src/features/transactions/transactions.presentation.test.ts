@@ -12,6 +12,7 @@ import {
   formatPaymentMethodTable,
   formatTransactionConditionSummary,
   formatTransactionSettlementSummary,
+  formatUpcomingCount,
   getSwipeSettleLabel,
   getTransactionDateLabel,
   getTransactionMutationErrorMessage,
@@ -353,4 +354,10 @@ test("the swipe strip names the settlement in one short verb", () => {
   assert.equal(getSwipeSettleLabel({ type: "expense" }), "Pagar");
   assert.equal(getSwipeSettleLabel({ type: "income" }), "Receber");
   assert.equal(getSwipeSettleLabel({ type: "transfer" }), "Confirmar");
+});
+
+test("the upcoming count says when only the nearest ones are listed", () => {
+  assert.equal(formatUpcomingCount(1), "1 lançamento");
+  assert.equal(formatUpcomingCount(100), "100 lançamentos");
+  assert.equal(formatUpcomingCount(140), "100 mais próximos de 140");
 });

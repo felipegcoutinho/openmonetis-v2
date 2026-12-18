@@ -21,6 +21,8 @@ import type { TransactionCreateDefaults } from "./transaction-form.validation";
 export type TransactionsScreenProps = {
   accountStatement?: boolean;
   transactions: TransactionOutput[];
+  upcomingTransactions: TransactionOutput[];
+  upcomingTotal: number;
   accounts: AccountOutput[];
   cards: CardOutput[];
   categories: CategoryOutput[];
