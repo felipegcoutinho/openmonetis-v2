@@ -100,8 +100,8 @@ O parâmetro `sort` de `GET /transactions` vale para o período inteiro, antes d
 | `amount` e `amountAsc` | Maior ou menor valor, sem considerar o sinal; compras divididas usam o total |
 | `name` e `nameDesc` | Descrição de A a Z ou de Z a A, sem diferenciar maiúsculas e acentos; nomes iguais ficam do mais recente ao mais antigo |
 
-No computador, os cabeçalhos **Descrição** e **Valor** alternam essas ordens, e o seletor **Ordenar
-por** mostra a ordem ativa. No celular, que não tem cabeçalho, a lista só é separada por dia em
+O seletor **Ordenar por** oferece todas as ordens. No computador, os cabeçalhos **Descrição** e
+**Valor** também alternam as ordens dessas colunas. No celular, a lista só é separada por dia em
 `recent` e `oldest`; nas outras ordens ela é corrida e cada lançamento mostra a própria data. O
 comportamento é o mesmo no extrato da conta, na fatura, na categoria e na pessoa.
 

@@ -90,10 +90,18 @@ test("desktop headers sort by description and amount and invert on the second cl
     "Mais antigos",
     "Vencimento",
     "Maior valor",
+    "Menor valor",
+    "Descrição A–Z",
+    "Descrição Z–A",
   ]);
+  await page.getByRole("option", { name: "Descrição A–Z", exact: true }).click();
+  await expect(rows).toContainText(["Academia", "Farmácia", "Mercado"]);
+  await expect(description).toHaveAttribute("aria-sort", "ascending");
 });
 
-test("mobile shows one dated list for amounts and day headings for dates", async ({ page }) => {
+test("mobile shows one dated list for amounts and descriptions and day headings for dates", async ({
+  page,
+}) => {
   await seedTransactions(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/transactions?period=${period}`);
@@ -107,6 +115,10 @@ test("mobile shows one dated list for amounts and day headings for dates", async
     /Farmácia.*10 de set/,
     /Academia.*20 de set/,
   ]);
+
+  await page.getByRole("combobox", { name: "Ordenar lançamentos", exact: true }).click();
+  await page.getByRole("option", { name: "Descrição A–Z", exact: true }).click();
+  await expect(detailButtons(page)).toContainText([/Academia/, /Farmácia/, /Mercado/]);
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );

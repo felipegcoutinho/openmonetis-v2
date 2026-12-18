@@ -1,3 +1,4 @@
+import { transactionSorts } from "@openmonetis/validators/transactions";
 import { ArrowUpDown } from "lucide-react";
 import { MobileSelect as Select } from "@/components/forms/mobile-select";
 import { MobileSelectContent as SelectContent } from "@/components/forms/mobile-select-content";
@@ -36,10 +37,11 @@ export function TransactionsSearchControls({
             <SelectValue>{transactionSortLabels[urlSearch.sort ?? "recent"]}</SelectValue>
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="recent">Mais recentes</SelectItem>
-            <SelectItem value="oldest">Mais antigos</SelectItem>
-            <SelectItem value="dueDate">Vencimento</SelectItem>
-            <SelectItem value="amount">Maior valor</SelectItem>
+            {transactionSorts.map((sort) => (
+              <SelectItem key={sort} value={sort}>
+                {transactionSortLabels[sort]}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
       </div>

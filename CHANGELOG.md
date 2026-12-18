@@ -11,13 +11,15 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 - Lançamentos: no computador, clicar em Descrição ou Valor no cabeçalho da tabela ordena a lista, e
   um segundo clique inverte a ordem. Vale também em contas, faturas, categorias e pessoas.
+- Lançamentos: o seletor Ordenar por ganhou Menor valor, Descrição A–Z e Descrição Z–A, também no
+  celular.
 - API: valores `name`, `nameDesc` e `amountAsc` no campo `sort` de `GET /transactions` e
   `GET /transactions/export`.
 
 ### Alterado
 
-- Lançamentos: no celular, Maior valor e Vencimento mostram uma lista corrida, com a data em cada
-  lançamento, em vez de separar por dia.
+- Lançamentos: no celular, as ordens por valor, descrição e vencimento mostram uma lista corrida, com
+  a data em cada lançamento, em vez de separar por dia.
 
 ### Notas de atualização
 
