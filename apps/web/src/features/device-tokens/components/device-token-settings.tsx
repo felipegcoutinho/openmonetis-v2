@@ -4,14 +4,14 @@ import {
 } from "@openmonetis/validators/device-tokens";
 import { useForm } from "@tanstack/react-form";
 import { useQuery } from "@tanstack/react-query";
-import { CircleCheck, LoaderCircle, Plus, Smartphone } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { ChevronDown, CircleCheck, LoaderCircle } from "lucide-react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import { CopyFeedback } from "@/components/copy-feedback";
 import { MobileFormContent as DialogContent } from "@/components/forms/mobile-form-content";
 import { MobileFormDialog as Dialog } from "@/components/forms/mobile-form-dialog";
 import { MobileFormState } from "@/components/forms/mobile-form-state";
-import { SettingsSection } from "@/components/settings-panel";
 import { SettingsQueryError } from "@/components/settings-query-error";
 import {
   AlertDialog,
@@ -24,10 +24,10 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { showInvalidFormToast } from "@/lib/form-feedback";
 import {
@@ -36,11 +36,23 @@ import {
   useRotateDeviceTokenMutation,
 } from "../device-tokens.mutations";
 import { deviceTokensQueryOptions } from "../device-tokens.queries";
-import { CompanionGuide } from "./companion-guide";
 import { DeviceTokenItem } from "./device-token-item";
 import { DeviceTokenQrCode } from "./device-token-qr-code";
 
 const connectionCheckIntervalMs = 3_000;
+const standaloneCompanionUrl = "https://github.com/felipegcoutinho/openmonetis-companion";
+
+function inboxSearch(search: { status?: "pending"; rules?: "open" }) {
+  return {
+    status: undefined,
+    page: undefined,
+    app: undefined,
+    date: undefined,
+    rule: undefined,
+    rules: undefined,
+    ...search,
+  };
+}
 
 export function DeviceTokenSettings() {
   const [createOpen, setCreateOpen] = useState(false);
@@ -121,34 +133,31 @@ export function DeviceTokenSettings() {
   }
 
   return (
-    <SettingsSection
-      contentClassName="grid gap-5"
-      description="Conecte o Android que recebe as notificações do banco e revise as capturas antes de criar lançamentos."
-      icon={Smartphone}
-      title="Companion para Android"
-    >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="font-medium text-sm">Aparelhos autorizados</p>
-        <Button className="w-full sm:w-auto" onClick={() => setCreateOpen(true)} type="button">
-          <Plus aria-hidden="true" /> Conectar aparelho
-        </Button>
-      </div>
-
-      {query.isLoading ? (
-        <div className="grid gap-2" role="status" aria-label="Carregando acessos">
-          <Skeleton className="h-20" />
-          <Skeleton className="h-20" />
-        </div>
-      ) : null}
+    <>
       {query.isError ? (
         <SettingsQueryError
-          message="Não foi possível carregar os aparelhos."
+          message="Não foi possível carregar os aparelhos que capturam notificações."
           isRetrying={query.isFetching}
           onRetry={() => void query.refetch()}
         />
       ) : null}
-      {query.data && !query.isError ? (
-        query.data.length ? (
+      {query.data?.length && !query.isError ? (
+        <div className="grid gap-3">
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+            <h3 className="font-medium text-sm">Captura de notificações</h3>
+            <div className="-ml-2.5 flex flex-wrap sm:-mr-2.5 sm:ml-0">
+              <Button asChild size="sm" variant="link">
+                <Link to="/inbox" search={inboxSearch({ status: "pending" })}>
+                  Revisar capturas
+                </Link>
+              </Button>
+              <Button asChild size="sm" variant="link">
+                <Link to="/inbox" search={inboxSearch({ rules: "open" })}>
+                  Regras
+                </Link>
+              </Button>
+            </div>
+          </div>
           <ul className="divide-y divide-border rounded-lg border border-border">
             {query.data.map((token) => (
               <DeviceTokenItem
@@ -160,29 +169,58 @@ export function DeviceTokenSettings() {
               />
             ))}
           </ul>
-        ) : (
-          <div className="flex items-center gap-3 rounded-lg border border-dashed border-border p-5 text-muted-foreground">
-            <Smartphone aria-hidden="true" className="size-5 shrink-0" />
-            <p className="text-sm">
-              Nenhum aparelho conectado. Siga os passos abaixo para conectar o primeiro.
-            </p>
-          </div>
-        )
+        </div>
       ) : null}
 
-      {query.data || query.isError ? (
-        <CompanionGuide
-          // Reopen the guide whenever the account goes back to having no authorized device.
-          defaultOpen={!query.data?.length}
-          key={query.data?.length ? "connected" : "empty"}
-        />
-      ) : null}
+      <Collapsible className="border-border border-t pt-3">
+        <CollapsibleTrigger
+          render={
+            <Button
+              className="group -ml-2.5 text-muted-foreground"
+              size="sm"
+              type="button"
+              variant="ghost"
+            />
+          }
+        >
+          Uso o Companion avulso
+          <ChevronDown
+            aria-hidden="true"
+            className="transition-transform group-data-panel-open:rotate-180 motion-reduce:transition-none"
+          />
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:items-center sm:justify-between">
+            <p className="max-w-prose text-pretty text-muted-foreground text-sm leading-relaxed">
+              O{" "}
+              <a
+                className="text-foreground underline underline-offset-4"
+                href={standaloneCompanionUrl}
+                rel="noreferrer"
+                target="_blank"
+              >
+                Companion avulso
+              </a>{" "}
+              só captura notificações e precisa ser conectado aqui. Quem usa o aplicativo Android
+              não precisa dele.
+            </p>
+            <Button
+              className="w-full shrink-0 sm:w-auto"
+              onClick={() => setCreateOpen(true)}
+              type="button"
+              variant="outline"
+            >
+              Conectar Companion
+            </Button>
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
 
       <Dialog onOpenChange={changeCreateOpen} open={createOpen}>
         <DialogContent guarded className="max-h-[calc(100svh-2rem)] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
-              {createdToken ? "Conclua a conexão no Android" : "Conectar aparelho"}
+              {createdToken ? "Escaneie no Companion avulso" : "Conectar Companion"}
             </DialogTitle>
             <DialogDescription>
               {createdToken
@@ -229,7 +267,7 @@ export function DeviceTokenSettings() {
                 />
               </Button>
               <p className="text-muted-foreground text-sm leading-relaxed">
-                No Companion, configure o endereço HTTPS da API antes de escanear.
+                No Companion, informe o endereço HTTPS do OpenMonetis antes de escanear.
               </p>
               <DialogFooter>
                 <Button
@@ -318,8 +356,8 @@ export function DeviceTokenSettings() {
             <AlertDialogTitle>Renovar este token?</AlertDialogTitle>
             <AlertDialogDescription>
               O token atual de {query.data?.find((token) => token.id === rotateId)?.name} deixa de
-              funcionar agora. Em seguida, conecte o aparelho de novo com o novo QR Code. Capturas
-              já recebidas serão mantidas.
+              funcionar agora. No Companion avulso, escaneie o novo QR Code. No aplicativo Android,
+              renove a credencial em Menu › Companion. Capturas já recebidas serão mantidas.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -365,6 +403,6 @@ export function DeviceTokenSettings() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </SettingsSection>
+    </>
   );
 }

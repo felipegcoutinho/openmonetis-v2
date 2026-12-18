@@ -33,6 +33,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   os próximos, também na exportação.
 - Lançamentos: no celular, as ordens por valor, descrição e vencimento mostram uma lista corrida, com
   a data em cada lançamento, em vez de separar por dia (#17, @vtnorton).
+- Ajustes: o aplicativo Android e o Companion ficam em um único card, com passo a passo para baixar,
+  entrar por QR Code e ativar a captura de notificações.
 
 ### Notas de atualização
 

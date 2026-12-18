@@ -40,6 +40,10 @@ a tela mostra o QR Code, o código `opmp_...` para copiar e a validade de 5 minu
 uso, e acompanha o estado até o celular concluir a troca ou o código expirar. Os aparelhos pareados
 aparecem na mesma tela, e cada um pode ser desconectado.
 
+A captura de notificações é ativada no próprio aplicativo, em **Menu › Companion**: ele cria a
+credencial `opm_...` com a sessão do usuário, sem QR Code. O QR Code do Companion gerado na web, em
+**Uso o Companion avulso**, serve apenas ao aplicativo Companion separado.
+
 Um celular não consegue escanear a própria tela. Por isso, em telas pequenas, a página também
 oferece o botão **Abrir no app neste celular**, que abre o mesmo link `openmonetis://mobile/pair`
 do QR Code direto no aplicativo instalado. Em telas maiores o botão fica oculto e o QR Code é o
