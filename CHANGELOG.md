@@ -7,6 +7,12 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+## [0.25.0-beta.2] - 2026-12-19
+
+Chega o servidor MCP, opcional e só de leitura, para assistentes de IA consultarem suas finanças com
+os tokens de API. A versão também corrige Entradas e Saídas do extrato das contas e faturas sem valor
+que apareciam como vencidas.
+
 ### Adicionado
 
 - Integrações: servidor MCP opcional, com sete ferramentas de leitura para assistentes de IA como o
