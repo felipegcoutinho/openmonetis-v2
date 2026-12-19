@@ -399,6 +399,8 @@ export const accountsRepository = {
         transactions.paymentMethod,
         transactions.boletoPaymentDate,
         transactions.settledDate,
+        // Money in and money out of the same day stay apart, or the summary would net them.
+        sql`sign(${transactions.amount})`,
       );
 
     return postings.map((posting) => ({

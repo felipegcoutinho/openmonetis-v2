@@ -7,6 +7,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+### Corrigido
+
+- Contas: Entradas e Saídas do extrato não se descontam mais quando há receita e despesa com a mesma
+  data e forma de pagamento. O saldo e o resultado do mês já estavam certos.
+
 ## [0.25.0-beta.1] - 2026-12-18
 
 Chega o Acesso por API, com tokens para scripts e agentes de IA, só de leitura ou com escrita, e mais

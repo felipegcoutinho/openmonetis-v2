@@ -257,6 +257,20 @@ test("assembled API protects financial endpoints and persists transfers and refu
       },
     );
 
+    await t.test("income and expenses of the same day and method are not netted", async () => {
+      const f = await fixture();
+      await data(await request("/transactions", owner, "POST", f.expense), 201);
+      const accounts = await data<
+        { id: string; summary: Record<"income" | "expenses" | "netAmount" | "balance", number> }[]
+      >(await request(`/accounts?period=${period}`, owner));
+      const summary = accounts.find(({ id }) => id === f.source.id)?.summary;
+      assert.ok(summary);
+      assert.deepEqual(
+        [summary.income, summary.expenses, summary.netAmount, summary.balance],
+        [100, 10.01, 89.99, 89.99],
+      );
+    });
+
     await t.test(
       "insufficient balance and identical accounts reject transfers without partial writes",
       async () => {
