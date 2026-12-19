@@ -13,6 +13,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   data e forma de pagamento. O saldo e o resultado do mês já estavam certos.
 - Cartões: uma fatura sem valor não aparece mais como Vencida depois do vencimento, e sim como
   Fechada.
+- Dados demonstrativos: compras recorrentes em fatura não paga saem do filtro Em aberto e vão para
+  Pagamento pela fatura. Rode `pnpm db:test-user` para recriar o usuário de teste.
 
 ## [0.25.0-beta.1] - 2026-12-18
 

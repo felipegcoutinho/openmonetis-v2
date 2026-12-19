@@ -969,7 +969,8 @@ export async function seedMockData(argv = process.argv.slice(2)) {
       sourceAccountId: null,
       destinationAccountId: null,
       dueDate: definition.dueDate ? toDate(definition.dueDate) : null,
-      isSettled: false,
+      // A card purchase is never open by itself, only through its invoice, as in the app.
+      isSettled: definition.cardId ? null : false,
       note: definition.note,
       status: "active",
     }));
@@ -984,7 +985,8 @@ export async function seedMockData(argv = process.argv.slice(2)) {
       })),
     );
     await tx.insert(recurringTransactionSplits).values(recurringSplitRows);
-    const occurrenceRows = recurringDefinitions.flatMap((definition) =>
+    const accountDefinitions = recurringDefinitions.filter((definition) => !definition.cardId);
+    const occurrenceRows = accountDefinitions.flatMap((definition) =>
       periods.flatMap((period) =>
         listRecurrenceDatesInPeriod({
           startDate: definition.startDate,
@@ -998,7 +1000,7 @@ export async function seedMockData(argv = process.argv.slice(2)) {
                 Number.parseInt(definition.dueDate.slice(-2), 10),
               )
             : purchaseDate;
-          const isSettled = definition.cardId ? false : settlementDate <= today;
+          const isSettled = settlementDate <= today;
           return {
             id: randomUUID(),
             userId: targetUser.id,
@@ -1297,16 +1299,17 @@ export async function seedMockData(argv = process.argv.slice(2)) {
             })),
           );
           await settleCardTransactions(tx, cardTransactions);
-          for (const occurrence of recurringOccurrences) {
-            await tx
-              .update(recurringTransactionOccurrences)
-              .set({ isSettled: true })
-              .where(
-                and(
-                  eq(recurringTransactionOccurrences.recurringRuleId, occurrence.recurringRuleId),
-                  eq(recurringTransactionOccurrences.purchaseDate, toDate(occurrence.purchaseDate)),
-                ),
-              );
+          if (recurringOccurrences.length) {
+            await tx.insert(recurringTransactionOccurrences).values(
+              recurringOccurrences.map((occurrence) => ({
+                id: randomUUID(),
+                userId: targetUser.id,
+                recurringRuleId: occurrence.recurringRuleId,
+                recurringSeriesId: recurringSeriesByRule.get(occurrence.recurringRuleId) as string,
+                purchaseDate: toDate(occurrence.purchaseDate),
+                isSettled: true,
+              })),
+            );
           }
           summary.invoicePayments += 1;
           summary.transactions += 1;
