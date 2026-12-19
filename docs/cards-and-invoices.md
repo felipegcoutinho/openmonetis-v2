@@ -31,8 +31,9 @@ A lógica de datas e ciclos fica em `packages/domain/src/cards.ts` e `packages/d
 
 ## Limite, situação e ritmo do ciclo
 
-- **Situação da fatura (`status`):** `paid` quando quitada; senão `overdue` se `today > dueDate`;
-  `closed` se `today > closingDate`; caso contrário `open`.
+- **Situação da fatura (`status`):** `paid` quando quitada; senão `overdue` se `today > dueDate` e há
+  valor na fatura; `closed` se `today > closingDate`; caso contrário `open`. Uma fatura sem valor
+  nunca vence: depois da data, continua `closed`.
 - **Limite usado:** soma o saldo restante de todas as faturas não pagas (`paidPeriods` excluídas).
   `availableLimit = max(0, limit - usedLimit)`.
 - **Ritmo do ciclo (`cycleSpending`):** acompanha o gasto diário acumulado entre

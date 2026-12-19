@@ -489,3 +489,26 @@ test("card invoice summary reports paid and remaining amounts of the period", ()
   assert.equal(paid.paidAmount, 120.4);
   assert.equal(paid.remainingAmount, 0);
 });
+
+test("an invoice with nothing to pay closes but is never overdue", () => {
+  const input = {
+    period: "2026-10",
+    limit: 1000,
+    closingDay: 5,
+    dueDay: 10,
+    paymentStatus: "pending" as const,
+    paidPeriods: [],
+  };
+  const statusOn = (today: string, movements: { period: string; amount: number }[]) =>
+    calculateCardInvoiceSummary({ ...input, today, movements }).status;
+  const refunded = [
+    { period: "2026-10", amount: -50 },
+    { period: "2026-10", amount: 50 },
+  ];
+  for (const movements of [[], refunded]) {
+    assert.equal(statusOn("2026-10-05", movements), "open");
+    assert.equal(statusOn("2026-10-06", movements), "closed");
+    assert.equal(statusOn("2026-10-20", movements), "closed");
+  }
+  assert.equal(statusOn("2026-10-20", [{ period: "2026-10", amount: -0.01 }]), "overdue");
+});

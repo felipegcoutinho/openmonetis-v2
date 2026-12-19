@@ -358,6 +358,7 @@ export function calculateCardInvoiceSummary(input: {
     paidAmount: fromCents(paidAmountCents),
     remainingAmount: fromCents(remainingAmountCents),
     status: resolveInvoiceStatus({
+      amountCents,
       paymentStatus: input.paymentStatus,
       today: input.today,
       closingDate,
@@ -451,13 +452,15 @@ function subtractDays(date: Date, days: number, mode: CardClosingOffsetMode) {
 }
 
 function resolveInvoiceStatus(input: {
+  amountCents: number;
   paymentStatus: "pending" | "paid";
   today: string;
   closingDate: string;
   dueDate: string;
 }): CardInvoiceStatus {
   if (input.paymentStatus === "paid") return "paid";
-  if (input.today > input.dueDate) return "overdue";
+  // An invoice with nothing to pay closes, but is never late.
+  if (input.amountCents > 0 && input.today > input.dueDate) return "overdue";
   if (input.today > input.closingDate) return "closed";
   return "open";
 }

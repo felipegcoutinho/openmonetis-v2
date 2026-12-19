@@ -11,6 +11,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 - Contas: Entradas e Saídas do extrato não se descontam mais quando há receita e despesa com a mesma
   data e forma de pagamento. O saldo e o resultado do mês já estavam certos.
+- Cartões: uma fatura sem valor não aparece mais como Vencida depois do vencimento, e sim como
+  Fechada.
 
 ## [0.25.0-beta.1] - 2026-12-18
 
