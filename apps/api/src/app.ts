@@ -9,6 +9,7 @@ import { auth, authConfiguration, createMobileSession } from "./auth";
 import { createRequireAuth } from "./middlewares/auth";
 import { createRequireDeviceToken } from "./middlewares/device-auth";
 import { errorHandler, notFoundHandler } from "./middlewares/errors";
+import { createRequireMcpToken } from "./middlewares/mcp-auth";
 import {
   createMutationRateLimit,
   privateCache,
@@ -107,6 +108,7 @@ import { createCompanionInboxRoute, createInboxRoute } from "./routes/inbox";
 import { createInboxRulesRoute } from "./routes/inbox-rules";
 import { createInstallmentsRoute } from "./routes/installments";
 import { createInvoicesRoute } from "./routes/invoices";
+import { createMcpRoute } from "./routes/mcp";
 import { createMobileAuthRoute, createMobilePairingRoute } from "./routes/mobile-pairing";
 import { createNotesRoute } from "./routes/notes";
 import { createNotificationsRoute } from "./routes/notifications";
@@ -158,6 +160,7 @@ import { createInboxService } from "./services/inbox.service";
 import { createInboxRulesService } from "./services/inbox-rules.service";
 import { createInstallmentsService } from "./services/installments.service";
 import { createInvoicesService } from "./services/invoices.service";
+import { createMcpService } from "./services/mcp.service";
 import { createMobilePairingService } from "./services/mobile-pairing.service";
 import { createNotesService } from "./services/notes.service";
 import { createNotificationsService } from "./services/notifications.service";
@@ -175,7 +178,12 @@ import { createTransactionsService } from "./services/transactions.service";
 import type { ApiVariables } from "./types/context";
 import { aiServiceGateway } from "./utils/ai-service";
 import { createEmailAssetReader, readEmailAssetsDirectory } from "./utils/email-assets";
-import { assertProductionSecret, getRequiredProductionEnv, parseCsvEnv } from "./utils/env";
+import {
+  assertProductionSecret,
+  getRequiredProductionEnv,
+  parseBooleanEnv,
+  parseCsvEnv,
+} from "./utils/env";
 import { logoDevGateway } from "./utils/logo-dev";
 import { documentApiTokenSecurity, validationHook } from "./utils/openapi";
 import { createResendEmailSender, readEmailEnvironment } from "./utils/resend";
@@ -232,10 +240,10 @@ const billsService = createBillsService(
   debtsService,
 );
 const billsRoute = createBillsRoute(billsService);
-const categoriesRoute = createCategoriesRoute(createCategoriesService(categoriesRepository));
-const categoryTrendsRoute = createCategoryTrendsRoute(
-  createCategoryTrendsService(categoryTrendsRepository),
-);
+const categoriesService = createCategoriesService(categoriesRepository);
+const categoriesRoute = createCategoriesRoute(categoriesService);
+const categoryTrendsService = createCategoryTrendsService(categoryTrendsRepository);
+const categoryTrendsRoute = createCategoryTrendsRoute(categoryTrendsService);
 const installmentsRoute = createInstallmentsRoute(
   createInstallmentsService(installmentsRepository),
 );
@@ -280,15 +288,15 @@ const idempotencyService = createIdempotencyService(idempotencyRepository);
 const transactionsRoute = createTransactionsRoute(transactionsService, {
   idempotency: idempotencyService,
 });
-const tagsRoute = createTagsRoute(
-  createTagsService(tagsRepository, async (userId, period) => {
-    const query = ListTransactionsQuerySchema.parse({ period, pageSize: 100 });
-    return (await transactionsService.listTransactions(userId, query, false)).items;
-  }),
-);
-const peopleRoute = createPeopleRoute(
-  createPeopleService(peopleRepository, { list: transactionsService.listTransactions }),
-);
+const tagsService = createTagsService(tagsRepository, async (userId, period) => {
+  const query = ListTransactionsQuerySchema.parse({ period, pageSize: 100 });
+  return (await transactionsService.listTransactions(userId, query, false)).items;
+});
+const tagsRoute = createTagsRoute(tagsService);
+const peopleService = createPeopleService(peopleRepository, {
+  list: transactionsService.listTransactions,
+});
+const peopleRoute = createPeopleRoute(peopleService);
 const personConnectionSecret =
   assertProductionSecret("PERSON_CONNECTION_SECRET", [
     "development-person-connection-secret-change-me",
@@ -940,6 +948,40 @@ app.use(
     onLimit: (context) => context.json({ error: "Muitas solicitações" }, 429),
   }),
 );
+
+// Mounted before the general limit: MCP reads are POST requests and must not use up the writes.
+if (parseBooleanEnv("MCP_ENABLED")) {
+  app.use("/mcp", privateCache);
+  app.use("/mcp", createRequireMcpToken(apiTokensService, corsOrigins));
+  app.use(
+    "/mcp",
+    createApiMutationRateLimit({
+      windowMs: 60_000,
+      max: 120,
+      key: (context) => `mcp:${context.get("userId")}`,
+    }),
+  );
+  app.route(
+    "/mcp",
+    createMcpRoute(
+      createMcpService({
+        accounts: accountsService,
+        bills: billsService,
+        budgets: budgetsService,
+        cards: cardsService,
+        categories: categoriesService,
+        categoryTrends: categoryTrendsService,
+        dashboard: dashboardService,
+        goals: goalsService,
+        invoices: invoicesService,
+        people: peopleService,
+        tags: tagsService,
+        transactions: transactionsService,
+      }),
+      applicationVersion,
+    ),
+  );
+}
 
 app.use(
   "*",

@@ -48,6 +48,7 @@ por módulo não significa cobertura completa das suas funções ou ramificaçõ
 ```bash
 pnpm test:auth:integration
 pnpm test:api-tokens:integration
+pnpm test:mcp:integration
 pnpm test:rate-limit:integration
 pnpm test:categories:integration
 pnpm test:tags:integration

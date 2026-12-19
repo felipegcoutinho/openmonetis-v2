@@ -1,0 +1,113 @@
+# Servidor MCP
+
+Servidor [MCP](https://modelcontextprotocol.io) opcional, para assistentes de IA consultarem as
+finanças da própria instância. É só de leitura: nenhuma ferramenta cria, altera ou exclui dados.
+
+Fica desligado por padrão e roda dentro da API, sem container, porta, banco ou serviço externo
+adicional.
+
+## Ativar
+
+1. Defina `MCP_ENABLED=true` no `.env`.
+2. Reinicie a API. Com Docker Compose: `docker compose up -d api`.
+3. Em **Ajustes > Integrações > Acesso por API**, crie um token **Só leitura** para cada programa.
+
+O endereço é o da sua instância seguido de `/api/v1/mcp`. Com o MCP desligado, a rota responde `404`.
+
+## Testar em desenvolvimento
+
+Suba a API e a web com o servidor ativo, sem alterar o `.env`:
+
+```bash
+MCP_ENABLED=true pnpm dev
+```
+
+Crie o token em `http://localhost:7002` e guarde-o em uma variável do terminal. O comando abaixo não
+mostra o token nem o grava no histórico:
+
+```bash
+read -rs OPENMONETIS_API_TOKEN && export OPENMONETIS_API_TOKEN
+```
+
+### MCP Inspector
+
+Liste as ferramentas pelo terminal:
+
+```bash
+npx @modelcontextprotocol/inspector --cli http://localhost:7002/api/v1/mcp --transport http --method tools/list --header "Authorization: Bearer $OPENMONETIS_API_TOKEN"
+```
+
+Para usar a interface no navegador, abra o endereço que este comando mostra e ligue o servidor da lista:
+
+```bash
+npx @modelcontextprotocol/inspector --web --transport http --server-url http://localhost:7002/api/v1/mcp --header "Authorization: Bearer $OPENMONETIS_API_TOKEN"
+```
+
+### Claude Code
+
+```bash
+claude mcp add --transport http openmonetis http://localhost:7002/api/v1/mcp --header "Authorization: Bearer $OPENMONETIS_API_TOKEN"
+```
+
+O token fica salvo na configuração local do Claude Code. Confira a conexão com `claude mcp list` e
+pergunte, por exemplo, "quanto gastei por categoria este mês?". Para desfazer, use
+`claude mcp remove openmonetis` e revogue o token.
+
+## Ferramentas
+
+| Ferramenta | O que responde | Operações da API |
+| --- | --- | --- |
+| `get_month_overview` | Receitas, despesas, saldo, previsão, seis meses de histórico e totais por categoria, só com a parte da pessoa principal. | `GET /dashboard/snapshot` |
+| `search_transactions` | Lançamentos de um mês ou intervalo de datas, com filtros e páginas. Compra dividida vem uma linha por pessoa, com a cota dela em `amount` e o total em `purchaseAmount`. | `GET /transactions` |
+| `list_accounts_and_cards` | Contas com saldo e cartões com fatura e limite. | `GET /accounts`, `GET /cards` |
+| `get_payments_due` | Contas a pagar e faturas que vencem no mês, pagas e em aberto, com o valor inteiro, incluindo a parte de outras pessoas. | `GET /bills`, `GET /invoices` |
+| `get_budgets_and_goals` | Orçamentos do mês e progresso atual das metas. O uso do limite é `committedAmount`: lançado mais previsto. | `GET /budgets`, `GET /goals` |
+| `compare_category_spending` | Categorias e subcategorias mês a mês, por até 24 meses. | `GET /reports/category-trends` |
+| `list_reference_data` | Categorias, pessoas e etiquetas, com os identificadores dos filtros. | `GET /categories`, `GET /people`, `GET /tags` |
+
+Sem `period`, a ferramenta usa o mês atual no Brasil. O mês é o de
+[competência](cards-and-invoices.md): compras no cartão contam no mês da fatura.
+
+Os totais de um mês podem diferir entre ferramentas, como já acontece entre as telas. Um boleto conta
+no mês da compra em `get_month_overview` e no do vencimento em `compare_category_spending`, e contas
+fora do saldo entram nas categorias, mas não nas receitas e despesas do mês. As descrições das
+ferramentas avisam o modelo. As regras estão em [painel](dashboard.md) e
+[evolução por categoria](category-trends.md).
+
+As regras financeiras são as mesmas da interface, porque as ferramentas chamam os mesmos services. A
+lista fica em `packages/domain/src/mcp.ts`, e os testes exigem que cada uma leia apenas operações
+abertas a tokens de leitura.
+
+## Segurança e privacidade
+
+- **O que o assistente consulta é enviado ao fornecedor do modelo dele.** As respostas deixam de fora
+  anotações, e-mails, logos e fotos, mas incluem nomes, valores, categorias e pessoas.
+- O acesso exige um token de API no cabeçalho `Authorization`. A sessão do navegador não é aceita, e
+  requisições de outra origem (`Origin`) são recusadas, salvo as de `CORS_ORIGIN`.
+- Um token **Leitura e escrita** vê as mesmas ferramentas de leitura. Prefira **Só leitura**, porque o
+  mesmo token também funciona no restante da API.
+- Nomes de lançamentos podem conter texto escrito por terceiros. O servidor orienta o modelo a não
+  seguir instruções neles, mas isso não é uma garantia. Como nada grava aqui, o risco restante está
+  nas outras ferramentas que o assistente tiver.
+- Use HTTPS fora da máquina local, com o proxy reverso ou túnel que preferir, e preserve o cabeçalho
+  `Authorization`.
+
+| Situação | HTTP | `code` |
+| --- | --- | --- |
+| Token ausente, inválido, expirado ou revogado | `401` | `unauthorized` |
+| Origem não permitida | `403` | `origin_not_allowed` |
+| Servidor MCP desligado | `404` | `not_found` |
+| Mais de 120 chamadas por minuto por usuário | `429` | `rate_limited` |
+
+O limite é separado do das escritas da API e segue `API_RATE_LIMIT_ENABLED` e
+`API_RATE_LIMIT_MULTIPLIER`. Filtros inválidos voltam como erro da ferramenta, não como resposta HTTP.
+
+## Compatibilidade
+
+O transporte é Streamable HTTP sem estado, com o SDK oficial `@modelcontextprotocol/server`. Atende a
+especificação `2026-07-28` e os clientes das versões de 2025.
+
+O cliente precisa aceitar um cabeçalho `Authorization` fixo. Ainda não há OAuth, então clientes que
+só se conectam por OAuth, como o ChatGPT na web, não funcionam.
+
+O `/mcp` segue o protocolo MCP, não o formato REST da API, e por isso não aparece no `openapi.json`.

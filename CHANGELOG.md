@@ -7,6 +7,12 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+### Adicionado
+
+- Integrações: servidor MCP opcional, com sete ferramentas de leitura para assistentes de IA como o
+  Claude Code consultarem suas finanças. Usa os tokens de API e vem desligado.
+- API: rota `/mcp`, no protocolo MCP e fora do OpenAPI, com limite próprio e erro `origin_not_allowed`.
+
 ### Corrigido
 
 - Contas: Entradas e Saídas do extrato não se descontam mais quando há receita e despesa com a mesma
@@ -15,6 +21,14 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   Fechada.
 - Dados demonstrativos: compras recorrentes em fatura não paga saem do filtro Em aberto e vão para
   Pagamento pela fatura. Rode `pnpm db:test-user` para recriar o usuário de teste.
+
+### Notas de atualização
+
+- Ambiente: adicionada a variável opcional `MCP_ENABLED` (padrão `false`). Para ativar o servidor MCP,
+  defina `MCP_ENABLED=true` no `.env` e recrie a API com `docker compose up -d api`.
+- Compose: o serviço `api` passa a receber `MCP_ENABLED`. Não há serviço, porta, volume ou migration
+  adicional.
+- API: com o MCP ligado, `/api/v1/mcp` aceita somente tokens de API. As demais rotas não mudam.
 
 ## [0.25.0-beta.1] - 2026-12-18
 

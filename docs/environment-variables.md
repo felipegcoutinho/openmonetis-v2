@@ -155,6 +155,15 @@ desativado com uma explicação. As respostas da pessoa vão para o e-mail do do
 O serviço `ai` só sobe com `docker compose --profile ai up -d`. Use segredos exclusivos, diferentes
 dos demais. Consulte o [assistente de IA](ai-diagnoses.md) para o fluxo completo.
 
+## Servidor MCP
+
+| Variável | Descrição |
+| --- | --- |
+| `MCP_ENABLED` | `true` habilita o servidor MCP de leitura em `/api/v1/mcp`. O padrão é `false`, e a rota responde `404`. Aceita apenas `true` ou `false`. |
+
+O acesso usa os [tokens de API](api-tokens.md) de cada pessoa; não há segredo adicional. Consulte o
+[servidor MCP](mcp.md).
+
 ## Rate limit da API
 
 As rotas de mutação da API (`POST`, `PUT`, `PATCH`, `DELETE`) aplicam limites por usuário ou token

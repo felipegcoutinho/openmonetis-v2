@@ -222,6 +222,7 @@ detalhes e as convenções no [`guia de arquitetura`](docs/architecture.md).
   pareamento por QR Code e `Idempotency-Key`;
 - [`docs/api-tokens.md`](docs/api-tokens.md): tokens pessoais para scripts e agentes de IA, com permissões e
   operações abertas;
+- [`docs/mcp.md`](docs/mcp.md): servidor MCP opcional, só de leitura, para assistentes de IA;
 - [`docs/device-token-secret.md`](docs/device-token-secret.md): geração e rotação do segredo do Companion e dos
   tokens de API;
 - [`docs/ai-diagnoses.md`](docs/ai-diagnoses.md): assistente de IA, permissões de dados, serviço

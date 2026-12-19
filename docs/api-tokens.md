@@ -53,6 +53,11 @@ security scheme `apiTokenBearer`, e `x-api-token-permission` informa a permissã
 - Prefira **Só leitura** quando o programa não precisar gravar, principalmente em agentes de IA. O que
   o agente consulta pode ser enviado ao fornecedor do modelo que ele usa.
 
+### Assistentes de IA por MCP
+
+Com `MCP_ENABLED=true`, os mesmos tokens abrem o [servidor MCP](mcp.md), com ferramentas de leitura
+para clientes como o Claude Code. Um token com escrita não ganha ferramentas de gravação ali.
+
 ## Permissão
 
 | Permissão | Valor na API | O que permite |

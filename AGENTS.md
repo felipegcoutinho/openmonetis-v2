@@ -178,7 +178,7 @@ escopo.
 
 ## 14. Validação e Checklist de PR
 
-**Comandos principais:** `pnpm check` (Biome + `lint:ui` + typecheck + `db:migrations:check`), `pnpm test` (unitários sem banco via `node:test`/`tsx`), `pnpm test:coverage`, `pnpm test:integration` (20 suítes PostgreSQL + S3Mock), `pnpm test:e2e` (Playwright/Chromium), `pnpm build`, `pnpm db:generate` e `pnpm release:check`.
+**Comandos principais:** `pnpm check` (Biome + `lint:ui` + typecheck + `db:migrations:check`), `pnpm test` (unitários sem banco via `node:test`/`tsx`), `pnpm test:coverage`, `pnpm test:integration` (21 suítes PostgreSQL + S3Mock), `pnpm test:e2e` (Playwright/Chromium), `pnpm build`, `pnpm db:generate` e `pnpm release:check`.
 
 **Onde criar testes:** unitários colocalizados em `src/**/*.test.ts(x)` (descobertos automaticamente por `pnpm test`), integrações em `apps/api/src/**/*.integration.test.ts` e E2E em `apps/web/e2e/*.spec.ts`. Consulte `docs/testing.md`.
 

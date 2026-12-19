@@ -78,7 +78,7 @@ export function ApiTokenSettings() {
   return (
     <SettingsSection
       contentClassName="grid gap-5"
-      description="Crie tokens para scripts, automações e agentes de IA usarem suas finanças pela API, sem entrar com a sua senha."
+      description="Crie tokens para scripts, automações e agentes de IA usarem suas finanças pela API ou pelo MCP, sem entrar com a sua senha."
       icon={KeyRound}
       title="Acesso por API"
     >
