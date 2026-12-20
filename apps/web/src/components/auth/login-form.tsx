@@ -14,7 +14,13 @@ import { usePasskeySupport } from "@/hooks/usePasskeySupport";
 import { authClient } from "@/lib/auth-client";
 import { GoogleAuthButton } from "./google-auth-button";
 
-export function LoginForm() {
+const expiredAuthorizationMessage = "O pedido expirou. Volte ao aplicativo e conecte de novo.";
+
+/**
+ * With `resumesAuthorization`, the server answers the sign-in with the next step of the OAuth
+ * request in the address, and the auth client takes the browser there.
+ */
+export function LoginForm({ resumesAuthorization = false }: { resumesAuthorization?: boolean }) {
   const configuration = useQuery(authConfigQueryOptions());
   const navigateToStartPage = useStartPageNavigation();
   const id = useId();
@@ -22,6 +28,17 @@ export function LoginForm() {
   const [isGoogleSubmitting, setIsGoogleSubmitting] = useState(false);
   const [isPasskeySubmitting, setIsPasskeySubmitting] = useState(false);
   const passkeySupported = usePasskeySupport();
+
+  function isExpiredAuthorization(failure: { status: number; error?: unknown }) {
+    return resumesAuthorization && failure.error === "invalid_signature";
+  }
+
+  async function finishSignIn() {
+    if (resumesAuthorization) return;
+    toast.success("Acesso realizado");
+    await navigateToStartPage();
+  }
+
   const form = useForm({
     defaultValues: { email: "", password: "" },
     onSubmit: async ({ value }) => {
@@ -44,8 +61,9 @@ export function LoginForm() {
       }
 
       if (result.error) {
-        const message =
-          result.error.status === 429
+        const message = isExpiredAuthorization(result.error)
+          ? expiredAuthorizationMessage
+          : result.error.status === 429
             ? "Muitas tentativas. Aguarde um pouco e tente novamente."
             : result.error.status >= 500
               ? "O serviço está indisponível. Tente novamente em instantes."
@@ -54,8 +72,7 @@ export function LoginForm() {
         return;
       }
 
-      toast.success("Acesso realizado");
-      await navigateToStartPage();
+      await finishSignIn();
     },
   });
 
@@ -66,13 +83,14 @@ export function LoginForm() {
     try {
       const result = await authClient.signIn.passkey();
       if (result.error) {
-        const message = "Não foi possível entrar com a chave de acesso. Tente novamente.";
+        const message = isExpiredAuthorization(result.error)
+          ? expiredAuthorizationMessage
+          : "Não foi possível entrar com a chave de acesso. Tente novamente.";
         setError(message);
         return;
       }
 
-      toast.success("Acesso realizado");
-      await navigateToStartPage();
+      await finishSignIn();
     } catch {
       const message = "A confirmação da chave de acesso foi cancelada ou não pôde ser concluída.";
       setError(message);
@@ -94,7 +112,9 @@ export function LoginForm() {
       });
 
       if (result.error) {
-        const message = "Não foi possível entrar com o Google. Tente novamente.";
+        const message = isExpiredAuthorization(result.error)
+          ? expiredAuthorizationMessage
+          : "Não foi possível entrar com o Google. Tente novamente.";
         setError(message);
         setIsGoogleSubmitting(false);
       }

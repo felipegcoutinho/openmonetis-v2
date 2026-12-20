@@ -1,8 +1,18 @@
-import { createHmac } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
+import { oauthProvider } from "@better-auth/oauth-provider";
 import { passkey } from "@better-auth/passkey";
 import { db } from "@openmonetis/db";
 import * as schema from "@openmonetis/db/schema";
+import {
+  isRegisteredMcpRedirectUri,
+  mcpAccessTokenLifetimeInSeconds,
+  mcpAccessTokenPrefix,
+  mcpAuthorizationLifetimeInSeconds,
+  mcpConnectionScopes,
+  mcpRefreshTokenLifetimeInSeconds,
+  mcpRefreshTokenPrefix,
+} from "@openmonetis/domain/mcp-connections";
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware, freshSessionMiddleware } from "better-auth/api";
 import { bearer } from "better-auth/plugins";
@@ -12,6 +22,7 @@ import { categoriesRepository } from "./repositories/categories.repository";
 import { peopleRepository } from "./repositories/people.repository";
 import { createCategoriesService } from "./services/categories.service";
 import { createPeopleService } from "./services/people.service";
+import { readDeviceTokenSecret } from "./utils/device-token-secret";
 import {
   assertProductionSecret,
   getRequiredProductionEnv,
@@ -19,6 +30,7 @@ import {
   parseCsvEnv,
   parsePositiveIntegerEnv,
 } from "./utils/env";
+import { createMcpTokenDigest, readMcpOAuthConfiguration } from "./utils/mcp-oauth";
 
 const DEFAULT_SESSION_EXPIRES_IN_DAYS = 30;
 const DEFAULT_SESSION_UPDATE_AGE_HOURS = 24;
@@ -148,6 +160,50 @@ async function syncGoogleProviderAvatar(account: {
   }
 }
 
+const mcpOAuthConfiguration = readMcpOAuthConfiguration();
+
+/**
+ * Authorization server of the MCP connections. `middlewares/mcp-oauth.ts` stands in front of it and
+ * decides which endpoints exist and what a client may register.
+ */
+function createMcpOAuthProvider() {
+  const { consentPage, loginPage, resource } = mcpOAuthConfiguration;
+  const scopes = [...mcpConnectionScopes];
+  const generateToken = () => randomBytes(32).toString("base64url");
+  return oauthProvider({
+    loginPage,
+    consentPage,
+    scopes,
+    grantTypes: ["authorization_code", "refresh_token"],
+    resources: [{ identifier: resource, name: "OpenMonetis MCP", allowedScopes: scopes }],
+    clientRegistrationDefaultResources: [resource],
+    allowDynamicClientRegistration: true,
+    allowUnauthenticatedClientRegistration: true,
+    // Clients only register themselves. No signed-in user creates, edits or administers one.
+    clientPrivileges: () => false,
+    resourcePrivileges: () => false,
+    validateRedirectUri: (uri, registered) => isRegisteredMcpRedirectUri(uri, registered),
+    // Without JWTs every token is looked up in the database, so a revocation takes effect at once.
+    disableJwtPlugin: true,
+    storeTokens: { hash: createMcpTokenDigest(readDeviceTokenSecret()) },
+    generateOpaqueAccessToken: generateToken,
+    generateRefreshToken: generateToken,
+    prefix: { opaqueAccessToken: mcpAccessTokenPrefix, refreshToken: mcpRefreshTokenPrefix },
+    codeExpiresIn: mcpAuthorizationLifetimeInSeconds,
+    accessTokenExpiresIn: mcpAccessTokenLifetimeInSeconds,
+    refreshTokenExpiresIn: mcpRefreshTokenLifetimeInSeconds,
+    // A longer interval would keep the new tokens in the database to answer a repeated request.
+    refreshTokenReuseInterval: 0,
+    // The address of who is calling is unknown here, so these limits are shared by everyone.
+    rateLimit: {
+      register: { window: 60, max: 10 },
+      authorize: { window: 60, max: 120 },
+      token: { window: 60, max: 300 },
+      revoke: { window: 60, max: 60 },
+    },
+  });
+}
+
 export function createAuth(options: { disableSignup?: boolean } = {}) {
   const signupDisabled = options.disableSignup ?? disableSignup;
   function assertSignupAllowed() {
@@ -207,7 +263,11 @@ export function createAuth(options: { disableSignup?: boolean } = {}) {
       freshAge: PASSKEY_FRESH_SESSION_AGE_SECONDS,
       updateAge: sessionUpdateAgeHours * 60 * 60,
     },
+    ...(mcpOAuthConfiguration.enabled
+      ? { onAPIError: { errorURL: mcpOAuthConfiguration.errorPage } }
+      : {}),
     plugins: [
+      ...(mcpOAuthConfiguration.enabled ? [createMcpOAuthProvider()] : []),
       bearer({ requireSignature: true }),
       passkey({
         rpID: passkeyOrigin.rpID,

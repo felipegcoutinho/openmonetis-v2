@@ -46,6 +46,8 @@ export function createMutationRateLimit(options: {
   windowMs: number;
   max: number;
   key: (context: Context<{ Variables: ApiVariables }>) => string | null;
+  /** Defaults to the methods that write. */
+  methods?: ReadonlySet<string>;
   maxEntries?: number;
   enabled?: boolean;
   multiplier?: number;
@@ -57,6 +59,7 @@ export function createMutationRateLimit(options: {
     });
   }
 
+  const methods = options.methods ?? MUTATION_METHODS;
   const multiplier = options.multiplier ?? 1;
   const effectiveMax = Math.min(
     Number.MAX_SAFE_INTEGER,
@@ -65,7 +68,7 @@ export function createMutationRateLimit(options: {
   const entries = new Map<string, RateLimitEntry>();
 
   return createMiddleware<{ Variables: ApiVariables }>(async (context, next) => {
-    if (!MUTATION_METHODS.has(context.req.method)) {
+    if (!methods.has(context.req.method)) {
       await next();
       return;
     }

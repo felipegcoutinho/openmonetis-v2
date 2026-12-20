@@ -49,6 +49,7 @@
     "test:auth:integration": "AUTH_INTEGRATION_TEST=1 tsx --test apps/api/src/auth.integration.test.ts",
     "test:api-tokens:integration": "API_TOKENS_INTEGRATION_TEST=1 tsx --test apps/api/src/api-tokens.integration.test.ts",
     "test:mcp:integration": "MCP_INTEGRATION_TEST=1 tsx --test apps/api/src/mcp.integration.test.ts",
+    "test:mcp-connections:integration": "MCP_CONNECTIONS_INTEGRATION_TEST=1 tsx --test apps/api/src/mcp-connections.integration.test.ts",
     "test:rate-limit:integration": "RATE_LIMIT_INTEGRATION_TEST=1 tsx --test apps/api/src/rate-limit.integration.test.ts",
     "test:transactions:integration": "TRANSACTIONS_INTEGRATION_TEST=1 tsx --test apps/api/src/transactions.integration.test.ts",
     "test:connections:integration": "CONNECTIONS_INTEGRATION_TEST=1 tsx --test apps/api/src/person-connections.integration.test.ts",

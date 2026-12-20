@@ -128,7 +128,10 @@ test("MCP server exposes read-only tools to API tokens", {
         ];
         for (const headers of rejected) {
           const response = await post({}, headers);
-          assert.equal(response.headers.get("www-authenticate"), "Bearer");
+          assert.match(
+            response.headers.get("www-authenticate") ?? "",
+            /^Bearer resource_metadata=/,
+          );
           await api.error(response, 401, "unauthorized");
         }
       });

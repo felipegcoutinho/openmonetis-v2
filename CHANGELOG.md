@@ -7,10 +7,30 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+### Adicionado
+
+- Integrações: Claude, ChatGPT e outros assistentes de IA se conectam ao servidor MCP por OAuth, sem
+  copiar token. Uma tela mostra quem pede o acesso, sempre só de leitura, para você permitir ou negar.
+- Integrações: Acesso por API lista os aplicativos conectados, com revogação imediata, e o endereço do
+  servidor MCP.
+- API: rotas `/mcp-connections`, `/api/auth/oauth2/*` e `/.well-known/oauth-*`, ativas somente com o
+  MCP ligado. Migration `0049_mcp_oauth`.
+
+### Alterado
+
+- API: o `401` de `/mcp` passa a indicar no `WWW-Authenticate` onde pedir autorização.
+- Dependências: Better Auth atualizado para 1.7.30.
+
 ### Segurança
 
 - API: `/mcp` recusa lotes de chamadas JSON-RPC, que permitiam até 100 consultas contadas como uma só
   no limite de requisições.
+
+### Notas de atualização
+
+- Banco: a migration `0049_mcp_oauth` apenas cria sete tabelas novas. Nenhum dado existente muda.
+- Ambiente: nenhuma variável nova. `WEB_URL` e `BETTER_AUTH_URL` precisam ser os endereços públicos.
+- Proxy: com o MCP ligado atrás de um login no proxy, libere os caminhos listados em `docs/mcp.md`.
 
 ## [0.25.0-beta.2] - 2026-12-19
 

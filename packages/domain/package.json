@@ -38,6 +38,7 @@
     "./inbox-rules": "./src/inbox-rules.ts",
     "./api-tokens": "./src/api-tokens.ts",
     "./mcp": "./src/mcp.ts",
+    "./mcp-connections": "./src/mcp-connections.ts",
     "./device-tokens": "./src/device-tokens.ts",
     "./mobile-pairing": "./src/mobile-pairing.ts",
     "./idempotency": "./src/idempotency.ts",

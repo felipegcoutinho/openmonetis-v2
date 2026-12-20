@@ -29,11 +29,15 @@ import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as TagsRouteImport } from './routes/tags'
 import { Route as TransactionsRouteImport } from './routes/transactions'
+import { Route as DotwellKnownSplatRouteImport } from './routes/[.]well-known.$'
 import { Route as AccountsAccountIdRouteImport } from './routes/accounts_.$accountId'
 import { Route as ApiProxySplatRouteImport } from './routes/api-proxy.$'
 import { Route as ApiSplatRouteImport } from './routes/api.$'
 import { Route as CardsCardIdRouteImport } from './routes/cards_.$cardId'
 import { Route as CategoriesCategoryIdRouteImport } from './routes/categories_.$categoryId'
+import { Route as OauthConsentRouteImport } from './routes/oauth.consent'
+import { Route as OauthErrorRouteImport } from './routes/oauth.error'
+import { Route as OauthLoginRouteImport } from './routes/oauth.login'
 import { Route as PeoplePersonIdRouteImport } from './routes/people_.$personId'
 import { Route as PersonConnectionsAcceptRouteImport } from './routes/person-connections.accept'
 import { Route as ReportsAiDiagnosesRouteImport } from './routes/reports/ai-diagnoses'
@@ -146,6 +150,11 @@ const TransactionsRoute = TransactionsRouteImport.update({
   path: '/transactions',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DotwellKnownSplatRoute = DotwellKnownSplatRouteImport.update({
+  id: '/.well-known/$',
+  path: '/.well-known/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AccountsAccountIdRoute = AccountsAccountIdRouteImport.update({
   id: '/accounts_/$accountId',
   path: '/accounts/$accountId',
@@ -169,6 +178,21 @@ const CardsCardIdRoute = CardsCardIdRouteImport.update({
 const CategoriesCategoryIdRoute = CategoriesCategoryIdRouteImport.update({
   id: '/categories_/$categoryId',
   path: '/categories/$categoryId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OauthConsentRoute = OauthConsentRouteImport.update({
+  id: '/oauth/consent',
+  path: '/oauth/consent',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OauthErrorRoute = OauthErrorRouteImport.update({
+  id: '/oauth/error',
+  path: '/oauth/error',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OauthLoginRoute = OauthLoginRouteImport.update({
+  id: '/oauth/login',
+  path: '/oauth/login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PeoplePersonIdRoute = PeoplePersonIdRouteImport.update({
@@ -251,11 +275,15 @@ export interface FileRoutesByFullPath {
   '/signup': typeof SignupRoute
   '/tags': typeof TagsRoute
   '/transactions': typeof TransactionsRoute
+  '/.well-known/$': typeof DotwellKnownSplatRoute
   '/accounts/$accountId': typeof AccountsAccountIdRoute
   '/api-proxy/$': typeof ApiProxySplatRoute
   '/api/$': typeof ApiSplatRoute
   '/cards/$cardId': typeof CardsCardIdRoute
   '/categories/$categoryId': typeof CategoriesCategoryIdRoute
+  '/oauth/consent': typeof OauthConsentRoute
+  '/oauth/error': typeof OauthErrorRoute
+  '/oauth/login': typeof OauthLoginRoute
   '/people/$personId': typeof PeoplePersonIdRoute
   '/person-connections/accept': typeof PersonConnectionsAcceptRoute
   '/reports/ai-diagnoses': typeof ReportsAiDiagnosesRoute
@@ -289,11 +317,15 @@ export interface FileRoutesByTo {
   '/signup': typeof SignupRoute
   '/tags': typeof TagsRoute
   '/transactions': typeof TransactionsRoute
+  '/.well-known/$': typeof DotwellKnownSplatRoute
   '/accounts/$accountId': typeof AccountsAccountIdRoute
   '/api-proxy/$': typeof ApiProxySplatRoute
   '/api/$': typeof ApiSplatRoute
   '/cards/$cardId': typeof CardsCardIdRoute
   '/categories/$categoryId': typeof CategoriesCategoryIdRoute
+  '/oauth/consent': typeof OauthConsentRoute
+  '/oauth/error': typeof OauthErrorRoute
+  '/oauth/login': typeof OauthLoginRoute
   '/people/$personId': typeof PeoplePersonIdRoute
   '/person-connections/accept': typeof PersonConnectionsAcceptRoute
   '/reports/ai-diagnoses': typeof ReportsAiDiagnosesRoute
@@ -328,11 +360,15 @@ export interface FileRoutesById {
   '/signup': typeof SignupRoute
   '/tags': typeof TagsRoute
   '/transactions': typeof TransactionsRoute
+  '/.well-known/$': typeof DotwellKnownSplatRoute
   '/accounts_/$accountId': typeof AccountsAccountIdRoute
   '/api-proxy/$': typeof ApiProxySplatRoute
   '/api/$': typeof ApiSplatRoute
   '/cards_/$cardId': typeof CardsCardIdRoute
   '/categories_/$categoryId': typeof CategoriesCategoryIdRoute
+  '/oauth/consent': typeof OauthConsentRoute
+  '/oauth/error': typeof OauthErrorRoute
+  '/oauth/login': typeof OauthLoginRoute
   '/people_/$personId': typeof PeoplePersonIdRoute
   '/person-connections/accept': typeof PersonConnectionsAcceptRoute
   '/reports/ai-diagnoses': typeof ReportsAiDiagnosesRoute
@@ -368,11 +404,15 @@ export interface FileRouteTypes {
     | '/signup'
     | '/tags'
     | '/transactions'
+    | '/.well-known/$'
     | '/accounts/$accountId'
     | '/api-proxy/$'
     | '/api/$'
     | '/cards/$cardId'
     | '/categories/$categoryId'
+    | '/oauth/consent'
+    | '/oauth/error'
+    | '/oauth/login'
     | '/people/$personId'
     | '/person-connections/accept'
     | '/reports/ai-diagnoses'
@@ -406,11 +446,15 @@ export interface FileRouteTypes {
     | '/signup'
     | '/tags'
     | '/transactions'
+    | '/.well-known/$'
     | '/accounts/$accountId'
     | '/api-proxy/$'
     | '/api/$'
     | '/cards/$cardId'
     | '/categories/$categoryId'
+    | '/oauth/consent'
+    | '/oauth/error'
+    | '/oauth/login'
     | '/people/$personId'
     | '/person-connections/accept'
     | '/reports/ai-diagnoses'
@@ -444,11 +488,15 @@ export interface FileRouteTypes {
     | '/signup'
     | '/tags'
     | '/transactions'
+    | '/.well-known/$'
     | '/accounts_/$accountId'
     | '/api-proxy/$'
     | '/api/$'
     | '/cards_/$cardId'
     | '/categories_/$categoryId'
+    | '/oauth/consent'
+    | '/oauth/error'
+    | '/oauth/login'
     | '/people_/$personId'
     | '/person-connections/accept'
     | '/reports/ai-diagnoses'
@@ -483,11 +531,15 @@ export interface RootRouteChildren {
   SignupRoute: typeof SignupRoute
   TagsRoute: typeof TagsRoute
   TransactionsRoute: typeof TransactionsRoute
+  DotwellKnownSplatRoute: typeof DotwellKnownSplatRoute
   AccountsAccountIdRoute: typeof AccountsAccountIdRoute
   ApiProxySplatRoute: typeof ApiProxySplatRoute
   ApiSplatRoute: typeof ApiSplatRoute
   CardsCardIdRoute: typeof CardsCardIdRoute
   CategoriesCategoryIdRoute: typeof CategoriesCategoryIdRoute
+  OauthConsentRoute: typeof OauthConsentRoute
+  OauthErrorRoute: typeof OauthErrorRoute
+  OauthLoginRoute: typeof OauthLoginRoute
   PeoplePersonIdRoute: typeof PeoplePersonIdRoute
   PersonConnectionsAcceptRoute: typeof PersonConnectionsAcceptRoute
   ReportsAiDiagnosesRoute: typeof ReportsAiDiagnosesRoute
@@ -643,6 +695,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TransactionsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/.well-known/$': {
+      id: '/.well-known/$'
+      path: '/.well-known/$'
+      fullPath: '/.well-known/$'
+      preLoaderRoute: typeof DotwellKnownSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/accounts_/$accountId': {
       id: '/accounts_/$accountId'
       path: '/accounts/$accountId'
@@ -676,6 +735,27 @@ declare module '@tanstack/react-router' {
       path: '/categories/$categoryId'
       fullPath: '/categories/$categoryId'
       preLoaderRoute: typeof CategoriesCategoryIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/oauth/consent': {
+      id: '/oauth/consent'
+      path: '/oauth/consent'
+      fullPath: '/oauth/consent'
+      preLoaderRoute: typeof OauthConsentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/oauth/error': {
+      id: '/oauth/error'
+      path: '/oauth/error'
+      fullPath: '/oauth/error'
+      preLoaderRoute: typeof OauthErrorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/oauth/login': {
+      id: '/oauth/login'
+      path: '/oauth/login'
+      fullPath: '/oauth/login'
+      preLoaderRoute: typeof OauthLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/people_/$personId': {
@@ -779,11 +859,15 @@ const rootRouteChildren: RootRouteChildren = {
   SignupRoute: SignupRoute,
   TagsRoute: TagsRoute,
   TransactionsRoute: TransactionsRoute,
+  DotwellKnownSplatRoute: DotwellKnownSplatRoute,
   AccountsAccountIdRoute: AccountsAccountIdRoute,
   ApiProxySplatRoute: ApiProxySplatRoute,
   ApiSplatRoute: ApiSplatRoute,
   CardsCardIdRoute: CardsCardIdRoute,
   CategoriesCategoryIdRoute: CategoriesCategoryIdRoute,
+  OauthConsentRoute: OauthConsentRoute,
+  OauthErrorRoute: OauthErrorRoute,
+  OauthLoginRoute: OauthLoginRoute,
   PeoplePersonIdRoute: PeoplePersonIdRoute,
   PersonConnectionsAcceptRoute: PersonConnectionsAcceptRoute,
   ReportsAiDiagnosesRoute: ReportsAiDiagnosesRoute,

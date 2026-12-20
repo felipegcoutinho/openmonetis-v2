@@ -177,6 +177,9 @@ O proxy deve:
 Não encaminhe `/api-proxy` diretamente para o container da API. O web implementa o proxy same-origin
 e adiciona o contexto esperado pela aplicação.
 
+Se o [servidor MCP](mcp.md) estiver ligado, encaminhe também `/.well-known/*` e veja quais caminhos
+precisam ficar [abertos no proxy de acesso](mcp.md#proxy-de-acesso-e-rate-limit).
+
 ## Rate limit da API e automações
 
 Por padrão, a API limita mutações autenticadas (`POST`, `PUT`, `PATCH`, `DELETE`) em `120 req/min`

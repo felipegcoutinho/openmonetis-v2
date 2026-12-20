@@ -52,6 +52,7 @@ await withIntegrationDatabase(
       WEB_URL: "http://localhost:17002",
       BETTER_AUTH_URL: "http://localhost:17002",
       CORS_ORIGIN: "http://localhost:17002",
+      MCP_ENABLED: "true",
     },
   },
 );

@@ -10,6 +10,7 @@ import { createRequireAuth } from "./middlewares/auth";
 import { createRequireDeviceToken } from "./middlewares/device-auth";
 import { errorHandler, notFoundHandler } from "./middlewares/errors";
 import { createRequireMcpToken } from "./middlewares/mcp-auth";
+import { createMcpOAuthGuard } from "./middlewares/mcp-oauth";
 import {
   createMutationRateLimit,
   privateCache,
@@ -53,6 +54,7 @@ import { inboxRepository } from "./repositories/inbox.repository";
 import { inboxRulesRepository } from "./repositories/inbox-rules.repository";
 import { installmentsRepository } from "./repositories/installments.repository";
 import { invoicesRepository } from "./repositories/invoices.repository";
+import { mcpConnectionsRepository } from "./repositories/mcp-connections.repository";
 import { mobilePairingRepository } from "./repositories/mobile-pairing.repository";
 import { notesRepository } from "./repositories/notes.repository";
 import { notificationsRepository } from "./repositories/notifications.repository";
@@ -109,6 +111,8 @@ import { createInboxRulesRoute } from "./routes/inbox-rules";
 import { createInstallmentsRoute } from "./routes/installments";
 import { createInvoicesRoute } from "./routes/invoices";
 import { createMcpRoute } from "./routes/mcp";
+import { createMcpConnectionsRoute } from "./routes/mcp-connections";
+import { createMcpOAuthMetadataRoute } from "./routes/mcp-oauth-metadata";
 import { createMobileAuthRoute, createMobilePairingRoute } from "./routes/mobile-pairing";
 import { createNotesRoute } from "./routes/notes";
 import { createNotificationsRoute } from "./routes/notifications";
@@ -161,6 +165,7 @@ import { createInboxRulesService } from "./services/inbox-rules.service";
 import { createInstallmentsService } from "./services/installments.service";
 import { createInvoicesService } from "./services/invoices.service";
 import { createMcpService } from "./services/mcp.service";
+import { createMcpConnectionsService } from "./services/mcp-connections.service";
 import { createMobilePairingService } from "./services/mobile-pairing.service";
 import { createNotesService } from "./services/notes.service";
 import { createNotificationsService } from "./services/notifications.service";
@@ -177,14 +182,11 @@ import { createTagsService } from "./services/tags.service";
 import { createTransactionsService } from "./services/transactions.service";
 import type { ApiVariables } from "./types/context";
 import { aiServiceGateway } from "./utils/ai-service";
+import { readDeviceTokenSecret } from "./utils/device-token-secret";
 import { createEmailAssetReader, readEmailAssetsDirectory } from "./utils/email-assets";
-import {
-  assertProductionSecret,
-  getRequiredProductionEnv,
-  parseBooleanEnv,
-  parseCsvEnv,
-} from "./utils/env";
+import { assertProductionSecret, getRequiredProductionEnv, parseCsvEnv } from "./utils/env";
 import { logoDevGateway } from "./utils/logo-dev";
+import { createMcpTokenDigest, readMcpOAuthConfiguration } from "./utils/mcp-oauth";
 import { documentApiTokenSecurity, validationHook } from "./utils/openapi";
 import { createResendEmailSender, readEmailEnvironment } from "./utils/resend";
 import { attachmentStorage } from "./utils/storage";
@@ -401,15 +403,20 @@ const calendarRoute = createCalendarRoute(
 );
 const preferencesService = createPreferencesService(preferencesRepository);
 const preferencesRoute = createPreferencesRoute(preferencesService);
-const deviceTokenSecret =
-  assertProductionSecret("DEVICE_TOKEN_SECRET", ["development-device-token-secret-change-me"]) ??
-  "development-device-token-secret-change-me";
+const deviceTokenSecret = readDeviceTokenSecret();
 const deviceTokensService = createDeviceTokensService(deviceTokensRepository, {
   secret: deviceTokenSecret,
 });
 const deviceTokensRoute = createDeviceTokensRoute(deviceTokensService);
 const apiTokensService = createApiTokensService(apiTokensRepository, { secret: deviceTokenSecret });
 const apiTokensRoute = createApiTokensRoute(apiTokensService);
+const mcpOAuthConfiguration = readMcpOAuthConfiguration();
+const mcpConnectionsService = createMcpConnectionsService(mcpConnectionsRepository, {
+  enabled: mcpOAuthConfiguration.enabled,
+  resource: mcpOAuthConfiguration.resource,
+  digest: createMcpTokenDigest(deviceTokenSecret),
+});
+const mcpConnectionsRoute = createMcpConnectionsRoute(mcpConnectionsService);
 const companionDeviceRoute = createCompanionDeviceRoute();
 const mobilePairingService = createMobilePairingService(
   mobilePairingRepository,
@@ -829,6 +836,18 @@ app.use(
     key: (context) => `api-tokens:${context.get("userId")}`,
   }),
 );
+for (const path of ["/mcp-connections", "/mcp-connections/*"]) {
+  app.use(path, privateCache);
+  app.use(path, requireAuth);
+}
+app.use(
+  "/mcp-connections/*",
+  createApiMutationRateLimit({
+    windowMs: 60_000,
+    max: 20,
+    key: (context) => `mcp-connections:${context.get("userId")}`,
+  }),
+);
 app.use("/mobile-pairing", privateCache);
 app.use("/mobile-pairing/*", privateCache);
 app.use("/mobile-pairing", requireAuth);
@@ -950,9 +969,18 @@ app.use(
 );
 
 // Mounted before the general limit: MCP reads are POST requests and must not use up the writes.
-if (parseBooleanEnv("MCP_ENABLED")) {
+if (mcpOAuthConfiguration.enabled) {
   app.use("/mcp", privateCache);
-  app.use("/mcp", createRequireMcpToken(apiTokensService, corsOrigins));
+  app.use(
+    "/mcp",
+    createRequireMcpToken({
+      apiTokens: apiTokensService,
+      connections: mcpConnectionsService,
+      allowedOrigins: corsOrigins,
+      resourceMetadataUrl: mcpOAuthConfiguration.resourceMetadataUrl,
+    }),
+  );
+  app.route("/.well-known", createMcpOAuthMetadataRoute(mcpOAuthConfiguration));
   app.use(
     "/mcp",
     createApiMutationRateLimit({
@@ -994,6 +1022,45 @@ app.use(
     },
   }),
 );
+
+app.use(
+  "/api/auth/oauth2/*",
+  bodyLimit({
+    maxSize: 16 * 1024,
+    onError: (context) =>
+      context.json({ error: "invalid_request", error_description: "Request body too large" }, 413),
+  }),
+);
+app.use("/api/auth/*", createMcpOAuthGuard(mcpOAuthConfiguration));
+// These requests come from strangers, so they stay limited even when API_RATE_LIMIT_ENABLED=false.
+// The web server hides the address of who is calling, so each client has its own count instead.
+for (const { path, method, max } of [
+  { path: "register", method: "POST", max: 10 },
+  { path: "authorize", method: "GET", max: 30 },
+  { path: "token", method: "POST", max: 30 },
+  { path: "revoke", method: "POST", max: 30 },
+]) {
+  app.use(
+    `/api/auth/oauth2/${path}`,
+    createMutationRateLimit({
+      windowMs: 60_000,
+      max,
+      methods: new Set([method]),
+      key: (context) => `mcp-oauth:${context.get("oauthClientId") ?? "all"}`,
+      onLimit: (context) =>
+        context.json(
+          { error: "temporarily_unavailable", error_description: "Too many requests" },
+          429,
+        ),
+    }),
+  );
+}
+for (const path of ["register", "token"]) {
+  app.use(`/api/auth/oauth2/${path}`, async (_context, next) => {
+    await next();
+    await mcpConnectionsService.pruneWhenDue();
+  });
+}
 
 app.use("/api/auth/*", async (context, next) => {
   if (
@@ -1079,6 +1146,7 @@ app.route("/preferences", preferencesRoute);
 app.route("/due-date-rules", dueDateRulesRoute);
 app.route("/device-tokens", deviceTokensRoute);
 app.route("/api-tokens", apiTokensRoute);
+app.route("/mcp-connections", mcpConnectionsRoute);
 app.route("/mobile-pairing", mobilePairingRoute);
 app.route("/inbox", inboxRoute);
 app.route("/inbox-rules", inboxRulesRoute);

@@ -57,6 +57,7 @@ security scheme `apiTokenBearer`, e `x-api-token-permission` informa a permissã
 
 Com `MCP_ENABLED=true`, os mesmos tokens abrem o [servidor MCP](mcp.md), com ferramentas de leitura
 para clientes como o Claude Code. Um token com escrita não ganha ferramentas de gravação ali.
+Claude e ChatGPT dispensam o token: conectam-se por [OAuth](mcp.md#conexões-oauth).
 
 ## Permissão
 

@@ -75,7 +75,7 @@ Em produção, use a origem HTTPS final, sem caminho, por exemplo
 | Variável | Descrição |
 | --- | --- |
 | `BETTER_AUTH_SECRET` | Assina e protege dados da autenticação. Deve ser exclusivo da instalação. |
-| `DEVICE_TOKEN_SECRET` | Protege os tokens do Companion Android e os [tokens de API](api-tokens.md). Alterá-lo invalida as credenciais existentes. |
+| `DEVICE_TOKEN_SECRET` | Protege os tokens do Companion Android, os [tokens de API](api-tokens.md) e as [conexões MCP](mcp.md). Alterá-lo invalida as credenciais existentes. |
 | `PERSON_CONNECTION_SECRET` | Protege os tokens das conexões entre pessoas. Deve ser diferente dos demais segredos. |
 | `AUTH_SESSION_EXPIRES_IN_DAYS` | Quantidade de dias até a expiração da sessão (padrão `30`). Deve ser um inteiro positivo; valor inválido usa o padrão. |
 | `AUTH_SESSION_UPDATE_AGE_HOURS` | Intervalo, em horas, para renovação da sessão (padrão `24`). Deve ser um inteiro positivo; valor inválido usa o padrão. |
@@ -159,10 +159,11 @@ dos demais. Consulte o [assistente de IA](ai-diagnoses.md) para o fluxo completo
 
 | Variável | Descrição |
 | --- | --- |
-| `MCP_ENABLED` | `true` habilita o servidor MCP de leitura em `/api/v1/mcp`. O padrão é `false`, e a rota responde `404`. Aceita apenas `true` ou `false`. |
+| `MCP_ENABLED` | `true` habilita o servidor MCP de leitura em `/api/v1/mcp` e as rotas OAuth dele. O padrão é `false`, e todas respondem `404`. Aceita apenas `true` ou `false`. |
 
-O acesso usa os [tokens de API](api-tokens.md) de cada pessoa; não há segredo adicional. Consulte o
-[servidor MCP](mcp.md).
+O acesso usa conexões OAuth ou os [tokens de API](api-tokens.md) de cada pessoa; não há segredo
+adicional. Os endereços anunciados aos assistentes vêm de `WEB_URL` e `BETTER_AUTH_URL`, que precisam
+ser os públicos. Consulte o [servidor MCP](mcp.md).
 
 ## Rate limit da API
 

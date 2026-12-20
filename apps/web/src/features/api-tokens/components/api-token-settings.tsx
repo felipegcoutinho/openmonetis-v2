@@ -20,6 +20,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { McpConnectionSettings } from "@/features/mcp-connections/components/mcp-connection-settings";
 import {
   useCreateApiTokenMutation,
   useRevokeApiTokenMutation,
@@ -121,6 +122,8 @@ export function ApiTokenSettings() {
           </div>
         )
       ) : null}
+
+      <McpConnectionSettings />
 
       <Dialog
         // The secret is shown only once, so a stray click outside must not discard it.

@@ -78,6 +78,7 @@ jobs:
           pnpm test:auth:integration
           pnpm test:api-tokens:integration
           pnpm test:mcp:integration
+          pnpm test:mcp-connections:integration
 
       - name: Test financial persistence against PostgreSQL
         env:
