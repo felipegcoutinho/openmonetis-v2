@@ -7,6 +7,12 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+## [0.25.0-beta.3] - 2026-12-19
+
+Claude, ChatGPT e outros assistentes de IA passam a se conectar ao servidor MCP por OAuth: você entra,
+confere quem pede o acesso e permite ou nega, sem copiar token. O acesso é sempre só de leitura e pode
+ser revogado em Ajustes. A versão também corrige uma forma de contornar o limite de chamadas do MCP.
+
 ### Adicionado
 
 - Integrações: Claude, ChatGPT e outros assistentes de IA se conectam ao servidor MCP por OAuth, sem
@@ -28,7 +34,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Notas de atualização
 
-- Banco: a migration `0049_mcp_oauth` apenas cria sete tabelas novas. Nenhum dado existente muda.
+- Banco: a migration `0049_mcp_oauth` apenas cria sete tabelas novas, e nenhum dado existente muda. Faça
+  um backup antes de atualizar e acompanhe `docker compose logs migrator`.
 - Ambiente: nenhuma variável nova. `WEB_URL` e `BETTER_AUTH_URL` precisam ser os endereços públicos.
 - Proxy: com o MCP ligado atrás de um login no proxy, libere os caminhos listados em `docs/mcp.md`.
 
