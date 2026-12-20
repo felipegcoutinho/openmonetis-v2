@@ -21,6 +21,7 @@ import {
   McpSearchTransactionsOutputSchema,
 } from "@openmonetis/validators/mcp";
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import type { McpService } from "../services/mcp.service";
 import type { ApiVariables } from "../types/context";
 import { ApiError, unauthorized } from "../utils/errors";
@@ -47,6 +48,10 @@ const readOnlyAnnotations = {
   idempotentHint: true,
   openWorldHint: false,
 };
+
+function jsonRpcError(code: number, message: string) {
+  return { jsonrpc: "2.0", error: { code, message }, id: null };
+}
 
 /** Tool errors reach the model, so only messages written for clients may leave the server. */
 export async function runMcpTool(
@@ -175,7 +180,19 @@ export function createMcpRoute(service: McpService, version: string) {
     { maxRequestBodySize: maximumRequestBodySize },
   );
 
-  return new Hono<{ Variables: ApiVariables }>().all("/", (context) => {
+  const route = new Hono<{ Variables: ApiVariables }>();
+  route.use(
+    bodyLimit({
+      maxSize: maximumRequestBodySize,
+      onError: (context) => context.json(jsonRpcError(-32000, "Request body too large"), 413),
+    }),
+  );
+  return route.all("/", async (context) => {
+    // The rate limit counts requests, and a batch would put up to 100 calls in one of them. Batches
+    // left the protocol in 2025-06-18.
+    if (/^\s*\[/.test(await context.req.raw.clone().text())) {
+      return context.json(jsonRpcError(-32600, "Batch requests are not supported"), 400);
+    }
     const userId = context.get("userId");
     const permission = context.get("apiTokenPermission");
     if (!userId || !permission) throw unauthorized("Authentication required", "unauthorized");

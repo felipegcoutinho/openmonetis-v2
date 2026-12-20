@@ -96,6 +96,8 @@ abertas a tokens de leitura.
 | --- | --- | --- |
 | Token ausente, inválido, expirado ou revogado | `401` | `unauthorized` |
 | Origem não permitida | `403` | `origin_not_allowed` |
+| Lote de chamadas JSON-RPC na mesma requisição | `400` | erro JSON-RPC `-32600` |
+| Corpo acima de 64 KiB | `413` | erro JSON-RPC `-32000` |
 | Servidor MCP desligado | `404` | `not_found` |
 | Mais de 120 chamadas por minuto por usuário | `429` | `rate_limited` |
 

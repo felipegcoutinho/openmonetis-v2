@@ -7,6 +7,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+### Segurança
+
+- API: `/mcp` recusa lotes de chamadas JSON-RPC, que permitiam até 100 consultas contadas como uma só
+  no limite de requisições.
+
 ## [0.25.0-beta.2] - 2026-12-19
 
 Chega o servidor MCP, opcional e só de leitura, para assistentes de IA consultarem suas finanças com

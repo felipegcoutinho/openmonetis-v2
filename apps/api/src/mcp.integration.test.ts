@@ -414,6 +414,19 @@ test("MCP server exposes read-only tools to API tokens", {
         }
       });
 
+      await t.test("one request cannot carry several calls or a large body", async () => {
+        const headers = { authorization: `Bearer ${reader.token}` };
+        const single = { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} };
+        const batch = await post([single, { ...single, id: 2 }], {
+          ...headers,
+          "mcp-protocol-version": "2025-03-26",
+        });
+        assert.equal(batch.status, 400);
+        assert.equal((await batch.json()).error.code, -32600);
+        const large = await post({ ...single, params: { text: "a".repeat(70_000) } }, headers);
+        assert.equal(large.status, 413);
+      });
+
       await t.test("a token never reaches another person's data", async () => {
         const found = await read(strangerToken.token, "search_transactions", {
           period,
