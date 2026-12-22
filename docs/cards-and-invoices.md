@@ -39,7 +39,8 @@ A lógica de datas e ciclos fica em `packages/domain/src/cards.ts` e `packages/d
 - **Limite usado:** soma o saldo restante de todas as faturas não pagas (`paidPeriods` excluídas).
   `availableLimit = max(0, limit - usedLimit)`. A trava `CARD_LIMIT_EXCEEDED` (lançamento e
   importação) usa a mesma soma, em centavos: pagamentos parciais liberam limite. Recorrências
-  previstas entram no limite exibido, mas não na trava.
+  previstas entram no limite exibido, mas não na trava; nas duas contas, elas consomem o crédito de
+  estornos antes das faturas seguintes.
 - **Ritmo do ciclo (`cycleSpending`):** acompanha o gasto diário acumulado entre
   `previousClosingDate + 1 dia` e `closingDate`, somando movimentos fora dessa janela em
   `openingAmount`. Compara o ciclo atual com o anterior dia a dia (ou total final quando fechado),
@@ -71,6 +72,14 @@ As regras de pagamento e ajuste ficam em `packages/domain/src/invoices.ts`:
   cartão, no painel e no relatório de parcelas, mesmo gravada como `pending` (`isInvoiceCovered` e
   `cardsService.listCoveredInvoices`, com as recorrências). Nada é gravado: excluir o estorno ou
   lançar outra compra devolve a fatura ao estado anterior, e ela continua aceitando estornos.
+- **Crédito entre faturas:** quando os estornos passam das compras de uma fatura sem pagamento, a sobra
+  abate as seguintes até acabar, por pessoa (`carryInvoiceCredits`). O crédito é calculado a cada
+  leitura, com as recorrências, e nunca gravado: `amount` já vem reduzido e `carriedCredit` informa
+  quanto. Uma fatura marcada como paga não recebe crédito; uma com pagamento parcial recebe até o que
+  falta, sem repassar a sobra. Quando a fatura que usou o crédito é quitada, a de origem também é lida
+  como paga, para o saldo previsto não contar o crédito de novo. A fatura que o crédito cobre inteira
+  não deve nada: conta como paga no status de pagamento do painel e no relatório de parcelas, mesmo
+  antes disso (`isCreditOpen`).
 - **Desfazer e reabrir:** `DELETE /invoices/{cardId}/{period}/payments/{paymentId}` desfaz um
   pagamento individual e seu lançamento de conta, voltando a fatura para `pending`.
   `POST /invoices/{cardId}/{period}/reopen` estorna todos os pagamentos da fatura de uma vez.

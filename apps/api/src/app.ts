@@ -253,6 +253,7 @@ const invoicesService = createInvoicesService(
   invoicesRepository,
   undefined,
   dueDateRulesRepository,
+  cardsService,
 );
 const invoicesRoute = createInvoicesRoute(invoicesService);
 const attachmentsService = createAttachmentsService(attachmentsRepository, attachmentStorage);
@@ -271,6 +272,7 @@ const transactionsService = createTransactionsService(
     findPersonByIdForUser,
     findSystemCategoryByNameForUser,
     getAccountBalanceSnapshotForUser: accountsService.getBalanceSnapshot,
+    getCardUsedLimitForUser: cardsService.getUsedLimit,
     listCategoriesByIdsForUser,
     listCategoryFamilyIdsForUser,
     listTagsByIdsForUser,

@@ -191,6 +191,7 @@ export const McpAccountsAndCardsOutputSchema = z.object({
       invoice: CardInvoiceSummarySchema.pick({
         period: true,
         amount: true,
+        carriedCredit: true,
         paidAmount: true,
         remainingAmount: true,
         status: true,
@@ -231,6 +232,7 @@ export const McpPaymentsDueOutputSchema = z.object({
         cardId: true,
         cardName: true,
         amount: true,
+        carriedCredit: true,
         paidAmount: true,
         remainingAmount: true,
         status: true,

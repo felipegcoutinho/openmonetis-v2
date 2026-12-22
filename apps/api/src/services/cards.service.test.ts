@@ -389,3 +389,57 @@ test("card cycle comparison by person follows split shares without changing the 
     ],
   );
 });
+
+test("used limit lets recurring purchases consume a credit without counting them", async () => {
+  const cardId = "11111111-1111-4111-8111-111111111111";
+  const personId = "55555555-5555-4555-8555-555555555555";
+  const movement = (period: string, amount: string) => ({
+    cardId,
+    personId,
+    period,
+    amount,
+    purchaseDate: `${period}-05`,
+  });
+  const subscription = {
+    id: "33333333-3333-4333-8333-333333333333",
+    cardId,
+    personId,
+    amount: "-100.00",
+    anchorDate: "2026-12-05",
+    startDate: "2026-12-05",
+    endDate: "2026-12-05",
+    frequency: "monthly" as const,
+    paymentMethod: "credit_card" as const,
+    dueDate: null,
+    closingDay: 20,
+    closingRuleType: "fixedDay" as const,
+    closingOffsetDays: null,
+    closingOffsetMode: null,
+    closingDayPurchasesNextInvoice: false,
+    dueDay: 28,
+  };
+  const usedLimit = (rules: (typeof subscription)[]) => {
+    const repository = {
+      listMovementsByUser: async () => [
+        movement("2026-11", "100.00"),
+        movement("2027-01", "-100.00"),
+      ],
+      listInvoiceStatesByUser: async () => [],
+      listInvoicePaymentsByUser: async () => [],
+      listActiveRecurringRulesThroughPeriod: async (
+        _userId: string,
+        periodEnd: Date,
+        id?: string,
+      ) => {
+        assert.equal(id, cardId);
+        // The last invoice with a purchase is after the current month.
+        assert.equal(periodEnd.toISOString().slice(0, 10), "2027-01-31");
+        return rules;
+      },
+    } as unknown as CardsRepository;
+    return createCardsService(repository, () => "2026-11-15").getUsedLimit(cardId, "user-1");
+  };
+
+  assert.equal(await usedLimit([]), 0);
+  assert.equal(await usedLimit([subscription]), 100);
+});

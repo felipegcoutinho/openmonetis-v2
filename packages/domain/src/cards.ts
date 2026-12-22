@@ -226,6 +226,8 @@ export type CardCyclePersonMovement = CardCycleInput["movements"][number] & {
 export type CardInvoiceSummary = {
   period: string;
   amount: number;
+  /** Part of the purchases covered by the credit of earlier invoices, already out of `amount`. */
+  carriedCredit: number;
   paidAmount: number;
   remainingAmount: number;
   status: CardInvoiceStatus;
@@ -288,11 +290,15 @@ export function calculateCardInvoiceSummary(input: {
   persistedDueDateAdjustment?: import("./due-date-rules").DueDateAdjustmentDetails | null;
   dueDateRuleExcluded?: boolean;
   cardId?: string;
+  /** Credits received from earlier invoices; see `carryInvoiceCredits`. */
+  credits?: CardInvoiceMovement[];
   dueDateRuleVersions?: DueDateRuleVersion[];
   datesCustomized?: boolean;
   hasPayments?: boolean;
 }): CardInvoiceSummary {
-  const invoiceCentsByPeriod = sumInvoiceCentsByPeriod(input.movements);
+  const purchaseCents = sumInvoiceCentsByPeriod(input.movements).get(input.period) ?? 0;
+  const movements = [...input.movements, ...(input.credits ?? [])];
+  const invoiceCentsByPeriod = sumInvoiceCentsByPeriod(movements);
   const paymentCentsByPeriod = sumPaidCentsByPeriod(input.payments ?? []);
 
   const amountCents = Math.max(0, invoiceCentsByPeriod.get(input.period) ?? 0);
@@ -302,7 +308,7 @@ export function calculateCardInvoiceSummary(input: {
     : input.paymentStatus;
   const remainingAmountCents =
     paymentStatus === "paid" ? 0 : Math.max(0, amountCents - paidAmountCents);
-  const usedLimitCents = toCents(calculateUsedCardLimit(input));
+  const usedLimitCents = toCents(calculateUsedCardLimit({ ...input, movements }));
   const limitCents = toCents(input.limit);
   const availableLimitCents = Math.max(0, limitCents - usedLimitCents);
   const calculatedDates = getInvoiceDates({
@@ -341,6 +347,7 @@ export function calculateCardInvoiceSummary(input: {
   return {
     period: input.period,
     amount: fromCents(amountCents),
+    carriedCredit: fromCents(Math.max(0, purchaseCents) - amountCents),
     paidAmount: fromCents(paidAmountCents),
     remainingAmount: fromCents(remainingAmountCents),
     status: resolveInvoiceStatus({
@@ -362,6 +369,108 @@ export function calculateCardInvoiceSummary(input: {
     availableLimit: fromCents(availableLimitCents),
     usagePercentage: limitCents > 0 ? Math.round((usedLimitCents / limitCents) * 10_000) / 100 : 0,
   };
+}
+
+export type CardInvoiceCredit = CardInvoiceMovement & { personId: string };
+
+/**
+ * An invoice whose refunds exceed its purchases owes nothing, and the difference reduces the next
+ * invoice, as the bank does. The credits come back as movements of the invoices that receive them.
+ *
+ * Payments mark what is already settled: an invoice takes at most what was left to pay and ends
+ * the chain, so an old credit never reopens a paid invoice nor shows up in a later one.
+ * `usedPeriods` lists the credit invoices that a paid invoice has settled. `coveredPeriods` lists
+ * the unpaid invoices that owe nothing because of a credit, settled or not.
+ */
+export function carryInvoiceCredits(input: {
+  movements: (CardInvoiceMovement & { personId: string })[];
+  payments: CardInvoiceMovement[];
+  paidPeriods: string[];
+  throughPeriod: string;
+}): { credits: CardInvoiceCredit[]; usedPeriods: string[]; coveredPeriods: string[] } {
+  const paidPeriods = new Set(input.paidPeriods);
+  const paidCentsByPeriod = sumPaidCentsByPeriod(input.payments);
+  const owedByPeriod = new Map<string, Map<string, number>>();
+  for (const movement of input.movements) {
+    const owed = owedByPeriod.get(movement.period) ?? new Map<string, number>();
+    owed.set(movement.personId, (owed.get(movement.personId) ?? 0) - toCents(movement.amount));
+    owedByPeriod.set(movement.period, owed);
+  }
+  const periods = [
+    ...new Set([...owedByPeriod.keys(), ...paidCentsByPeriod.keys(), input.throughPeriod]),
+  ]
+    .filter((period) => period <= input.throughPeriod)
+    .sort();
+
+  const credits: CardInvoiceCredit[] = [];
+  const usedPeriods: string[] = [];
+  const coveredPeriods: string[] = [];
+  let carried = new Map<string, number>();
+  let creditPeriods: string[] = [];
+  const receive = (period: string, centsByPerson: Map<string, number>) => {
+    for (const [personId, cents] of centsByPerson) {
+      credits.push({ period, personId, amount: fromCents(cents) });
+    }
+  };
+
+  for (const period of periods) {
+    const owedByPerson = new Map(owedByPeriod.get(period));
+    const paidCents = paidCentsByPeriod.get(period) ?? 0;
+    if (paidCents > 0 || paidPeriods.has(period)) {
+      const leftToPay = paidCents > 0 ? Math.max(0, sumCents(owedByPerson) - paidCents) : 0;
+      receive(period, limitCredit(carried, leftToPay));
+      if (paidPeriods.has(period) || leftToPay <= sumCents(carried)) {
+        usedPeriods.push(...creditPeriods);
+      }
+      carried = new Map();
+      creditPeriods = [];
+      continue;
+    }
+
+    receive(period, carried);
+    const purchaseCents = sumCents(owedByPerson);
+    if (purchaseCents > 0 && purchaseCents <= sumCents(carried)) coveredPeriods.push(period);
+    for (const [personId, cents] of carried) {
+      owedByPerson.set(personId, (owedByPerson.get(personId) ?? 0) - cents);
+    }
+    const creditCents = Math.max(0, -sumCents(owedByPerson));
+    carried = limitCredit(
+      new Map(
+        [...owedByPerson]
+          .filter(([, cents]) => cents < 0)
+          .map(([personId, cents]) => [personId, -cents]),
+      ),
+      creditCents,
+    );
+    creditPeriods = creditCents > 0 ? [...creditPeriods, period] : [];
+  }
+  return { credits, usedPeriods, coveredPeriods };
+}
+
+/** First invoice whose refunds exceed its purchases, or null when no credit can be carried. */
+export function findFirstCreditPeriod(movements: CardInvoiceMovement[]) {
+  const periods = [...sumInvoiceCentsByPeriod(movements)]
+    .filter(([, cents]) => cents < 0)
+    .map(([period]) => period);
+  return periods.sort()[0] ?? null;
+}
+
+/** Reduces people's credits to a total, taking first from who has the most. */
+function limitCredit(centsByPerson: Map<string, number>, totalCents: number) {
+  let excessCents = sumCents(centsByPerson) - totalCents;
+  const limited = new Map<string, number>();
+  for (const [personId, cents] of [...centsByPerson].sort(
+    ([leftId, left], [rightId, right]) => right - left || leftId.localeCompare(rightId),
+  )) {
+    const taken = Math.min(Math.max(0, excessCents), cents);
+    excessCents -= taken;
+    if (cents > taken) limited.set(personId, cents - taken);
+  }
+  return limited;
+}
+
+function sumCents(centsByPerson: Map<string, number>) {
+  return [...centsByPerson.values()].reduce((total, cents) => total + cents, 0);
 }
 
 /** Periods whose payments already cover the invoice, as when a refund comes after a payment. */

@@ -378,12 +378,20 @@ function CardInvoiceSummary({
           },
         ]}
         primaryDescription={
-          summary.paidAmount > 0 ? (
+          summary.paidAmount > 0 || summary.carriedCredit > 0 ? (
             <>
-              <span>
-                Pago <MoneyValue amount={summary.paidAmount} className="text-current" />
-              </span>
-              {summary.remainingAmount > 0 ? (
+              {summary.carriedCredit > 0 ? (
+                <span>
+                  Crédito anterior{" "}
+                  <MoneyValue amount={-summary.carriedCredit} className="text-current" />
+                </span>
+              ) : null}
+              {summary.paidAmount > 0 ? (
+                <span>
+                  Pago <MoneyValue amount={summary.paidAmount} className="text-current" />
+                </span>
+              ) : null}
+              {summary.paidAmount > 0 && summary.remainingAmount > 0 ? (
                 <span>
                   Restante <MoneyValue amount={summary.remainingAmount} className="text-current" />
                 </span>

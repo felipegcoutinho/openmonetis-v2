@@ -140,7 +140,6 @@ export type TransactionsServiceDependencies = Pick<
   | "findRecurringRuleByIdForUser"
   | "findInstallmentSeriesByIdForUser"
   | "findTransactionByIdForUser"
-  | "getCardUsedLimitForUser"
   | "insertImportedTransactions"
   | "insertInstallmentSeriesWithTransactions"
   | "insertRecurringRuleWithSplits"
@@ -188,6 +187,7 @@ export type TransactionsServiceDependencies = Pick<
     userId: string,
     period: string,
   ) => Promise<{ displayed: number; persisted: number }>;
+  getCardUsedLimitForUser: (cardId: string, userId: string) => Promise<number>;
   findAccountByIdForUser: typeof import("../repositories/accounts.repository").findAccountByIdForUser;
   findCardByIdForUser: typeof import("../repositories/cards.repository").findCardByIdForUser;
   findCategoryByIdForUser: typeof import("../repositories/categories.repository").findCategoryByIdForUser;

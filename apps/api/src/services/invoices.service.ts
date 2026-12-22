@@ -37,6 +37,7 @@ import type {
 } from "@openmonetis/validators/invoices";
 import { formatCurrency } from "../utils/currency";
 import { badRequest, conflict, notFound } from "../utils/errors";
+import { type CarriedCreditsReader, emptyCarriedCreditsReader } from "./cards.service";
 
 type InvoiceCardRecord = {
   id: string;
@@ -189,31 +190,58 @@ export function createInvoicesService(
   repository: InvoicesRepository,
   today = getCurrentDateInBrazil,
   dueDateRules: DueDateRulesReader = emptyDueDateRulesReader,
+  carriedCredits: CarriedCreditsReader = emptyCarriedCreditsReader,
 ) {
-  async function get(period: string, userId: string): Promise<DashboardInvoicesOutput> {
+  async function read(period: string, userId: string) {
     const dueDateRuleVersions = await dueDateRules.listVersions(userId);
-    const [cards, accounts, persistedMovements, recurringMovements, allocations, payments, dates] =
-      await Promise.all([
-        repository.listCards(userId),
-        repository.listAccounts(userId),
-        repository.listMovements(userId, period),
-        repository.listRecurringMovements(userId, getPeriodEndDate(period)),
-        repository.listPaymentAllocations(userId, period),
-        repository.listPayments(userId, period),
-        repository.listDates(userId, period),
-      ]);
+    const [
+      cards,
+      accounts,
+      persistedMovements,
+      recurringMovements,
+      allocations,
+      payments,
+      dates,
+      credits,
+    ] = await Promise.all([
+      repository.listCards(userId),
+      repository.listAccounts(userId),
+      repository.listMovements(userId, period),
+      repository.listRecurringMovements(userId, getPeriodEndDate(period)),
+      repository.listPaymentAllocations(userId, period),
+      repository.listPayments(userId, period),
+      repository.listDates(userId, period),
+      carriedCredits.listCarriedCredits(userId, period),
+    ]);
     const movements = [
       ...persistedMovements,
       ...expandRecurringMovements(recurringMovements, period),
     ];
+    /** Purchases minus refunds and credits, negative when the invoice is left with a credit. */
+    const balanceByCard = new Map<string, number>();
     const items = cards.flatMap((card) => {
       const cardMovements = movements.filter((item) => item.cardId === card.id);
       const cardAllocations = allocations
         .filter((item) => item.cardId === card.id)
         .map((item) => ({ personId: item.personId, amount: Number(item.amount) }));
+      const cardCredits = credits.filter((item) => item.cardId === card.id);
+      const invoiceCredits = cardCredits.map((item) => ({ period, amount: item.amount }));
       const people = calculateInvoicePersonBalances(
-        cardMovements.map((item) => ({ ...item, amount: Number(item.amount) })),
+        [
+          ...cardMovements.map((item) => ({ ...item, amount: Number(item.amount) })),
+          // Who has a credit but nothing in this invoice only reduces its total.
+          ...cardCredits.flatMap((credit) => {
+            const person = cardMovements.find((item) => item.personId === credit.personId);
+            return person ? [{ ...person, amount: credit.amount }] : [];
+          }),
+        ],
         cardAllocations,
+      );
+      balanceByCard.set(
+        card.id,
+        money(
+          -[...cardMovements, ...cardCredits].reduce((sum, item) => sum + Number(item.amount), 0),
+        ),
       );
       const cardPayments = payments.filter((item) => item.cardId === card.id);
       const effectiveDates = dates.find((item) => item.cardId === card.id);
@@ -239,6 +267,7 @@ export function createInvoicesService(
         datesCustomized: effectiveDates?.datesCustomized ?? false,
         paidPeriods: [],
         movements: cardMovements.map((item) => ({ period, amount: Number(item.amount) })),
+        credits: invoiceCredits,
         persistedClosingDate: effectiveDates?.closingDate,
         persistedDueDate: effectiveDates?.dueDate,
       });
@@ -268,6 +297,7 @@ export function createInvoicesService(
               datesCustomized: effectiveDates?.datesCustomized ?? false,
               paidPeriods: [],
               movements: cardMovements.map((item) => ({ period, amount: Number(item.amount) })),
+              credits: invoiceCredits,
               persistedClosingDate: effectiveDates?.closingDate,
               persistedDueDate: effectiveDates?.dueDate,
             })
@@ -280,6 +310,7 @@ export function createInvoicesService(
           logo: card.logo,
           period,
           amount,
+          carriedCredit: summary.carriedCredit,
           paidAmount,
           remainingAmount,
           status: summary.status,
@@ -307,12 +338,17 @@ export function createInvoicesService(
         },
       ];
     });
-    return {
+    const overview: DashboardInvoicesOutput = {
       period,
       totalRemaining: money(items.reduce((sum, item) => sum + item.remainingAmount, 0)),
       accounts,
       items,
     };
+    return { overview, balanceByCard };
+  }
+
+  async function get(period: string, userId: string) {
+    return (await read(period, userId)).overview;
   }
 
   return {
@@ -427,7 +463,7 @@ export function createInvoicesService(
           "invalid_invoice_adjustment_date",
         );
       }
-      const snapshot = await get(period, userId);
+      const { overview: snapshot, balanceByCard } = await read(period, userId);
       const ownedCard = (await repository.listCards(userId)).find((card) => card.id === cardId);
       if (!ownedCard) throw notFound("Card not found", "card_not_found");
 
@@ -446,7 +482,12 @@ export function createInvoicesService(
           "invoice_adjustment_below_paid_amount",
         );
       }
-      const adjustment = createInvoiceAdjustmentDraft(previousAmount, currentAmount);
+      // An invoice left with a credit reads as zero, so reaching an amount must also cover it.
+      const balance = balanceByCard.get(cardId) ?? 0;
+      const adjustment = createInvoiceAdjustmentDraft(
+        balance < 0 && currentAmount > 0 ? balance : previousAmount,
+        currentAmount,
+      );
       if (!adjustment) {
         return { id: null, previousAmount, currentAmount, adjustmentAmount: 0, type: null };
       }

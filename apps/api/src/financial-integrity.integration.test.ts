@@ -596,6 +596,152 @@ test("financial mutations preserve cents, occurrence history and ownership", {
       },
     );
 
+    await t.test("the credit of an invoice reduces the next one in every reading", async () => {
+      const identity = await api.register();
+      const account = await api.account(identity);
+      const card = await api.data<{ id: string }>(
+        await api.request("/cards", identity, "POST", {
+          accountId: account.id,
+          name: "Card",
+          brand: "visa",
+          closingDay: 20,
+          dueDay: 25,
+          limit: 200,
+        }),
+        201,
+      );
+      const buy = (amount: number, invoicePeriod: string) =>
+        api.expense(identity, {
+          paymentMethod: "credit_card",
+          accountId: null,
+          cardId: card.id,
+          invoicePeriod,
+          amount,
+        });
+      const pay = async (period: string, amount: number) =>
+        api.data(
+          await api.request(`/invoices/${card.id}/${period}/payments`, identity, "POST", {
+            accountId: account.id,
+            paidAt: `${period}-25`,
+            allocations: [{ personId: identity.personId, amount }],
+          }),
+          201,
+        );
+      const invoices = async (period: string) =>
+        (
+          await api.data<DashboardInvoicesOutput>(
+            await api.request(`/invoices?period=${period}`, identity),
+          )
+        ).items.map((item) => [
+          item.amount,
+          item.carriedCredit,
+          item.remainingAmount,
+          item.people[0]?.remainingAmount,
+          item.status,
+        ]);
+      const summary = async (period: string) => {
+        const { invoiceSummary } = await api.data<{
+          invoiceSummary: Record<string, number | string>;
+        }>(await api.request(`/cards/${card.id}?period=${period}`, identity));
+        return [
+          invoiceSummary.amount,
+          invoiceSummary.carriedCredit,
+          invoiceSummary.remainingAmount,
+          invoiceSummary.usedLimit,
+          invoiceSummary.status,
+        ];
+      };
+      const projected = async (period: string) =>
+        (
+          await api.data<DashboardSnapshotOutput>(
+            await api.request(`/dashboard/snapshot?period=${period}`, identity),
+          )
+        ).metrics.projected.current;
+
+      const returned = await buy(80, "2020-01");
+      await pay("2020-01", 80);
+      await api.data(
+        await api.request(`/transactions/${returned.id}/refunds`, identity, "POST", {
+          amount: 80,
+          receivedAt: "2020-02-10",
+          invoicePeriod: "2020-02",
+        }),
+        201,
+      );
+      await buy(100, "2020-03");
+      await buy(10, "2020-04");
+
+      assert.deepEqual(await invoices("2020-02"), []);
+      assert.deepEqual(await summary("2020-02"), [0, 0, 0, 30, "closed"]);
+      assert.deepEqual(await invoices("2020-03"), [[20, 80, 20, 20, "overdue"]]);
+      assert.deepEqual(await summary("2020-03"), [20, 80, 20, 30, "overdue"]);
+      assert.deepEqual(await invoices("2020-04"), [[10, 0, 10, 10, "overdue"]]);
+      assert.equal(await projected("2020-03"), -100);
+
+      // The limit check frees the credit too: 30 of 200 are in use.
+      await buy(170, "2020-05");
+
+      await pay("2020-03", 20);
+      assert.deepEqual(await invoices("2020-03"), [[20, 80, 0, 0, "paid"]]);
+      assert.deepEqual(await summary("2020-03"), [20, 80, 0, 180, "paid"]);
+      assert.deepEqual(await invoices("2020-04"), [[10, 0, 10, 10, "overdue"]]);
+      assert.equal(await projected("2020-03"), -100, "the credit is not expected twice");
+    });
+
+    await t.test("an invoice covered only by credit is not pending on the dashboard", async () => {
+      for (const purchase of [30, 80]) {
+        const identity = await api.register();
+        const account = await api.account(identity);
+        const card = await api.data<{ id: string }>(
+          await api.request("/cards", identity, "POST", {
+            accountId: account.id,
+            name: "Card",
+            brand: "visa",
+            closingDay: 20,
+            dueDay: 25,
+            limit: 1000,
+          }),
+          201,
+        );
+        const buy = (amount: number, invoicePeriod: string) =>
+          api.expense(identity, {
+            paymentMethod: "credit_card",
+            accountId: null,
+            cardId: card.id,
+            invoicePeriod,
+            amount,
+          });
+        const read = async (period: string) => {
+          const { metrics, paymentStatus } = await api.data<DashboardSnapshotOutput>(
+            await api.request(`/dashboard/snapshot?period=${period}`, identity),
+          );
+          return [
+            paymentStatus.expenses.confirmed,
+            paymentStatus.expenses.pending,
+            metrics.projected.current,
+          ];
+        };
+
+        const returned = await buy(80, "2020-01");
+        await api.data(
+          await api.request(`/transactions/${returned.id}/refunds`, identity, "POST", {
+            amount: 80,
+            receivedAt: "2020-02-10",
+            invoicePeriod: "2020-02",
+          }),
+          201,
+        );
+        // January is still open here, so nothing was ever paid on this card.
+        await buy(purchase, "2020-03");
+        assert.deepEqual(await read("2020-01"), [0, 80, -80]);
+        assert.deepEqual(await read("2020-03"), [purchase, 0, -purchase]);
+
+        // One cent above the credit is owed, and the whole invoice is pending again.
+        await buy(80 - purchase + 0.01, "2020-03");
+        assert.deepEqual(await read("2020-03"), [0, 80.01, -80.01]);
+      }
+    });
+
     await t.test("an invoice covered by a refund reads as paid until it owes again", async () => {
       const identity = await api.register();
       const account = await api.account(identity);

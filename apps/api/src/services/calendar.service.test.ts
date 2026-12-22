@@ -50,6 +50,7 @@ function invoices(period: string): DashboardInvoicesOutput {
             period,
             amount: 900,
             paidAmount: 500,
+            carriedCredit: 0,
             remainingAmount: 400,
             status: "closed" as const,
             closingDate: "2026-10-28",

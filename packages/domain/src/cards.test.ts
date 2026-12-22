@@ -6,6 +6,7 @@ import {
   calculateCardInvoiceHistory,
   calculateCardInvoiceSummary,
   calculateUsedCardLimit,
+  carryInvoiceCredits,
   compareCardCycleSpending,
   compareCardCycleSpendingByPerson,
   exceedsCardLimit,
@@ -587,4 +588,108 @@ test("a card closing and falling due on the last days of the month keeps one inv
   assert.equal(invoiceOf("2026-01-30"), "2026-02");
   assert.equal(invoiceOf("2026-02-15"), "2026-02");
   assert.equal(invoiceOf("2026-02-28"), "2026-03");
+});
+
+test("an invoice left with a credit reduces the next ones until the credit is used", () => {
+  const movements = [
+    { period: "2026-01", personId: "admin", amount: 120 },
+    { period: "2026-02", personId: "admin", amount: -50 },
+    { period: "2026-04", personId: "admin", amount: -100 },
+    { period: "2026-05", personId: "admin", amount: -30 },
+  ];
+  const { credits, usedPeriods } = carryInvoiceCredits({
+    movements,
+    payments: [],
+    paidPeriods: [],
+    throughPeriod: "2026-05",
+  });
+  assert.deepEqual(credits, [
+    { period: "2026-02", personId: "admin", amount: 120 },
+    { period: "2026-04", personId: "admin", amount: 70 },
+  ]);
+  assert.deepEqual(usedPeriods, []);
+  // February takes 50 and April the other 70: only 30 of each of the last two are owed.
+  assert.deepEqual(
+    calculateCardInvoiceHistory(
+      [...movements, ...credits],
+      ["2026-01", "2026-02", "2026-04", "2026-05"],
+    ).map((item) => item.amount),
+    [0, 0, 30, 30],
+  );
+});
+
+test("paying the invoice that used a credit keeps it paid and settles where the credit came from", () => {
+  const input = {
+    movements: [
+      { period: "2026-01", personId: "admin", amount: 80 },
+      { period: "2026-02", personId: "admin", amount: -100 },
+      { period: "2026-03", personId: "admin", amount: -10 },
+    ],
+    throughPeriod: "2026-03",
+  };
+  const credit = [{ period: "2026-02", personId: "admin", amount: 80 }];
+  const partial = carryInvoiceCredits({
+    ...input,
+    payments: [{ period: "2026-02", amount: 5 }],
+    paidPeriods: [],
+  });
+  assert.deepEqual(partial, { credits: credit, usedPeriods: [], coveredPeriods: [] });
+
+  const paid = carryInvoiceCredits({
+    ...input,
+    payments: [{ period: "2026-02", amount: 20 }],
+    paidPeriods: ["2026-02"],
+  });
+  assert.deepEqual(paid, { credits: credit, usedPeriods: ["2026-01"], coveredPeriods: [] });
+});
+
+test("an invoice that a credit covers in full owes nothing before any later payment", () => {
+  const cover = (purchase: number) =>
+    carryInvoiceCredits({
+      movements: [
+        { period: "2026-01", personId: "admin", amount: 80 },
+        { period: "2026-02", personId: "admin", amount: -purchase },
+        { period: "2026-03", personId: "admin", amount: -100 },
+      ],
+      payments: [],
+      paidPeriods: [],
+      throughPeriod: "2026-03",
+    });
+  for (const purchase of [30, 80]) {
+    const { coveredPeriods, usedPeriods } = cover(purchase);
+    assert.deepEqual(coveredPeriods, ["2026-02"], `purchase of ${purchase}`);
+    assert.deepEqual(usedPeriods, [], "the forecast still waits for the credit to be settled");
+  }
+  assert.deepEqual(cover(81).coveredPeriods, []);
+});
+
+test("an invoice already paid in full neither takes nor passes on an older credit", () => {
+  const result = carryInvoiceCredits({
+    movements: [
+      { period: "2026-01", personId: "admin", amount: 80 },
+      { period: "2026-02", personId: "admin", amount: -100 },
+      { period: "2026-03", personId: "admin", amount: -10 },
+    ],
+    payments: [{ period: "2026-02", amount: 100 }],
+    paidPeriods: ["2026-02"],
+    throughPeriod: "2026-03",
+  });
+  assert.deepEqual(result, { credits: [], usedPeriods: ["2026-01"], coveredPeriods: [] });
+});
+
+test("a credit belongs to who has it, after covering what the others spent", () => {
+  const { credits } = carryInvoiceCredits({
+    movements: [
+      { period: "2026-01", personId: "admin", amount: 80 },
+      { period: "2026-01", personId: "bruno", amount: 10 },
+      { period: "2026-01", personId: "carla", amount: -30 },
+    ],
+    payments: [],
+    paidPeriods: [],
+    throughPeriod: "2026-02",
+  });
+  assert.deepEqual(credits, [
+    { period: "2026-02", personId: "admin", amount: 50 },
+    { period: "2026-02", personId: "bruno", amount: 10 },
+  ]);
 });

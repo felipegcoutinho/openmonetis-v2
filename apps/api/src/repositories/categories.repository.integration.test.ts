@@ -170,6 +170,7 @@ test("subcategory hierarchy, ownership, filters and totals persist together", {
         ...people,
         listTagsByIdsForUser: tags.listTagsByIdsForUser,
         getAccountBalanceSnapshotForUser: async () => ({ displayed: 10000, persisted: 10000 }),
+        getCardUsedLimitForUser: async () => 0,
       },
       { cleanupOrphans: async () => ({ deletedCount: 0 }) },
       { synchronize: async () => {} },

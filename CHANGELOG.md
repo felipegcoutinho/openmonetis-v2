@@ -49,6 +49,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   compras parceladas, usa a data da primeira parcela acompanhada.
 - Lançamentos: parcelas pendentes de uma compra criada como paga podem ser editadas. Antes, elas
   recebiam a data da baixa da primeira. Migration `0051_pending_installment_settlement_dates`.
+- Faturas: quando os estornos passam das compras, o crédito que sobra abate as próximas faturas, e a
+  página da fatura mostra o crédito usado.
+- Cartões: a trava de limite considera que recorrências consomem o crédito de estornos, como a tela do
+  cartão.
+- API: `carriedCredit` nas faturas e nos cartões, também no MCP.
 
 ### Notas de atualização
 

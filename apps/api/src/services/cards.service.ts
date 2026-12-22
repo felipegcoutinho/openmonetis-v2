@@ -6,9 +6,12 @@ import {
   calculateCardCycleSpending,
   calculateCardInvoiceHistory,
   calculateCardInvoiceSummary,
+  calculateUsedCardLimit,
+  carryInvoiceCredits,
   compareCardCycleSpending,
   compareCardCycleSpendingByPerson,
   createCardDraft,
+  findFirstCreditPeriod,
   listCoveredInvoicePeriods,
   resolveCardClosingRule,
 } from "@openmonetis/domain/cards";
@@ -20,6 +23,7 @@ import {
   addMonthsToPeriod,
   deriveTransactionPeriod,
   getPeriodEndDate,
+  getPeriodFromDate,
   listInvoicePurchasePeriods,
   listRecurrenceDatesInPeriod,
   type PaymentMethod,
@@ -176,6 +180,59 @@ export function createCardsService(
     }
   }
 
+  /**
+   * Credits that each invoice of a card receives, up to its last known one. Recurring purchases
+   * consume credits too, so they are expanded from the first credit on.
+   */
+  function carryCardCredits(input: {
+    movements: CardMovementRecord[];
+    rules: CardRecurringRuleRecord[];
+    payments: CardInvoicePaymentRecord[];
+    states: CardInvoiceStateRecord[];
+    period: string;
+  }) {
+    const persisted = input.movements.map(({ period, amount }) => ({
+      period,
+      amount: Number(amount),
+    }));
+    // Recurring income on the card can also leave an invoice with a credit.
+    const [firstPeriod] = [
+      findFirstCreditPeriod(persisted),
+      ...input.rules
+        .filter((rule) => Number(rule.amount) > 0)
+        .map((rule) => getPeriodFromDate(rule.startDate)),
+    ]
+      .filter((period) => period !== null)
+      .sort();
+    if (!firstPeriod) return { credits: [], usedPeriods: [], coveredPeriods: [] };
+
+    const throughPeriod = persisted.reduce(
+      (last, { period }) => (period > last ? period : last),
+      input.period,
+    );
+    const periods: string[] = [];
+    for (let period = firstPeriod; period <= throughPeriod; period = addMonthsToPeriod(period, 1)) {
+      periods.push(period);
+    }
+    return carryInvoiceCredits({
+      movements: [
+        ...input.movements,
+        ...expandRecurringInvoiceMovements(input.rules, periods),
+      ].flatMap((movement) =>
+        (movement.shares?.length ? movement.shares : [movement]).map(({ personId, amount }) => ({
+          period: movement.period,
+          personId,
+          amount: Number(amount),
+        })),
+      ),
+      payments: input.payments.map(({ period, amount }) => ({ period, amount: Number(amount) })),
+      paidPeriods: input.states
+        .filter((state) => state.paymentStatus === "paid")
+        .map((state) => state.period),
+      throughPeriod,
+    });
+  }
+
   async function summarizeCards(cards: CardRecord[], userId: string, period: string) {
     if (!cards.length) return [];
     const dueDateRuleVersions = await dueDateRules.listVersions(userId);
@@ -212,6 +269,13 @@ export function createCardsService(
       const paidPeriods = states
         .filter((state) => state.paymentStatus === "paid")
         .map((state) => state.period);
+      const { credits } = carryCardCredits({
+        movements: persistedMovements.filter((movement) => movement.cardId === card.id),
+        rules: recurringRules.filter((rule) => rule.cardId === card.id),
+        payments,
+        states,
+        period,
+      });
       const summarizeInvoice = (invoicePeriod: string) => {
         const invoiceState = states.find((state) => state.period === invoicePeriod);
         return calculateCardInvoiceSummary({
@@ -236,6 +300,7 @@ export function createCardsService(
             period: movement.period,
             amount: Number(movement.amount),
           })),
+          credits,
           payments: payments.map((payment) => ({
             period: payment.period,
             amount: Number(payment.amount),
@@ -338,61 +403,174 @@ export function createCardsService(
       const periods = Array.from({ length: 12 }, (_, index) =>
         addMonthsToPeriod(period, index - 11),
       );
-      const [persistedMovements, recurringRules] = await Promise.all([
+      const [persistedMovements, recurringRules, states, payments] = await Promise.all([
         repository.listMovementsByUser(userId, id),
         repository.listActiveRecurringRulesThroughPeriod(userId, getPeriodEndDate(period), id),
+        repository.listInvoiceStatesByUser(userId, id),
+        repository.listInvoicePaymentsByUser(userId, id),
       ]);
+      const { credits } = carryCardCredits({
+        movements: persistedMovements,
+        rules: recurringRules,
+        payments,
+        states,
+        period,
+      });
       const movements = [
         ...persistedMovements,
         ...expandRecurringInvoiceMovements(recurringRules, periods),
       ];
       return {
         items: calculateCardInvoiceHistory(
-          movements.map((movement) => ({
-            period: movement.period,
-            amount: Number(movement.amount),
-          })),
+          [
+            ...movements.map((movement) => ({
+              period: movement.period,
+              amount: Number(movement.amount),
+            })),
+            ...credits,
+          ],
           periods,
         ),
       };
     },
 
-    /** Invoices stored as pending whose payments already cover them, recurring purchases included. */
-    async listCoveredInvoices(userId: string) {
-      const [states, allPayments] = await Promise.all([
+    /**
+     * Invoices that owe nothing although they are not stored as paid: their payments already cover
+     * them, or their credit was used by an invoice that is paid. Recurring purchases included.
+     * `isCreditOpen` marks those covered only by a credit that no payment has settled yet: nothing is
+     * owed, but a forecast must keep them together with the refund that covers them.
+     */
+    async listCoveredInvoices(userId: string, throughPeriod?: string) {
+      const [states, payments, persistedMovements] = await Promise.all([
         repository.listInvoiceStatesByUser(userId),
         repository.listInvoicePaymentsByUser(userId),
+        repository.listMovementsByUser(userId),
       ]);
-      const paidInvoices = new Set(
-        states
-          .filter((state) => state.paymentStatus === "paid")
-          .map((state) => `${state.cardId}:${state.period}`),
-      );
-      const payments = allPayments.filter(
-        (payment) => !paidInvoices.has(`${payment.cardId}:${payment.period}`),
-      );
-      const periods = [...new Set(payments.map((payment) => payment.period))].sort();
-      const lastPeriod = periods.at(-1);
+      const lastPeriod = [
+        ...payments.map((payment) => payment.period),
+        ...states.filter((state) => state.paymentStatus === "paid").map((state) => state.period),
+        ...persistedMovements.map((movement) => movement.period),
+        ...(throughPeriod ? [throughPeriod] : []),
+      ]
+        .sort()
+        .at(-1);
       if (!lastPeriod) return [];
 
-      const [persistedMovements, recurringRules] = await Promise.all([
-        repository.listMovementsByUser(userId),
-        repository.listActiveRecurringRulesThroughPeriod(userId, getPeriodEndDate(lastPeriod)),
-      ]);
-      const movements = [
-        ...persistedMovements,
-        ...expandRecurringInvoiceMovements(recurringRules, periods),
-      ];
+      const recurringRules = await repository.listActiveRecurringRulesThroughPeriod(
+        userId,
+        getPeriodEndDate(lastPeriod),
+      );
       const toInvoiceMovement = (item: { period: string; amount: string }) => ({
         period: item.period,
         amount: Number(item.amount),
       });
-      return [...new Set(payments.map((payment) => payment.cardId))].flatMap((cardId) =>
-        listCoveredInvoicePeriods({
-          movements: movements.filter((item) => item.cardId === cardId).map(toInvoiceMovement),
-          payments: payments.filter((item) => item.cardId === cardId).map(toInvoiceMovement),
-        }).map((period) => ({ cardId, period })),
+      const cardIds = new Set(
+        [...payments, ...states, ...persistedMovements, ...recurringRules].flatMap(
+          (item) => item.cardId ?? [],
+        ),
       );
+      return [...cardIds].flatMap((cardId) => {
+        const ofCard = (item: { cardId: string | null }) => item.cardId === cardId;
+        const movements = persistedMovements.filter(ofCard);
+        const rules = recurringRules.filter(ofCard);
+        const cardStates = states.filter(ofCard);
+        const cardPayments = payments.filter(ofCard);
+        const paidPeriods = new Set(
+          cardStates.filter((state) => state.paymentStatus === "paid").map((state) => state.period),
+        );
+        const pendingPayments = cardPayments.filter((item) => !paidPeriods.has(item.period));
+        const {
+          credits,
+          usedPeriods,
+          coveredPeriods: creditCoveredPeriods,
+        } = carryCardCredits({
+          movements,
+          rules,
+          payments: cardPayments,
+          states: cardStates,
+          period: lastPeriod,
+        });
+        const coveredPeriods = listCoveredInvoicePeriods({
+          movements: [
+            ...movements.map(toInvoiceMovement),
+            ...expandRecurringInvoiceMovements(rules, [
+              ...new Set(pendingPayments.map((payment) => payment.period)),
+            ]).map(toInvoiceMovement),
+            ...credits,
+          ],
+          payments: pendingPayments.map(toInvoiceMovement),
+        });
+        const settledPeriods = new Set([...coveredPeriods, ...usedPeriods]);
+        return [...new Set([...settledPeriods, ...creditCoveredPeriods])].map((period) => ({
+          cardId,
+          period,
+          isCreditOpen: !settledPeriods.has(period),
+        }));
+      });
+    },
+
+    /**
+     * What the recorded purchases still take from the limit, for the lock on new ones. Forecast
+     * recurring purchases do not count, but they consume credits as in the displayed limit.
+     */
+    async getUsedLimit(cardId: string, userId: string) {
+      const [persistedMovements, states, payments] = await Promise.all([
+        repository.listMovementsByUser(userId, cardId),
+        repository.listInvoiceStatesByUser(userId, cardId),
+        repository.listInvoicePaymentsByUser(userId, cardId),
+      ]);
+      const lastPeriod = persistedMovements.reduce(
+        (last, { period }) => (period > last ? period : last),
+        getPeriodFromDate(getToday()),
+      );
+      const rules = await repository.listActiveRecurringRulesThroughPeriod(
+        userId,
+        getPeriodEndDate(lastPeriod),
+        cardId,
+      );
+      const { credits } = carryCardCredits({
+        movements: persistedMovements,
+        rules,
+        payments,
+        states,
+        period: lastPeriod,
+      });
+      const toInvoiceMovement = (item: { period: string; amount: string }) => ({
+        period: item.period,
+        amount: Number(item.amount),
+      });
+      return calculateUsedCardLimit({
+        movements: [...persistedMovements.map(toInvoiceMovement), ...credits],
+        payments: payments.map(toInvoiceMovement),
+        paidPeriods: states
+          .filter((state) => state.paymentStatus === "paid")
+          .map((state) => state.period),
+      });
+    },
+
+    /** Credits that the invoices of the period receive from earlier ones, by card and person. */
+    async listCarriedCredits(userId: string, period: string) {
+      const [persistedMovements, recurringRules, states, payments] = await Promise.all([
+        repository.listMovementsByUser(userId),
+        repository.listActiveRecurringRulesThroughPeriod(userId, getPeriodEndDate(period)),
+        repository.listInvoiceStatesByUser(userId),
+        repository.listInvoicePaymentsByUser(userId),
+      ]);
+      const cardIds = new Set(
+        [...persistedMovements, ...recurringRules].flatMap((item) => item.cardId ?? []),
+      );
+      return [...cardIds].flatMap((cardId) => {
+        const ofCard = (item: { cardId: string | null }) => item.cardId === cardId;
+        return carryCardCredits({
+          movements: persistedMovements.filter(ofCard),
+          rules: recurringRules.filter(ofCard),
+          payments: payments.filter(ofCard),
+          states: states.filter(ofCard),
+          period,
+        })
+          .credits.filter((credit) => credit.period === period)
+          .map(({ personId, amount }) => ({ cardId, personId, amount }));
+      });
     },
 
     async quoteInvoicePeriod(id: string, userId: string, purchaseDate: string) {
@@ -549,4 +727,13 @@ export type CoveredInvoicesReader = Pick<
 
 export const emptyCoveredInvoicesReader: CoveredInvoicesReader = {
   listCoveredInvoices: async () => [],
+};
+
+export type CarriedCreditsReader = Pick<
+  ReturnType<typeof createCardsService>,
+  "listCarriedCredits"
+>;
+
+export const emptyCarriedCreditsReader: CarriedCreditsReader = {
+  listCarriedCredits: async () => [],
 };

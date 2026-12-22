@@ -94,7 +94,7 @@ function createServer(service: McpService, version: string, { userId, permission
       {
         title: "Search transactions",
         description:
-          "Lists transactions of a month or purchase date range, with filters and pages. Expenses have negative amounts; transfers appear once, unsigned, unless accountIds is sent: then the sign shows money leaving or entering that account. A purchase divided between people lists one item per person with that person's share. The items of a card in a period add up to its invoice, but not to the person's spending in the month: the list includes other people's shares, invoice payments and balance adjustments (see origin). For monthly spending, use get_month_overview.",
+          "Lists transactions of a month or purchase date range, with filters and pages. Expenses have negative amounts; transfers appear once, unsigned, unless accountIds is sent: then the sign shows money leaving or entering that account. A purchase divided between people lists one item per person with that person's share. The items of a card in a period add up to its invoice plus the carriedCredit it received from earlier invoices, but not to the person's spending in the month: the list includes other people's shares, invoice payments and balance adjustments (see origin). For monthly spending, use get_month_overview.",
         inputSchema: McpSearchTransactionsInputSchema,
         outputSchema: McpSearchTransactionsOutputSchema,
         annotations: readOnlyAnnotations,
@@ -106,7 +106,7 @@ function createServer(service: McpService, version: string, { userId, permission
       {
         title: "Accounts and cards",
         description:
-          "Accounts with their confirmed balance at the end of a month, and credit cards with that month's invoice and limits. Pending entries do not change a balance, so a future month is not a forecast: use projected in get_month_overview. income and expenses of an account are money in and out, including transfers and invoice payments. The total balance leaves out accounts with isArchived or excludeFromBalance. An invoice includes other people's purchases. usedLimit covers every unpaid invoice, including future installments.",
+          "Accounts with their confirmed balance at the end of a month, and credit cards with that month's invoice and limits. Pending entries do not change a balance, so a future month is not a forecast: use projected in get_month_overview. income and expenses of an account are money in and out, including transfers and invoice payments. The total balance leaves out accounts with isArchived or excludeFromBalance. An invoice includes other people's purchases, and carriedCredit is the credit of earlier invoices already taken from its amount. usedLimit covers every unpaid invoice, including future installments.",
         inputSchema: McpPeriodInputSchema,
         outputSchema: McpAccountsAndCardsOutputSchema,
         annotations: readOnlyAnnotations,

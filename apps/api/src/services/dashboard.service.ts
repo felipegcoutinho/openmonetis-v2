@@ -577,16 +577,25 @@ export function createDashboardService(
   attentionSources?: DashboardAttentionSources,
   coveredInvoices: CoveredInvoicesReader = emptyCoveredInvoicesReader,
 ) {
-  async function listInvoiceStatuses(period: string, userId: string) {
+  async function listInvoiceStatuses(
+    period: string,
+    userId: string,
+    options: { includeOpenCredits: boolean },
+  ) {
     const [statuses, invoices] = await Promise.all([
       repository.listInvoiceStatuses(userId, period),
-      coveredInvoices.listCoveredInvoices(userId),
+      coveredInvoices.listCoveredInvoices(userId, period),
     ]);
-    const covered = new Set(invoices.map((invoice) => `${invoice.cardId}:${invoice.period}`));
-    return statuses.map((status) => ({
-      ...status,
-      isPaid: status.isPaid || covered.has(`${status.cardId}:${status.period}`),
-    }));
+    // A credit invoice may have no stored state, so the covered ones are added, not only marked.
+    return [
+      ...statuses,
+      ...invoices
+        .filter(
+          (invoice) =>
+            invoice.period <= period && (options.includeOpenCredits || !invoice.isCreditOpen),
+        )
+        .map(({ cardId, period }) => ({ cardId, period, isPaid: true })),
+    ];
   }
 
   return {
@@ -739,7 +748,7 @@ export function createDashboardService(
         undefined,
         {
           listCoveredInvoices() {
-            coveredInvoicesPromise ??= coveredInvoices.listCoveredInvoices(userId);
+            coveredInvoicesPromise ??= coveredInvoices.listCoveredInvoices(userId, period);
             return coveredInvoicesPromise;
           },
         },
@@ -789,7 +798,8 @@ export function createDashboardService(
         repository.listTransactionsThroughPeriod(userId, period),
         repository.listRecurringRules(userId, getPeriodEndDate(period)),
         repository.listRecurringOccurrenceStates(userId, getPeriodEndDate(period)),
-        listInvoiceStatuses(period, userId),
+        // The forecast counts the refund until a payment settles it, so its purchases stay too.
+        listInvoiceStatuses(period, userId, { includeOpenCredits: false }),
         repository.listAdminInvoicePaymentAllocations(userId, period),
         repository.listPendingDebtAgreementInstallments?.(userId, period) ?? Promise.resolve([]),
         accountsReader.list(userId, period),
@@ -885,7 +895,7 @@ export function createDashboardService(
         repository.listTransactionsThroughPeriod(userId, period, period),
         repository.listRecurringRules(userId, end),
         repository.listRecurringOccurrenceStates(userId, end),
-        listInvoiceStatuses(period, userId),
+        listInvoiceStatuses(period, userId, { includeOpenCredits: true }),
         repository.listPendingDebtAgreementInstallments?.(userId, period) ?? Promise.resolve([]),
       ]);
       const entries: DashboardPaymentStatusEntry[] = [

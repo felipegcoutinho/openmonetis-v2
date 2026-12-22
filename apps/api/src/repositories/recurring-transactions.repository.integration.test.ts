@@ -83,6 +83,7 @@ test("recurring income actions preserve history, deadlines and projections", {
         ...people,
         listTagsByIdsForUser: tags.listTagsByIdsForUser,
         getAccountBalanceSnapshotForUser: async () => ({ displayed: 10000, persisted: 10000 }),
+        getCardUsedLimitForUser: async () => 0,
       },
       { cleanupOrphans: async () => ({ deletedCount: 0 }) },
       { synchronize: async () => {} },
