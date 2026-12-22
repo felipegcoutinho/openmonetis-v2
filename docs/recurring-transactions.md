@@ -10,6 +10,8 @@ prazo opcional e inclusivo: `null` mantém a recorrência sem prazo final.
 - A série mantém a identidade da recorrência ao longo das alterações.
 - Cada versão guarda os dados e a vigência de uma regra. Seu limite interno `endDate` é independente
   do prazo informado pelo usuário em `recurrenceEndDate`; a expansão respeita o menor dos dois.
+- O prazo é comparado com o vencimento da ocorrência, ou com a data dela quando não há vencimento:
+  um boleto do dia 20 que vence no dia 5 ainda ocorre em março com prazo em 05/03.
 - Estados de baixa e exceções ficam vinculados à ocorrência, sem alterar os próximos valores.
 - A competência e a referência são nominais. O vencimento ajustado segue as
   [regras de vencimento](due-date-rules.md), e o movimento de caixa segue a

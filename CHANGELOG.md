@@ -17,6 +17,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   `400 installment_simulation_amount_too_small` ao simular.
 - Cartões: pagar parte da fatura libera o limite para novas compras e importações, como a tela do
   cartão já mostrava, e uma compra no valor exato do limite disponível é aceita.
+- Recorrências: a última ocorrência não some mais quando o dia do vencimento é anterior ao dia do
+  lançamento. Séries já encerradas nessa situação voltam a mostrar a ocorrência que faltava.
 
 ## [0.25.0-beta.3] - 2026-12-19
 

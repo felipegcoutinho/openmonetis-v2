@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { otherExpenseCategoryName, otherIncomeCategoryName } from "@openmonetis/domain/categories";
+import { listRecurrenceDatesInPeriod } from "@openmonetis/domain/transactions";
 import type {
   TransactionOutput,
   TransactionRefundOutput,
@@ -869,6 +870,88 @@ test("assembled API protects financial endpoints and persists transfers and refu
       await data(await buy(small.id, 0.22), 201);
       await data(await buy(small.id, 0.2), 201);
       await error(await buy(small.id, 0.01), 400, "CARD_LIMIT_EXCEEDED");
+    });
+
+    await t.test("a recurring deadline follows the due date of the last occurrence", async () => {
+      const identity = await register();
+      const f = await fixture(identity);
+      const { endDate } = await data<{ endDate: string }>(
+        await request(
+          "/transactions/recurrence-end-date?startDate=2027-01-20&dueDate=2027-02-05&frequency=monthly&occurrenceCount=3",
+          identity,
+        ),
+      );
+      assert.equal(endDate, "2027-03-05");
+      const name = `Boleto ${randomUUID()}`;
+      const created = await data<TransactionOutput>(
+        await request("/transactions", identity, "POST", {
+          ...f.expense,
+          name,
+          paymentMethod: "boleto",
+          purchaseDate: "2027-01-20",
+          dueDate: "2027-02-05",
+          condition: "recurring",
+          recurrenceFrequency: "monthly",
+          recurrenceEndDate: endDate,
+          isSettled: null,
+          settledDate: undefined,
+        }),
+        201,
+      );
+      for (const path of ["/transactions", "/recurring-expenses"]) {
+        const months: string[] = [];
+        for (const month of ["2027-01", "2027-02", "2027-03", "2027-04"]) {
+          const { items } = await data<{ items: { name: string }[] }>(
+            await request(`${path}?period=${month}`, identity),
+          );
+          if (items.some((item) => item.name === name)) months.push(month);
+        }
+        assert.deepEqual(months, ["2027-01", "2027-02", "2027-03"], path);
+      }
+
+      // The bound computed by the query and the domain rule must agree on every occurrence.
+      const { effectiveRecurringEndDateSql } = await import(
+        "./repositories/recurring-transactions.repository"
+      );
+      const rules = schema.recurringTransactionRules;
+      const ruleId = created.recurringRuleId as string;
+      const isoDate = (value: Date | null) => value?.toISOString().slice(0, 10) ?? null;
+      for (const dueDate of [null, "2027-01-05", "2027-01-20", "2027-01-31"]) {
+        for (const recurrenceEndDate of [null, "2027-02-28", "2027-03-05", "2027-03-31"]) {
+          for (const versionEndDate of [null, "2027-02-10"]) {
+            await db
+              .update(rules)
+              .set({
+                dueDate: dueDate ? new Date(dueDate) : null,
+                recurrenceEndDate: recurrenceEndDate ? new Date(recurrenceEndDate) : null,
+                endDate: versionEndDate ? new Date(versionEndDate) : null,
+              })
+              .where(eq(rules.id, ruleId));
+            const [row] = await db
+              .select({ endDate: effectiveRecurringEndDateSql })
+              .from(rules)
+              .where(eq(rules.id, ruleId));
+            const expand = (bounds: {
+              endDate: string | null;
+              recurrenceEndDate?: string | null;
+            }) =>
+              ["2027-01", "2027-02", "2027-03", "2027-04"].flatMap((month) =>
+                listRecurrenceDatesInPeriod({
+                  startDate: "2027-01-20",
+                  frequency: "weekly",
+                  dueDate,
+                  period: month,
+                  ...bounds,
+                }),
+              );
+            assert.deepEqual(
+              expand({ endDate: isoDate(row.endDate) }),
+              expand({ endDate: versionEndDate, recurrenceEndDate }),
+              JSON.stringify({ dueDate, recurrenceEndDate, versionEndDate }),
+            );
+          }
+        }
+      }
     });
 
     await t.test("card refunds require an invoice period and reject a paid invoice", async () => {

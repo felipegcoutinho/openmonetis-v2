@@ -22,8 +22,21 @@ import { categoryLabelSql } from "./categories.repository";
 import { recurringOccurrenceOverridesSql } from "./settlements.repository";
 import { readRecurringRuleTagIds, replaceRecurringRuleTags } from "./tags.repository";
 
+const deadlineMonthSql = sql`date_trunc('month', ${rules.recurrenceEndDate}::timestamp)`;
+const deadlineMonthEndSql = sql`(${deadlineMonthSql} + interval '1 month - 1 day')::date`;
+
+// The deadline limits the due date, which falls in the month of the occurrence. So the last valid
+// occurrence is anywhere in the deadline's month, or in the previous one when the due day comes
+// after the deadline. Same rule as listRecurrenceDatesInPeriod, expressed as an occurrence date.
+const lastOccurrenceDateSql = sql`case
+  when ${rules.dueDate} is null then ${rules.recurrenceEndDate}
+  when least(extract(day from ${rules.dueDate}), extract(day from ${deadlineMonthEndSql}))
+    <= extract(day from ${rules.recurrenceEndDate}) then ${deadlineMonthEndSql}
+  else (${deadlineMonthSql} - interval '1 day')::date
+end`;
+
 // Version boundaries and the user-defined deadline are independent. PostgreSQL LEAST ignores nulls.
-export const effectiveRecurringEndDateSql = sql`least(${rules.endDate}, ${rules.recurrenceEndDate})`
+export const effectiveRecurringEndDateSql = sql`least(${rules.endDate}, ${lastOccurrenceDateSql})`
   .mapWith(rules.endDate)
   .as("end_date");
 
