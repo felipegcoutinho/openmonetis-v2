@@ -15,6 +15,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   aviso claro em vez de erro interno. Vale também para a simulação de compra parcelada.
 - API: erros `400 INSTALLMENT_AMOUNT_TOO_SMALL` ao criar parcelas e
   `400 installment_simulation_amount_too_small` ao simular.
+- Cartões: pagar parte da fatura libera o limite para novas compras e importações, como a tela do
+  cartão já mostrava, e uma compra no valor exato do limite disponível é aceita.
 
 ## [0.25.0-beta.3] - 2026-12-19
 

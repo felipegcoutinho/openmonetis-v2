@@ -4,6 +4,7 @@ import { canAssignBudgetBucket } from "@openmonetis/domain/budget-rule";
 import {
   type CardClosingOffsetMode,
   type CardClosingRuleType,
+  exceedsCardLimit,
   resolveCardClosingRule,
 } from "@openmonetis/domain/cards";
 import {
@@ -138,7 +139,7 @@ export type TransactionsServiceDependencies = Pick<
   | "findRecurringRuleByIdForUser"
   | "findInstallmentSeriesByIdForUser"
   | "findTransactionByIdForUser"
-  | "getCardExpenseTotalForUser"
+  | "getCardUsedLimitForUser"
   | "insertImportedTransactions"
   | "insertInstallmentSeriesWithTransactions"
   | "insertRecurringRuleWithSplits"
@@ -380,7 +381,7 @@ export function createTransactionsService(
     findInstallmentSeriesByIdForUser,
     findSystemCategoryByNameForUser,
     findTransactionByIdForUser,
-    getCardExpenseTotalForUser,
+    getCardUsedLimitForUser,
     getAccountBalanceSnapshotForUser,
     insertImportedTransactions,
     insertInstallmentSeriesWithTransactions,
@@ -1149,8 +1150,8 @@ export function createTransactionsService(
       const importedExpenses = newRows
         .filter((row) => row.type === "expense")
         .reduce((total, row) => total + row.amount, 0);
-      const used = await getCardExpenseTotalForUser(card.id, userId);
-      if (used + importedExpenses > Number(card.limit)) {
+      const used = await getCardUsedLimitForUser(card.id, userId);
+      if (exceedsCardLimit({ limit: Number(card.limit), used, amount: importedExpenses })) {
         throw badRequest("Card limit exceeded", "CARD_LIMIT_EXCEEDED");
       }
     }
@@ -1541,14 +1542,14 @@ export function createTransactionsService(
       if (paidPeriods.length)
         throw badRequest("Paid invoices cannot receive transactions", "INVOICE_ALREADY_PAID");
       if (data.type === "expense") {
-        const used = await getCardExpenseTotalForUser(context.card.id, data.userId);
+        const used = await getCardUsedLimitForUser(context.card.id, data.userId);
         const trackedAmount = installmentSchedule
           ? installmentSchedule.reduce(
               (totalCents, installment) => totalCents + Math.round(installment.amount * 100),
               0,
             ) / 100
           : data.amount;
-        if (used + trackedAmount > Number(context.card.limit))
+        if (exceedsCardLimit({ limit: Number(context.card.limit), used, amount: trackedAmount }))
           throw badRequest("Card limit exceeded", "CARD_LIMIT_EXCEEDED");
       }
     }

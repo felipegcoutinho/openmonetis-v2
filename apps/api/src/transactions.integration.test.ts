@@ -817,6 +817,60 @@ test("assembled API protects financial endpoints and persists transfers and refu
       },
     );
 
+    await t.test("a partly paid invoice frees the card limit shown on the card", async () => {
+      const identity = await register();
+      const f = await fixture(identity);
+      const newCard = async (limit: number) =>
+        data<{ id: string }>(
+          await request("/cards", identity, "POST", {
+            accountId: f.source.id,
+            name: "Card",
+            brand: "visa",
+            closingDay: 20,
+            dueDay: 25,
+            limit,
+          }),
+          201,
+        );
+      const buy = (cardId: string, amount: number, invoicePeriod = period) =>
+        request("/transactions", identity, "POST", {
+          ...f.expense,
+          amount,
+          paymentMethod: "credit_card",
+          accountId: null,
+          cardId,
+          invoicePeriod,
+        });
+      const available = async (cardId: string) =>
+        (
+          await data<{ invoiceSummary: { availableLimit: number } }>(
+            await request(`/cards/${cardId}?period=${period}`, identity),
+          )
+        ).invoiceSummary.availableLimit;
+
+      const card = await newCard(100);
+      await data(await buy(card.id, 100), 201);
+      await error(await buy(card.id, 0.01), 400, "CARD_LIMIT_EXCEEDED");
+      await data(
+        await request(`/invoices/${card.id}/${period}/payments`, identity, "POST", {
+          accountId: f.source.id,
+          paidAt: refundDate,
+          allocations: [{ personId: identity.personId, amount: 60 }],
+        }),
+        201,
+      );
+      assert.equal(await available(card.id), 60);
+      await error(await buy(card.id, 60.01, "2020-02"), 400, "CARD_LIMIT_EXCEEDED");
+      await data(await buy(card.id, 60, "2020-02"), 201);
+      assert.equal(await available(card.id), 0);
+      await error(await buy(card.id, 0.01, "2020-02"), 400, "CARD_LIMIT_EXCEEDED");
+
+      const small = await newCard(0.42);
+      await data(await buy(small.id, 0.22), 201);
+      await data(await buy(small.id, 0.2), 201);
+      await error(await buy(small.id, 0.01), 400, "CARD_LIMIT_EXCEEDED");
+    });
+
     await t.test("card refunds require an invoice period and reject a paid invoice", async () => {
       const f = await fixture();
       const card = await data<{ id: string }>(

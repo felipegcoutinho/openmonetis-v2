@@ -293,30 +293,13 @@ export function calculateCardInvoiceSummary(input: {
   hasPayments?: boolean;
 }): CardInvoiceSummary {
   const invoiceCentsByPeriod = sumInvoiceCentsByPeriod(input.movements);
-  const paymentCentsByPeriod = new Map<string, number>();
+  const paymentCentsByPeriod = sumPaidCentsByPeriod(input.payments ?? []);
 
-  for (const payment of input.payments ?? []) {
-    paymentCentsByPeriod.set(
-      payment.period,
-      (paymentCentsByPeriod.get(payment.period) ?? 0) + toCents(payment.amount),
-    );
-  }
-
-  const paidPeriods = new Set(input.paidPeriods);
   const amountCents = Math.max(0, invoiceCentsByPeriod.get(input.period) ?? 0);
   const paidAmountCents = paymentCentsByPeriod.get(input.period) ?? 0;
   const remainingAmountCents =
     input.paymentStatus === "paid" ? 0 : Math.max(0, amountCents - paidAmountCents);
-  const usedLimitCents = Math.max(
-    0,
-    [...invoiceCentsByPeriod].reduce(
-      (total, [period, amount]) =>
-        paidPeriods.has(period)
-          ? total
-          : total + Math.max(0, amount - (paymentCentsByPeriod.get(period) ?? 0)),
-      0,
-    ),
-  );
+  const usedLimitCents = toCents(calculateUsedCardLimit(input));
   const limitCents = toCents(input.limit);
   const availableLimitCents = Math.max(0, limitCents - usedLimitCents);
   const calculatedDates = getInvoiceDates({
@@ -376,6 +359,37 @@ export function calculateCardInvoiceSummary(input: {
     availableLimit: fromCents(availableLimitCents),
     usagePercentage: limitCents > 0 ? Math.round((usedLimitCents / limitCents) * 10_000) / 100 : 0,
   };
+}
+
+function sumPaidCentsByPeriod(payments: CardInvoiceMovement[]) {
+  const centsByPeriod = new Map<string, number>();
+  for (const payment of payments) {
+    centsByPeriod.set(
+      payment.period,
+      (centsByPeriod.get(payment.period) ?? 0) + toCents(payment.amount),
+    );
+  }
+  return centsByPeriod;
+}
+
+/** Adds up what is still owed on each unpaid invoice, so partial payments free the limit. */
+export function calculateUsedCardLimit(input: {
+  movements: CardInvoiceMovement[];
+  payments?: CardInvoiceMovement[];
+  paidPeriods: string[];
+}) {
+  const paidPeriods = new Set(input.paidPeriods);
+  const paidCentsByPeriod = sumPaidCentsByPeriod(input.payments ?? []);
+  let usedCents = 0;
+  for (const [period, amountCents] of sumInvoiceCentsByPeriod(input.movements)) {
+    if (paidPeriods.has(period)) continue;
+    usedCents += Math.max(0, amountCents - (paidCentsByPeriod.get(period) ?? 0));
+  }
+  return fromCents(usedCents);
+}
+
+export function exceedsCardLimit(input: { limit: number; used: number; amount: number }) {
+  return toCents(input.used) + toCents(input.amount) > toCents(input.limit);
 }
 
 function sumInvoiceCentsByPeriod(movements: CardInvoiceMovement[]) {

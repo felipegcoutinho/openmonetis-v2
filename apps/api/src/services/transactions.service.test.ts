@@ -425,7 +425,7 @@ for (const [label, method, result, code] of [
   ["account", "findAccountByIdForUser", { isArchived: true }, "ACCOUNT_NOT_FOUND"],
   ["card", "findCardByIdForUser", { status: "inactive" }, "CARD_NOT_FOUND"],
   ["paid invoice", "listPaidInvoicePeriodsForUser", ["2026-10"], "INVOICE_ALREADY_PAID"],
-  ["credit limit", "getCardExpenseTotalForUser", 1000, "CARD_LIMIT_EXCEEDED"],
+  ["credit limit", "getCardUsedLimitForUser", 1000, "CARD_LIMIT_EXCEEDED"],
 ] as Array<[string, keyof TransactionsServiceDependencies, unknown, string]>) {
   test(`import rejects unavailable ${label} before creating the batch`, async () => {
     const f = importFixture();
@@ -592,7 +592,7 @@ test("rows already imported do not count against the card limit again", async ()
     findCardByIdForUser: async () => ({ id: cardId, status: "active", limit: "100.00" }),
     listPaidInvoicePeriodsForUser: async () => [],
     // 90 used: the new 5.00 row fits, the 10.01 row imported before would not.
-    getCardExpenseTotalForUser: async () => 90,
+    getCardUsedLimitForUser: async () => 90,
     listImportedExternalIdsForUser: async () => ["purchase-1"],
   });
   const result = await f.service.importTransactions(f.input, userId);
@@ -601,6 +601,24 @@ test("rows already imported do not count against the card limit again", async ()
     f.batches[0][0].map((record) => record.importExternalId),
     ["purchase-2"],
   );
+});
+
+test("an import that uses the exact available limit is accepted", async () => {
+  const f = importFixture();
+  const cardId = "80000000-0000-4000-8000-000000000008";
+  Object.assign(f.input, {
+    destinationType: "card",
+    destinationId: cardId,
+    paymentMethod: "credit_card",
+    invoicePeriod: "2026-10",
+  });
+  f.input.rows[0].amount = 0.2;
+  Object.assign(f.dependencies, {
+    findCardByIdForUser: async () => ({ id: cardId, status: "active", limit: "0.42" }),
+    listPaidInvoicePeriodsForUser: async () => [],
+    getCardUsedLimitForUser: async () => 0.22,
+  });
+  assert.equal((await f.service.importTransactions(f.input, userId)).imported, 1);
 });
 
 test("matches pair expenses with outgoing and income with incoming transactions only", async () => {
@@ -1570,7 +1588,7 @@ test("closing-day purchases shift new singles and installments while existing an
   let installmentPeriods: string[] = [];
   const overrides = {
     listPaidInvoicePeriodsForUser: async () => [],
-    getCardExpenseTotalForUser: async () => 0,
+    getCardUsedLimitForUser: async () => 0,
     findPersonByIdForUser: async () => ({ id: firstPersonId, name: "Pessoa", status: "active" }),
     findCategoryByIdForUser: async () => ({
       id: recorded.categoryId,
@@ -2993,7 +3011,7 @@ function copyFixture(overrides: Partial<TransactionWithRelations> = {}) {
         return ids.map((id) => ({ id }));
       },
       listPaidInvoicePeriodsForUser: async () => [],
-      getCardExpenseTotalForUser: async () => 0,
+      getCardUsedLimitForUser: async () => 0,
       listTransactionSplitsForUser: async (ids: string[], owner: string) => {
         assert.deepEqual(ids, [transactionId]);
         assert.equal(owner, userId);

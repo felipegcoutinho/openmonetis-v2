@@ -35,7 +35,9 @@ A lógica de datas e ciclos fica em `packages/domain/src/cards.ts` e `packages/d
   valor na fatura; `closed` se `today > closingDate`; caso contrário `open`. Uma fatura sem valor
   nunca vence: depois da data, continua `closed`.
 - **Limite usado:** soma o saldo restante de todas as faturas não pagas (`paidPeriods` excluídas).
-  `availableLimit = max(0, limit - usedLimit)`.
+  `availableLimit = max(0, limit - usedLimit)`. A trava `CARD_LIMIT_EXCEEDED` (lançamento e
+  importação) usa a mesma soma, em centavos: pagamentos parciais liberam limite. Recorrências
+  previstas entram no limite exibido, mas não na trava.
 - **Ritmo do ciclo (`cycleSpending`):** acompanha o gasto diário acumulado entre
   `previousClosingDate + 1 dia` e `closingDate`, somando movimentos fora dessa janela em
   `openingAmount`. Compara o ciclo atual com o anterior dia a dia (ou total final quando fechado),

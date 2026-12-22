@@ -30,6 +30,7 @@ import {
   transactionTags,
 } from "@openmonetis/db";
 import type { BudgetBucket } from "@openmonetis/domain/budget-rule";
+import { calculateUsedCardLimit } from "@openmonetis/domain/cards";
 import { createEstablishmentNameKey } from "@openmonetis/domain/establishments";
 import { selectNewExternalExpenseAssignmentKeys } from "@openmonetis/domain/external-expenses";
 import { importReconcilableOrigins } from "@openmonetis/domain/reconciliation";
@@ -1441,28 +1442,44 @@ export async function listPaidInvoicePeriodsForUser(
     );
 }
 
-export async function getCardExpenseTotalForUser(cardId: string, userId: string) {
-  const [result] = await db
-    .select({
-      total: sql<string>`greatest(-coalesce(sum(${effectiveTransactionAmountSql}), 0), 0)`,
-    })
-    .from(transactions)
-    .leftJoin(
-      invoices,
-      and(
-        eq(invoices.userId, userId),
-        eq(invoices.cardId, transactions.cardId),
-        eq(invoices.period, transactions.period),
+export async function getCardUsedLimitForUser(cardId: string, userId: string) {
+  const [movements, payments, paidInvoices] = await Promise.all([
+    db
+      .select({
+        period: transactions.period,
+        amount: sql<string>`sum(${effectiveTransactionAmountSql})`,
+      })
+      .from(transactions)
+      .where(and(eq(transactions.userId, userId), eq(transactions.cardId, cardId)))
+      .groupBy(transactions.period),
+    db
+      .select({
+        period: invoicePayments.period,
+        amount: sql<string>`sum(${invoicePayments.amount})`,
+      })
+      .from(invoicePayments)
+      .where(and(eq(invoicePayments.userId, userId), eq(invoicePayments.cardId, cardId)))
+      .groupBy(invoicePayments.period),
+    db
+      .select({ period: invoices.period })
+      .from(invoices)
+      .where(
+        and(
+          eq(invoices.userId, userId),
+          eq(invoices.cardId, cardId),
+          eq(invoices.paymentStatus, "paid"),
+        ),
       ),
-    )
-    .where(
-      and(
-        eq(transactions.userId, userId),
-        eq(transactions.cardId, cardId),
-        or(isNull(invoices.paymentStatus), eq(invoices.paymentStatus, "pending")),
-      ),
-    );
-  return Number((result as { total: string }).total);
+  ]);
+  const toMovement = (row: { period: string; amount: string }) => ({
+    period: row.period,
+    amount: Number(row.amount),
+  });
+  return calculateUsedCardLimit({
+    movements: movements.map(toMovement),
+    payments: payments.map(toMovement),
+    paidPeriods: paidInvoices.map((invoice) => invoice.period),
+  });
 }
 
 export async function copyTransactionAttachmentLinksForUser(

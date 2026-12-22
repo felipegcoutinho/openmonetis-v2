@@ -5,8 +5,10 @@ import {
   calculateCardCycleSpending,
   calculateCardInvoiceHistory,
   calculateCardInvoiceSummary,
+  calculateUsedCardLimit,
   compareCardCycleSpending,
   compareCardCycleSpendingByPerson,
+  exceedsCardLimit,
   getInvoiceDates,
 } from "./cards";
 import { deriveTransactionPeriod } from "./transactions";
@@ -137,6 +139,35 @@ test("an enabled card closes on the nominal closing day and retains protected in
     assert.equal(summary.closingDate, "2026-10-05");
     assert.equal(summary.dueDate, "2026-10-12");
   }
+});
+
+test("used card limit is what is still owed on each unpaid invoice", () => {
+  const movements = [
+    { period: "2026-08", amount: -300 },
+    { period: "2026-09", amount: -100 },
+    { period: "2026-09", amount: 10 },
+    { period: "2026-10", amount: -0.22 },
+  ];
+  const payments = [
+    { period: "2026-08", amount: 300 },
+    { period: "2026-09", amount: 60 },
+  ];
+  assert.equal(calculateUsedCardLimit({ movements, payments, paidPeriods: ["2026-08"] }), 30.22);
+  // A credit left on one invoice does not free the limit used by another.
+  assert.equal(
+    calculateUsedCardLimit({
+      movements: [...movements, { period: "2026-11", amount: 50 }],
+      payments,
+      paidPeriods: ["2026-08"],
+    }),
+    30.22,
+  );
+});
+
+test("a purchase may use the whole available limit and not a cent more", () => {
+  assert.equal(exceedsCardLimit({ limit: 0.42, used: 0.22, amount: 0.2 }), false);
+  assert.equal(exceedsCardLimit({ limit: 100, used: 40, amount: 60 }), false);
+  assert.equal(exceedsCardLimit({ limit: 100, used: 40, amount: 60.01 }), true);
 });
 
 test("card cycle spending groups net movements by purchase day across month boundaries", () => {
