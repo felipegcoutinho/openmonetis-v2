@@ -44,27 +44,6 @@ export const dashboardWidgetIds = [
   "notes",
 ] as const;
 
-const previousDefaultDashboardWidgetOrder = [
-  "accounts",
-  "invoices",
-  "bills",
-  "payment-status",
-  "inbox",
-  "external-expenses",
-  "income-expense-balance",
-  "budgets",
-  "category-trends",
-  "expense-categories",
-  "income-categories",
-  "category-transactions",
-  "people",
-  "payment-conditions",
-  "payment-methods",
-  "installments",
-  "recurring-expenses",
-  "notes",
-] as const;
-
 export type DashboardWidgetId = (typeof dashboardWidgetIds)[number];
 
 export type DashboardWidgetPreferences = {
@@ -88,70 +67,9 @@ export function normalizeDashboardWidgetPreferences(
 ): DashboardWidgetPreferences {
   if (!preferences) return createDefaultDashboardWidgetPreferences();
 
-  const savedOrder = preferences.order.filter((widgetId) => widgetId !== "attention");
-  const recentDefaultOrder = [
-    "accounts",
-    "payment-status",
-    "invoices",
-    "bills",
-    ...layoutWidgetIds.slice(4),
-  ];
-  const previousWidgetIds = layoutWidgetIds.filter((id) => id !== "goals");
-  const previousBeforeBudgetRuleWidgetIds = layoutWidgetIds.filter((id) => id !== "budget-rule");
-  const previousBeforeBothWidgetIds = layoutWidgetIds.filter(
-    (id) => id !== "goals" && id !== "budget-rule",
+  const order = uniqueDashboardWidgetIds(
+    preferences.order.filter((widgetId) => widgetId !== "attention"),
   );
-  const previousRecentDefaultOrder = [
-    "accounts",
-    "payment-status",
-    "invoices",
-    "bills",
-    ...previousWidgetIds.slice(4),
-  ];
-  const previousBeforeBudgetRuleRecentDefaultOrder = [
-    "accounts",
-    "payment-status",
-    "invoices",
-    "bills",
-    ...previousBeforeBudgetRuleWidgetIds.slice(4),
-  ];
-  const migratedPreferenceOrder = savedOrder.map(
-    (widgetId) => legacyDashboardWidgetIds[widgetId] ?? widgetId,
-  );
-  const wasPreviousDefaultOrder =
-    savedOrder.length === previousDefaultDashboardWidgetOrder.length &&
-    savedOrder.every((id, index) => id === previousDefaultDashboardWidgetOrder[index]);
-  const wasRecentDefaultOrder =
-    matchesWidgetOrder(migratedPreferenceOrder, recentDefaultOrder) ||
-    matchesWidgetOrder(migratedPreferenceOrder, previousRecentDefaultOrder) ||
-    matchesWidgetOrder(migratedPreferenceOrder, previousBeforeBudgetRuleRecentDefaultOrder);
-  const wasCanonicalDefaultOrder =
-    matchesWidgetOrder(savedOrder, layoutWidgetIds) ||
-    matchesWidgetOrder(savedOrder, previousWidgetIds) ||
-    matchesWidgetOrder(savedOrder, previousBeforeBudgetRuleWidgetIds) ||
-    matchesWidgetOrder(savedOrder, previousBeforeBothWidgetIds);
-  const uxFirst = ["payment-status", "inbox", "bills", "invoices"];
-  const uxDefaultOrder = [...uxFirst, ...layoutWidgetIds.filter((id) => !uxFirst.includes(id))];
-  const previousUxDefaultOrder = [
-    ...uxFirst,
-    ...previousWidgetIds.filter((id) => !uxFirst.includes(id)),
-  ];
-  const previousBeforeBudgetRuleUxDefaultOrder = [
-    ...uxFirst,
-    ...previousBeforeBudgetRuleWidgetIds.filter((id) => !uxFirst.includes(id)),
-  ];
-  const wasUxDefaultOrder =
-    matchesWidgetOrder(savedOrder, uxDefaultOrder) ||
-    matchesWidgetOrder(savedOrder, previousUxDefaultOrder) ||
-    matchesWidgetOrder(savedOrder, previousBeforeBudgetRuleUxDefaultOrder);
-  const wasDefaultOrder =
-    wasPreviousDefaultOrder ||
-    wasRecentDefaultOrder ||
-    wasCanonicalDefaultOrder ||
-    wasUxDefaultOrder;
-  const order = wasDefaultOrder
-    ? createDefaultDashboardWidgetPreferences().order
-    : uniqueDashboardWidgetIds(savedOrder);
   if (!order.includes("goals")) {
     const budgetsIndex = order.indexOf("budgets");
     order.splice(budgetsIndex < 0 ? order.length : budgetsIndex + 1, 0, "goals");
@@ -165,10 +83,6 @@ export function normalizeDashboardWidgetPreferences(
     order,
     hidden: uniqueDashboardWidgetIds(preferences.hidden),
   };
-}
-
-function matchesWidgetOrder(order: readonly string[], expected: readonly string[]) {
-  return order.length === expected.length && order.every((id, index) => id === expected[index]);
 }
 
 function uniqueDashboardWidgetIds(widgetIds: string[]): DashboardWidgetId[] {

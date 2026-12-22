@@ -21,6 +21,9 @@ urgentes ordenadas por gravidade.
   - O identificador legado `external-expenses` é normalizado automaticamente para
     `person-settlements`, e widgets novos adicionados pelo sistema são inseridos automaticamente em
     ordens já salvas.
+  - A ordem salva é mantida como foi escolhida, mesmo que coincida com um padrão antigo. Layouts que
+    ainda usavam um padrão antigo passaram para o atual uma única vez, na migration
+    `0050_dashboard_legacy_layouts`.
   - `DELETE /dashboard/preferences` remove a personalização e restaura o layout padrão.
 
 ## Ações rápidas

@@ -37,11 +37,15 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - API: um token não desfaz mais a baixa de uma transferência ao editar o lançamento. `isSettled: false`
   em `PATCH /transactions/{id}` com token responde `403 api_token_operation_not_allowed`.
 - Compromissos futuros: juros, multas e pagamentos avulsos de dívidas entram nas contas avulsas.
+- Visão geral: mover Status de pagamento para antes de Faturas não é mais desfeito. Qualquer ordem
+  escolhida é mantida. Migration `0050_dashboard_legacy_layouts`.
 
 ### Notas de atualização
 
 - API: scripts que enviam `isSettled: false` em `PATCH /transactions/{id}` com token passam a receber
   `403`. Remova o campo; desfazer uma baixa continua só na interface.
+- Banco: a migration `0050_dashboard_legacy_layouts` só atualiza a ordem dos painéis que ainda usavam um
+  padrão antigo. Faça um backup antes de atualizar e acompanhe `docker compose logs migrator`.
 
 ## [0.25.0-beta.3] - 2026-12-19
 

@@ -4,6 +4,7 @@ import { getAttentionDueThroughDate } from "@openmonetis/domain/attention";
 import { calculateBudgetOverview, calculateBudgetSpending } from "@openmonetis/domain/budgets";
 import {
   createDefaultDashboardWidgetPreferences,
+  type DashboardWidgetPreferences,
   dashboardWidgetIds,
   normalizeDashboardWidgetPreferences,
 } from "@openmonetis/domain/dashboard";
@@ -429,10 +430,6 @@ test("dashboard upgrades only the old default order without hiding widgets", () 
     "recurring-expenses",
     "notes",
   ];
-  const result = normalizeDashboardWidgetPreferences({ order: previous, hidden: [] });
-  assert.deepEqual(result.order, createDefaultDashboardWidgetPreferences().order);
-  assert.equal(result.order.includes("person-settlements"), true);
-  assert.deepEqual(result.hidden, []);
   const custom = [...previous].reverse();
   const expectedCustom = custom.map((id) =>
     id === "external-expenses" ? "person-settlements" : id,
@@ -524,43 +521,37 @@ test("payment status counts admin recurring shares and preserves occurrence paym
   });
 });
 
-test("dashboard migrates the recent default order and retains hidden widgets", () => {
-  const defaults = createDefaultDashboardWidgetPreferences();
-  assert.deepEqual(defaults.order.slice(1, 5), ["accounts", "invoices", "bills", "payment-status"]);
-  const recent = [
-    "accounts",
-    "payment-status",
-    "invoices",
-    "bills",
-    ...dashboardWidgetIds.slice(5),
-  ];
-  assert.deepEqual(normalizeDashboardWidgetPreferences({ order: recent, hidden: ["notes"] }), {
-    order: defaults.order,
-    hidden: ["notes"],
-  });
-});
-
-test("dashboard restores the initial accounts, invoices and bills order without changing custom orders", () => {
-  const first = ["payment-status", "inbox", "bills", "invoices"];
-  const uxOrder = [...first, ...dashboardWidgetIds.filter((id) => !first.includes(id))];
-  assert.deepEqual(normalizeDashboardWidgetPreferences({ order: uxOrder, hidden: ["notes"] }), {
-    order: [...dashboardWidgetIds],
-    hidden: ["notes"],
-  });
-  const previousUxOrder = uxOrder.filter((id) => id !== "goals");
-  assert.deepEqual(
-    normalizeDashboardWidgetPreferences({ order: previousUxOrder, hidden: [] }).order,
-    [...dashboardWidgetIds],
-  );
-  const custom = [
+test("dashboard keeps a chosen order even when it matches an earlier default", async () => {
+  const layoutIds = dashboardWidgetIds.filter((id) => id !== "attention");
+  const startingWith = (first: string[]) => [
     "attention",
-    "notes",
-    ...dashboardWidgetIds.filter((id) => id !== "notes" && id !== "attention"),
+    ...first,
+    ...layoutIds.filter((id) => !first.includes(id)),
   ];
-  assert.deepEqual(
-    normalizeDashboardWidgetPreferences({ order: custom, hidden: [] }).order,
-    custom,
+  let saved: { order: string[]; hidden: string[] } | null = null;
+  const service = createDashboardService(
+    {
+      ...scenarioRepository(),
+      findWidgetPreferences: async () => saved,
+      saveWidgetPreferences: async (_userId, preferences) => {
+        saved = preferences;
+      },
+    },
+    { list: async () => [] },
   );
+
+  for (const first of [
+    ["accounts", "payment-status", "invoices", "bills"],
+    ["payment-status", "inbox", "bills", "invoices"],
+    ["notes"],
+  ]) {
+    const preferences = { order: startingWith(first), hidden: ["notes"] };
+    assert.deepEqual(
+      await service.updateWidgetPreferences(preferences as DashboardWidgetPreferences, userId),
+      preferences,
+    );
+    assert.deepEqual(await service.getWidgetPreferences(userId), preferences);
+  }
 });
 
 test("dashboard places the new goals widget after budgets in existing custom layouts", () => {

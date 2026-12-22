@@ -88,6 +88,86 @@ test("upgrading the previous release preserves financial data and incrementally 
             "select transaction_id, person_id, amount from transaction_splits order by person_id",
           )
         ).rows;
+        const currentLayout = [
+          "attention",
+          "accounts",
+          "invoices",
+          "bills",
+          "payment-status",
+          "recurring-expenses",
+          "installments",
+          "inbox",
+          "person-settlements",
+          "budgets",
+          "goals",
+          "budget-rule",
+          "commitments",
+          "income-expense-balance",
+          "expense-categories",
+          "category-trends",
+          "income-categories",
+          "category-transactions",
+          "people",
+          "payment-conditions",
+          "payment-methods",
+          "notes",
+        ];
+        const layoutIds = currentLayout.filter((id) => id !== "attention");
+        const startingWith = (first: string[], ...missing: string[]) =>
+          [...first, ...layoutIds.filter((id) => !first.includes(id))].filter(
+            (id) => !missing.includes(id),
+          );
+        const recentFirst = ["accounts", "payment-status", "invoices", "bills"];
+        const uxFirst = ["payment-status", "inbox", "bills", "invoices"];
+        const legacyLayouts = [
+          [
+            "accounts",
+            "invoices",
+            "bills",
+            "payment-status",
+            "inbox",
+            "external-expenses",
+            "income-expense-balance",
+            "budgets",
+            "category-trends",
+            "expense-categories",
+            "income-categories",
+            "category-transactions",
+            "people",
+            "payment-conditions",
+            "payment-methods",
+            "installments",
+            "recurring-expenses",
+            "notes",
+          ],
+          startingWith([], "budget-rule"),
+          startingWith([], "goals", "budget-rule"),
+          startingWith(recentFirst),
+          ["attention", ...startingWith(recentFirst)],
+          startingWith(recentFirst, "goals").map((id) =>
+            id === "person-settlements" ? "external-expenses" : id,
+          ),
+          startingWith(recentFirst, "budget-rule"),
+          startingWith(uxFirst),
+          startingWith(uxFirst, "goals"),
+          startingWith(uxFirst, "budget-rule"),
+        ];
+        const customLayouts = [startingWith(["notes"]), startingWith(["bills"], "goals"), []];
+        const savedLayouts = [...legacyLayouts, ...customLayouts].map((order) => ({
+          order,
+          userId: randomUUID(),
+        }));
+        for (const { order, userId } of savedLayouts) {
+          await pool.query('insert into "user" (id, name, email) values ($1, $2, $3)', [
+            userId,
+            "Layout",
+            `${userId}@example.test`,
+          ]);
+          await pool.query(
+            "insert into dashboard_preferences (user_id, widget_order, hidden_widgets) values ($1, $2, $3)",
+            [userId, JSON.stringify(order), JSON.stringify(["notes"])],
+          );
+        }
         await t.test(
           "migrations preserve monetary values, ownership and allocations without inventing historical settlement dates",
           async () => {
@@ -167,6 +247,22 @@ test("upgrading the previous release preserves financial data and incrementally 
             assert.equal(version.revision, 1);
             assert.deepEqual(version.calendar, calendar);
             assert.deepEqual(version.rules, [{ ...rules[0], target: "payable" }, rules[1]]);
+          },
+        );
+        await t.test(
+          "dashboard layouts equal to an earlier default move to the current one and custom ones stay",
+          async () => {
+            for (const [index, { order, userId }] of savedLayouts.entries()) {
+              const [saved] = (
+                await pool.query(
+                  "select widget_order, hidden_widgets from dashboard_preferences where user_id=$1",
+                  [userId],
+                )
+              ).rows;
+              const expected = index < legacyLayouts.length ? currentLayout : order;
+              assert.deepEqual(saved.widget_order, expected);
+              assert.deepEqual(saved.hidden_widgets, ["notes"]);
+            }
           },
         );
         await t.test(

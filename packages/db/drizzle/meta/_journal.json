@@ -351,6 +351,13 @@
       "when": 1797716071204,
       "tag": "0049_mcp_oauth",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1797964875598,
+      "tag": "0050_dashboard_legacy_layouts",
+      "breakpoints": true
     }
   ]
 }
