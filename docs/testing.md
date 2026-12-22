@@ -60,6 +60,7 @@ pnpm test:debts:integration
 pnpm test:transactions:integration
 pnpm test:financial-integrity:integration
 pnpm test:financial-distribution:integration
+pnpm test:reconciliation:integration
 pnpm test:connections:integration
 pnpm test:imports:integration
 pnpm test:inbox:integration
@@ -137,6 +138,28 @@ Os testes sem banco também verificam margens de rateio por pessoa e por parcela
 valores efetivos de receitas/despesas, limites de orçamento, estornos e projeções, mudança de mês
 no vencimento, histórico congelado e versões de séries recorrentes. Os testes de service usam
 repositórios controlados; a persistência e a atomicidade são verificadas na integração.
+
+## Reconciliação entre leituras
+
+`test:reconciliation:integration` monta seis meses de lançamentos pela API e refaz as contas direto
+das tabelas, em SQL próprio, sem usar o domain nem os repositories. Cada mês compara esse resultado
+com o que as telas e o MCP leem:
+
+- receitas, despesas e resultado do dashboard e do MCP (parte da pessoa administradora);
+- despesas por categoria e por pessoa;
+- Extrato e busca do MCP, por pessoa e tipo;
+- saldo de cada conta e saldo total, e o extrato da conta explicando a variação do saldo no mês;
+- parte de cada pessoa na fatura;
+- valor, pago e restante das faturas em `/invoices`, `/cards` e nas ferramentas do MCP.
+
+O cenário mistura parcelas, recorrências no dia 31 e no cartão, divisão entre pessoas, compra no dia
+do fechamento, estornos, ajuste de fatura, boleto comprado em um ano e pago no outro, pagamento
+parcial de fatura, transferências e conta fora do saldo. Alguns totais também são conferidos com
+valores calculados à mão.
+
+Ao mudar uma regra contábil, atualize o SQL da suíte à parte: ele repete a regra de propósito, para
+que um erro no domain não apareça igual nos dois lados. Ficam de fora o saldo previsto, dívidas,
+acertos entre pessoas, a regra 50/30/20 e recorrências que não sejam mensais.
 
 ## Storage local
 

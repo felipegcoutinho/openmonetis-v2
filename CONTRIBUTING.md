@@ -88,6 +88,7 @@ suítes relacionadas à mudança, além dos comandos acima. A CI executa as inte
 | Transações e segurança HTTP | `pnpm test:transactions:integration` | API montada com sessões reais, bloqueio de acesso anônimo, isolamento entre usuários, transferências, estornos e concorrência. |
 | Integridade financeira | `pnpm test:financial-integrity:integration` | Baixas e rateios, lotes atômicos, parcelas, recorrências, exportações e permissões de faturas e orçamentos. |
 | Distribuição financeira | `pnpm test:financial-distribution:integration` | Recortes por pessoa, rateios, baixas, previsões, contas fora do saldo e isolamento entre usuários. |
+| Reconciliação | `pnpm test:reconciliation:integration` | Extrato, dashboard, faturas, contas e MCP comparados com as contas refeitas em SQL direto das tabelas. |
 
 As suítes adicionais de conexões, importação, caixa de entrada (`inbox`), ajustes, ownership,
 migrations e storage estão listadas em [docs/testing.md](docs/testing.md). Para executar todas, use
