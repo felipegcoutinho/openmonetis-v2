@@ -150,6 +150,53 @@ test("personal API tokens reach only the listed operations, within their permiss
         assert.equal((await listLateCharges()).length, 0);
       });
 
+      await t.test("a write token cannot undo a paid transfer by editing it", async () => {
+        const [source, destination] = [await api.account(owner), await api.account(owner)];
+        await api.data(
+          await api.request("/transactions", owner, "POST", {
+            type: "income",
+            paymentMethod: "pix",
+            name: "Transfer funds",
+            amount: 1000,
+            purchaseDate: "2020-01-10",
+            personId: owner.personId,
+            categoryId: owner.incomeCategoryId,
+            accountId: source.id,
+            isSettled: true,
+          }),
+          201,
+        );
+        const transfer = await api.data<TransactionOutput>(
+          await api.request("/transactions", owner, "POST", {
+            type: "transfer",
+            paymentMethod: "bank_transfer",
+            name: "Paid transfer",
+            amount: 1000,
+            purchaseDate: "2020-01-11",
+            personId: owner.personId,
+            sourceAccountId: source.id,
+            destinationAccountId: destination.id,
+            isSettled: true,
+          }),
+          201,
+        );
+        const path = `/transactions/${transfer.recordId}`;
+        await api.error(
+          await requestWithToken(writer.token, path, "PATCH", { isSettled: false }),
+          403,
+          "api_token_operation_not_allowed",
+        );
+        const isSettled = async () =>
+          (await api.data<TransactionOutput>(await api.request(path, owner))).isSettled;
+        assert.equal(await isSettled(), true);
+
+        await api.data(
+          await requestWithToken(writer.token, path, "PATCH", { name: "Renamed", isSettled: true }),
+        );
+        await api.data(await api.request(path, owner, "PATCH", { isSettled: false }));
+        assert.equal(await isSettled(), false);
+      });
+
       await t.test("a write token cannot undo a recurring settlement", async () => {
         await api.error(
           await requestWithToken(

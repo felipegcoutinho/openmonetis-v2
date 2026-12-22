@@ -68,7 +68,8 @@ Claude e ChatGPT dispensam o token: conectam-se por [OAuth](mcp.md#conexões-oau
 
 Nenhum token exclui registros, desfaz baixas, reabre faturas, desfaz movimentos de dívidas nem pausa,
 pula ou encerra recorrências. A mudança de valor de um orçamento recorrente também fica fechada, porque
-descarta os ajustes dos meses seguintes. Essas operações continuam na interface.
+descarta os ajustes dos meses seguintes. Essas operações continuam na interface. Por isso, editar um
+lançamento com `isSettled: false` é recusado, mesmo que ele já esteja pendente.
 
 Editar substitui os valores atuais, inclusive etiquetas e divisões, e pode arquivar ou inativar
 cadastros e mudar o prazo final de uma recorrência. Lançamentos divididos com uma pessoa conectada continuam sincronizados com a conta dela.

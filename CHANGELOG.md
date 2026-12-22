@@ -34,6 +34,13 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   texto.
 - Assistente de IA: o nome do aplicativo conectado não fica mais com espaços duplicados quando contém
   caracteres invisíveis.
+- API: um token não desfaz mais a baixa de uma transferência ao editar o lançamento. `isSettled: false`
+  em `PATCH /transactions/{id}` com token responde `403 api_token_operation_not_allowed`.
+
+### Notas de atualização
+
+- API: scripts que enviam `isSettled: false` em `PATCH /transactions/{id}` com token passam a receber
+  `403`. Remova o campo; desfazer uma baixa continua só na interface.
 
 ## [0.25.0-beta.3] - 2026-12-19
 

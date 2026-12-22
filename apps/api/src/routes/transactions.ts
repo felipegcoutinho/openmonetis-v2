@@ -937,6 +937,9 @@ export function createTransactionsRoute(
       const { id } = c.req.valid("param");
       const { scope } = c.req.valid("query");
       const body = c.req.valid("json");
+      if (body.isSettled === false && c.get("usesApiToken")) {
+        throw forbidden("API tokens cannot undo settlements", "api_token_operation_not_allowed");
+      }
       const transaction = await updateTransaction(id, c.get("userId"), body, scope);
 
       return c.json(ok(transaction), 200);
