@@ -306,6 +306,64 @@ for (const [field, code] of [
   });
 }
 
+for (const [label, input, expected] of [
+  ["the purchase date when no payment date is given", {}, "2026-09-01"],
+  ["the payment date when it is given", { settledDate: "2026-09-04" }, "2026-09-04"],
+  ["today when the purchase date is still ahead", { purchaseDate: "2999-01-01" }, "today"],
+] as const) {
+  test(`creating a paid transaction settles it on ${label}`, async () => {
+    const f = copyFixture();
+    await f.service.createTransaction({
+      ...regularInput(),
+      purchaseDate: "2026-09-01",
+      isSettled: true,
+      ...input,
+      userId,
+    });
+    const settledDate = f.writes[0]?.[0][0]?.settledDate?.toISOString().slice(0, 10);
+    assert.equal(settledDate, expected === "today" ? getCurrentDateInBrazil() : expected);
+  });
+}
+
+for (const [label, input, expected] of [
+  [
+    "the due date of the first tracked one",
+    { startInstallment: 5, dueDate: "2026-02-10" },
+    "2026-02-10",
+  ],
+  ["the month of the first tracked one without a due date", { startInstallment: 3 }, "2025-12-31"],
+  ["the payment date when it is given", { settledDate: "2026-01-04" }, "2026-01-04"],
+  ["today when the due date is still ahead", { dueDate: "2999-01-01" }, "today"],
+] as const) {
+  test(`creating paid installments settles only the first on ${label}`, async () => {
+    const f = copyFixture();
+    const settledDates: Array<string | null> = [];
+    Object.assign(f.dependencies, {
+      insertInstallmentSeriesWithTransactions: async (
+        ...[, records]: Parameters<
+          TransactionsServiceDependencies["insertInstallmentSeriesWithTransactions"]
+        >
+      ) => {
+        settledDates.push(
+          ...records.map((record) => record.settledDate?.toISOString().slice(0, 10) ?? null),
+        );
+        return records.map((record) => ({ ...f.source, ...record }));
+      },
+    });
+    await f.service.createTransaction({
+      ...regularInput({ condition: "installment", installmentCount: 6 }),
+      purchaseDate: "2025-10-31",
+      isSettled: true,
+      ...input,
+      userId,
+    });
+    const [first, ...others] = settledDates;
+    assert.equal(first, expected === "today" ? getCurrentDateInBrazil() : expected);
+    assert.ok(others.length > 0);
+    assert.ok(others.every((date) => date === null));
+  });
+}
+
 function importFixture() {
   const f = copyFixture();
   const batches: Parameters<TransactionsServiceDependencies["insertImportedTransactions"]>[] = [];

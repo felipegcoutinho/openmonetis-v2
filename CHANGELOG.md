@@ -45,13 +45,18 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Contas: o rendimento informado pelo saldo da conta real é calculado contra o saldo registrado até a
   data escolhida, e não mais contra o do fim do mês.
 - Metas: o saldo da conta vinculada conta boletos no mês da baixa, como a página da conta.
+- Lançamentos: criar um lançamento já pago, sem data da baixa, usa a data da compra em vez de hoje. Em
+  compras parceladas, usa a data da primeira parcela acompanhada.
+- Lançamentos: parcelas pendentes de uma compra criada como paga podem ser editadas. Antes, elas
+  recebiam a data da baixa da primeira. Migration `0051_pending_installment_settlement_dates`.
 
 ### Notas de atualização
 
 - API: scripts que enviam `isSettled: false` em `PATCH /transactions/{id}` com token passam a receber
   `403`. Remova o campo; desfazer uma baixa continua só na interface.
 - Banco: a migration `0050_dashboard_legacy_layouts` só atualiza a ordem dos painéis que ainda usavam um
-  padrão antigo. Faça um backup antes de atualizar e acompanhe `docker compose logs migrator`.
+  padrão antigo, e a `0051_pending_installment_settlement_dates` só limpa a data de baixa de parcelas
+  pendentes. Faça um backup antes de atualizar e acompanhe `docker compose logs migrator`.
 - Contas: se você compensou a falta de um boleto recebido com Ajustar saldo, exclua esse ajuste para não
   contar em dobro.
 

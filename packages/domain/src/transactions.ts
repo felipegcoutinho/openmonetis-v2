@@ -787,6 +787,22 @@ export function deriveTransactionPostingPeriod(input: {
   return input.period;
 }
 
+/**
+ * Payment date of an entry recorded as already paid without one, never ahead of today: the purchase,
+ * or, for installments, when the first tracked one was due.
+ */
+export function deriveInitialSettlementDate(input: {
+  purchaseDate: string;
+  today: string;
+  installment?: { startInstallment: number; dueDate?: string | null };
+}) {
+  const date = input.installment
+    ? (input.installment.dueDate ??
+      addMonthsToDate(input.purchaseDate, input.installment.startInstallment - 1))
+    : input.purchaseDate;
+  return date < input.today ? date : input.today;
+}
+
 export function deriveTransactionPostingDate(input: {
   paymentMethod: PaymentMethod | null;
   purchaseDate: string;

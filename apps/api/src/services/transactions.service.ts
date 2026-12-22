@@ -57,6 +57,7 @@ import {
   canAssignBulkCategory,
   canDeleteTransactionOrigin,
   deriveImportedPeriod,
+  deriveInitialSettlementDate,
   deriveTransactionPeriod,
   deriveTransactionPostingDate,
   deriveTransactionPostingPeriod,
@@ -857,7 +858,18 @@ export function createTransactionsService(
       boletoPaymentDate: data.boletoPaymentDate ? toDate(data.boletoPaymentDate) : null,
       settledDate:
         !isCreditCard && !isTransfer && data.condition !== "recurring" && data.isSettled
-          ? toDate(data.settledDate ?? data.boletoPaymentDate ?? getCurrentDateInBrazil())
+          ? toDate(
+              data.settledDate ??
+                data.boletoPaymentDate ??
+                deriveInitialSettlementDate({
+                  purchaseDate: data.purchaseDate,
+                  today: getCurrentDateInBrazil(),
+                  installment:
+                    data.condition === "installment"
+                      ? { startInstallment: data.startInstallment ?? 1, dueDate: data.dueDate }
+                      : undefined,
+                }),
+            )
           : null,
       transferId: null,
       recurringRuleId: null,
@@ -1681,6 +1693,7 @@ export function createTransactionsService(
         currentInstallment: installment.currentInstallment,
         seriesId,
         isSettled: installment.isSettled,
+        settledDate: installment.isSettled ? base.settledDate : null,
         frozenDueDate: installment.isSettled ? base.frozenDueDate : null,
       }));
       const splitShares = data.splitShares ?? [];

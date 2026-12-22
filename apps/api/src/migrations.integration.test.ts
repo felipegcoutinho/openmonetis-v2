@@ -216,6 +216,30 @@ test("upgrading the previous release preserves financial data and incrementally 
             );
           },
         );
+        const installments = [
+          { id: randomUUID(), number: 1, isSettled: true, expected: "2020-01-10" },
+          { id: randomUUID(), number: 2, isSettled: false, expected: null },
+        ];
+        const installmentSeriesId = randomUUID();
+        await pool.query(
+          "insert into installment_series (id, user_id, total_installments, tracked_from_installment, original_amount) values ($1, $2, 2, 1, 10)",
+          [installmentSeriesId, ids.user],
+        );
+        for (const { id, number, isSettled } of installments) {
+          await pool.query(
+            "insert into transactions (id, user_id, person_id, type, condition, payment_method, name, amount, purchase_date, period, account_id, category_id, installment_count, current_installment, is_settled, settled_date, series_id) values ($1, $2, $3, 'expense', 'installment', 'pix', 'Legacy installment', -5, '2020-01-10', '2020-01', $4, $5, 2, $6, $7, '2020-01-10', $8)",
+            [
+              id,
+              ids.user,
+              ids.admin,
+              ids.account,
+              ids.category,
+              number,
+              isSettled,
+              installmentSeriesId,
+            ],
+          );
+        }
         await t.test(
           "payable-target migration preserves calendar, selection, order and revision history",
           async () => {
@@ -247,6 +271,27 @@ test("upgrading the previous release preserves financial data and incrementally 
             assert.equal(version.revision, 1);
             assert.deepEqual(version.calendar, calendar);
             assert.deepEqual(version.rules, [{ ...rules[0], target: "payable" }, rules[1]]);
+          },
+        );
+        await t.test(
+          "pending installments lose the settlement date and paid ones keep it",
+          async () => {
+            for (const { id, isSettled, expected } of installments) {
+              const [saved] = (
+                await pool.query(
+                  "select amount, is_settled, settled_date::text from transactions where id=$1",
+                  [id],
+                )
+              ).rows;
+              assert.deepEqual(saved, {
+                amount: "-5.00",
+                is_settled: isSettled,
+                settled_date: expected,
+              });
+            }
+            await pool.query("delete from transactions where id = any($1)", [
+              installments.map(({ id }) => id),
+            ]);
           },
         );
         await t.test(

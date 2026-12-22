@@ -15,7 +15,7 @@ valores previsto e efetivo, e a lista indica “Valor ajustado” quando são di
 | `amount` | Valor previsto do lançamento. |
 | `isSettled` | Confirma ou desfaz a baixa. |
 | `settledAmount` | Valor efetivo opcional, positivo e decimal, com até duas casas; quando omitido na confirmação, usa o previsto. |
-| `settledDate` | Data efetiva opcional, sem datas futuras; quando omitida na confirmação, usa o dia atual no Brasil. |
+| `settledDate` | Data efetiva opcional, sem datas futuras; quando omitida na confirmação, usa o dia atual no Brasil; ao criar um lançamento já pago, usa a data da compra ou, em compras parceladas, a da primeira parcela acompanhada (`dueDate` ou, sem ele, o mês dela contado da compra), sempre limitada a hoje. |
 | `accountId` | Conta da baixa, opcional; quando informada, precisa pertencer ao usuário e estar disponível. |
 
 `PATCH /transactions/settlement` recebe `ids` e os campos de baixa. Para uma ocorrência recorrente,
