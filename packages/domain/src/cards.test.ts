@@ -521,6 +521,34 @@ test("card invoice summary reports paid and remaining amounts of the period", ()
   assert.equal(paid.remainingAmount, 0);
 });
 
+test("an invoice is paid once its payments cover what is left after a refund", () => {
+  const statusWith = (refund: number, paid: number) =>
+    calculateCardInvoiceSummary({
+      period: "2026-10",
+      limit: 1000,
+      closingDay: 5,
+      dueDay: 10,
+      today: "2026-10-20",
+      paymentStatus: "pending",
+      paidPeriods: [],
+      movements: [
+        { period: "2026-10", amount: -120 },
+        { period: "2026-10", amount: refund },
+        { period: "2026-11", amount: -50 },
+      ],
+      payments: [
+        { period: "2026-10", amount: paid },
+        { period: "2026-09", amount: 500 },
+      ],
+    }).status;
+
+  assert.equal(statusWith(19.99, 100), "overdue");
+  assert.equal(statusWith(20, 100), "paid");
+  assert.equal(statusWith(30, 100), "paid");
+  assert.equal(statusWith(120, 100), "paid");
+  assert.equal(statusWith(120, 0), "closed");
+});
+
 test("an invoice with nothing to pay closes but is never overdue", () => {
   const input = {
     period: "2026-10",

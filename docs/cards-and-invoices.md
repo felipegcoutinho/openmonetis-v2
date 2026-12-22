@@ -65,6 +65,10 @@ As regras de pagamento e ajuste ficam em `packages/domain/src/invoices.ts`:
 - **Quitação e concorrência:** o pagamento usa `pg_advisory_xact_lock` por `(userId, cardId, period)`
   e confere o total pago esperado (`409 invoice_payment_conflict`). Quando o saldo restante chega a
   zero, a fatura é marcada como `paid` e congela suas datas efetivas.
+- **Quitação por estorno:** uma fatura com pagamentos que cobrem o valor atual é lida como paga no
+  cartão, no painel e no relatório de parcelas, mesmo gravada como `pending` (`isInvoiceCovered` e
+  `cardsService.listCoveredInvoices`, com as recorrências). Nada é gravado: excluir o estorno ou
+  lançar outra compra devolve a fatura ao estado anterior, e ela continua aceitando estornos.
 - **Desfazer e reabrir:** `DELETE /invoices/{cardId}/{period}/payments/{paymentId}` desfaz um
   pagamento individual e seu lançamento de conta, voltando a fatura para `pending`.
   `POST /invoices/{cardId}/{period}/reopen` estorna todos os pagamentos da fatura de uma vez.

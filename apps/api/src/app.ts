@@ -247,7 +247,7 @@ const categoriesRoute = createCategoriesRoute(categoriesService);
 const categoryTrendsService = createCategoryTrendsService(categoryTrendsRepository);
 const categoryTrendsRoute = createCategoryTrendsRoute(categoryTrendsService);
 const installmentsRoute = createInstallmentsRoute(
-  createInstallmentsService(installmentsRepository),
+  createInstallmentsService(installmentsRepository, undefined, undefined, cardsService),
 );
 const invoicesService = createInvoicesService(
   invoicesRepository,
@@ -430,14 +430,19 @@ const inboxService = createInboxService(inboxRepository, {
   rulesRepository: inboxRulesRepository,
 });
 const inboxRoute = createInboxRoute(inboxService, { idempotency: idempotencyService });
-const dashboardService = createDashboardService(dashboardRepository, accountsService, {
-  bills: billsService,
-  budgets: budgetsService,
-  inbox: inboxService,
-  invoices: invoicesService,
-  notes: notesService,
-  preferences: preferencesService,
-});
+const dashboardService = createDashboardService(
+  dashboardRepository,
+  accountsService,
+  {
+    bills: billsService,
+    budgets: budgetsService,
+    inbox: inboxService,
+    invoices: invoicesService,
+    notes: notesService,
+    preferences: preferencesService,
+  },
+  cardsService,
+);
 const dashboardRoute = createDashboardRoute(dashboardService);
 const aiProvidersService = createAiProvidersService(aiProvidersRepository, aiServiceGateway);
 const aiProvidersRoute = createAiProvidersRoute(aiProvidersService);

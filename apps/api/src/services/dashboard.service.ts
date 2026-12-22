@@ -56,6 +56,7 @@ import type {
   DashboardWidgetPreferencesInput,
   DashboardWidgetPreferencesOutput,
 } from "@openmonetis/validators/dashboard";
+import { type CoveredInvoicesReader, emptyCoveredInvoicesReader } from "./cards.service";
 
 export type DashboardTransactionRecord = SettlementAwareRule & {
   id: string;
@@ -542,6 +543,22 @@ function buildPrimaryPersonMetricEntries(
   });
 }
 
+function settlePaidInvoicePurchases(
+  transactions: DashboardTransactionRecord[],
+  invoiceStatuses: Array<{ cardId: string; isPaid: boolean; period: string }>,
+) {
+  const paidInvoices = new Set(
+    invoiceStatuses
+      .filter((invoice) => invoice.isPaid)
+      .map((invoice) => `${invoice.cardId}:${invoice.period}`),
+  );
+  return transactions.map((transaction) =>
+    paidInvoices.has(`${transaction.cardId}:${transaction.period}`)
+      ? { ...transaction, isSettled: true }
+      : transaction,
+  );
+}
+
 function totalAccountBalance(accounts: AccountOutput[]) {
   return (
     accounts.reduce(
@@ -558,7 +575,20 @@ export function createDashboardService(
   repository: DashboardRepository,
   accountsReader: DashboardAccountsReader,
   attentionSources?: DashboardAttentionSources,
+  coveredInvoices: CoveredInvoicesReader = emptyCoveredInvoicesReader,
 ) {
+  async function listInvoiceStatuses(period: string, userId: string) {
+    const [statuses, invoices] = await Promise.all([
+      repository.listInvoiceStatuses(userId, period),
+      coveredInvoices.listCoveredInvoices(userId),
+    ]);
+    const covered = new Set(invoices.map((invoice) => `${invoice.cardId}:${invoice.period}`));
+    return statuses.map((status) => ({
+      ...status,
+      isPaid: status.isPaid || covered.has(`${status.cardId}:${status.period}`),
+    }));
+  }
+
   return {
     async getAttention(period: string, userId: string): Promise<DashboardAttentionOutput> {
       if (!attentionSources) throw new Error("Dashboard attention sources are not configured");
@@ -700,7 +730,20 @@ export function createDashboardService(
           return request;
         },
       };
-      const snapshotService = createDashboardService(sharedRepository, sharedAccountsReader);
+      let coveredInvoicesPromise:
+        | ReturnType<CoveredInvoicesReader["listCoveredInvoices"]>
+        | undefined;
+      const snapshotService = createDashboardService(
+        sharedRepository,
+        sharedAccountsReader,
+        undefined,
+        {
+          listCoveredInvoices() {
+            coveredInvoicesPromise ??= coveredInvoices.listCoveredInvoices(userId);
+            return coveredInvoicesPromise;
+          },
+        },
+      );
 
       const [
         metrics,
@@ -746,7 +789,7 @@ export function createDashboardService(
         repository.listTransactionsThroughPeriod(userId, period),
         repository.listRecurringRules(userId, getPeriodEndDate(period)),
         repository.listRecurringOccurrenceStates(userId, getPeriodEndDate(period)),
-        repository.listInvoiceStatuses(userId, period),
+        listInvoiceStatuses(period, userId),
         repository.listAdminInvoicePaymentAllocations(userId, period),
         repository.listPendingDebtAgreementInstallments?.(userId, period) ?? Promise.resolve([]),
         accountsReader.list(userId, period),
@@ -772,7 +815,7 @@ export function createDashboardService(
       const entries = [
         ...applyInvoicePaymentsToDashboardForecast(
           buildPrimaryPersonMetricEntries([
-            ...transactions,
+            ...settlePaidInvoicePurchases(transactions, invoiceStatuses),
             ...expandRecurringRules(
               recurringRules,
               period,
@@ -842,11 +885,11 @@ export function createDashboardService(
         repository.listTransactionsThroughPeriod(userId, period, period),
         repository.listRecurringRules(userId, end),
         repository.listRecurringOccurrenceStates(userId, end),
-        repository.listInvoiceStatuses(userId, period),
+        listInvoiceStatuses(period, userId),
         repository.listPendingDebtAgreementInstallments?.(userId, period) ?? Promise.resolve([]),
       ]);
       const entries: DashboardPaymentStatusEntry[] = [
-        ...transactions.map((transaction) => ({
+        ...settlePaidInvoicePurchases(transactions, invoiceStatuses).map((transaction) => ({
           adminAmount: transaction.adminAmount === null ? null : Number(transaction.adminAmount),
           isSettled: transaction.isSettled,
           origin: transaction.origin,

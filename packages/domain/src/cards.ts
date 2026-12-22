@@ -297,8 +297,11 @@ export function calculateCardInvoiceSummary(input: {
 
   const amountCents = Math.max(0, invoiceCentsByPeriod.get(input.period) ?? 0);
   const paidAmountCents = paymentCentsByPeriod.get(input.period) ?? 0;
+  const paymentStatus = isInvoiceCovered(amountCents, paidAmountCents)
+    ? "paid"
+    : input.paymentStatus;
   const remainingAmountCents =
-    input.paymentStatus === "paid" ? 0 : Math.max(0, amountCents - paidAmountCents);
+    paymentStatus === "paid" ? 0 : Math.max(0, amountCents - paidAmountCents);
   const usedLimitCents = toCents(calculateUsedCardLimit(input));
   const limitCents = toCents(input.limit);
   const availableLimitCents = Math.max(0, limitCents - usedLimitCents);
@@ -342,7 +345,7 @@ export function calculateCardInvoiceSummary(input: {
     remainingAmount: fromCents(remainingAmountCents),
     status: resolveInvoiceStatus({
       amountCents,
-      paymentStatus: input.paymentStatus,
+      paymentStatus,
       today: input.today,
       closingDate,
       dueDate,
@@ -359,6 +362,24 @@ export function calculateCardInvoiceSummary(input: {
     availableLimit: fromCents(availableLimitCents),
     usagePercentage: limitCents > 0 ? Math.round((usedLimitCents / limitCents) * 10_000) / 100 : 0,
   };
+}
+
+/** Periods whose payments already cover the invoice, as when a refund comes after a payment. */
+export function listCoveredInvoicePeriods(input: {
+  movements: CardInvoiceMovement[];
+  payments: CardInvoiceMovement[];
+}) {
+  const invoiceCentsByPeriod = sumInvoiceCentsByPeriod(input.movements);
+  const paidCentsByPeriod = sumPaidCentsByPeriod(input.payments);
+  return [...paidCentsByPeriod]
+    .filter(([period, paidCents]) =>
+      isInvoiceCovered(invoiceCentsByPeriod.get(period) ?? 0, paidCents),
+    )
+    .map(([period]) => period);
+}
+
+function isInvoiceCovered(amountCents: number, paidCents: number) {
+  return paidCents > 0 && paidCents >= amountCents;
 }
 
 function sumPaidCentsByPeriod(payments: CardInvoiceMovement[]) {

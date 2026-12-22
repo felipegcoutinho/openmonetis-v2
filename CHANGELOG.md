@@ -22,6 +22,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Faturas: o pagamento vai até o que falta da fatura. Antes, com crédito de outra pessoa, era possível
   pagar a mais e reabrir uma fatura quitada.
 - Faturas: um estorno depois do seu pagamento não impede mais que as outras pessoas paguem o restante.
+- Faturas: quando um estorno cobre o que faltava, a fatura aparece como paga também no cartão, no
+  painel e no relatório de parcelas. O valor previsto do painel deixa de somar esse estorno.
 
 ## [0.25.0-beta.3] - 2026-12-19
 

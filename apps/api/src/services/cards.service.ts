@@ -9,6 +9,7 @@ import {
   compareCardCycleSpending,
   compareCardCycleSpendingByPerson,
   createCardDraft,
+  listCoveredInvoicePeriods,
   resolveCardClosingRule,
 } from "@openmonetis/domain/cards";
 import {
@@ -356,6 +357,44 @@ export function createCardsService(
       };
     },
 
+    /** Invoices stored as pending whose payments already cover them, recurring purchases included. */
+    async listCoveredInvoices(userId: string) {
+      const [states, allPayments] = await Promise.all([
+        repository.listInvoiceStatesByUser(userId),
+        repository.listInvoicePaymentsByUser(userId),
+      ]);
+      const paidInvoices = new Set(
+        states
+          .filter((state) => state.paymentStatus === "paid")
+          .map((state) => `${state.cardId}:${state.period}`),
+      );
+      const payments = allPayments.filter(
+        (payment) => !paidInvoices.has(`${payment.cardId}:${payment.period}`),
+      );
+      const periods = [...new Set(payments.map((payment) => payment.period))].sort();
+      const lastPeriod = periods.at(-1);
+      if (!lastPeriod) return [];
+
+      const [persistedMovements, recurringRules] = await Promise.all([
+        repository.listMovementsByUser(userId),
+        repository.listActiveRecurringRulesThroughPeriod(userId, getPeriodEndDate(lastPeriod)),
+      ]);
+      const movements = [
+        ...persistedMovements,
+        ...expandRecurringInvoiceMovements(recurringRules, periods),
+      ];
+      const toInvoiceMovement = (item: { period: string; amount: string }) => ({
+        period: item.period,
+        amount: Number(item.amount),
+      });
+      return [...new Set(payments.map((payment) => payment.cardId))].flatMap((cardId) =>
+        listCoveredInvoicePeriods({
+          movements: movements.filter((item) => item.cardId === cardId).map(toInvoiceMovement),
+          payments: payments.filter((item) => item.cardId === cardId).map(toInvoiceMovement),
+        }).map((period) => ({ cardId, period })),
+      );
+    },
+
     async quoteInvoicePeriod(id: string, userId: string, purchaseDate: string) {
       const card = await repository.findByIdForUser(id, userId);
       if (!card) throw notFound("Card not found", "card_not_found");
@@ -502,3 +541,12 @@ function expandRecurringInvoiceMovements(
     ),
   );
 }
+
+export type CoveredInvoicesReader = Pick<
+  ReturnType<typeof createCardsService>,
+  "listCoveredInvoices"
+>;
+
+export const emptyCoveredInvoicesReader: CoveredInvoicesReader = {
+  listCoveredInvoices: async () => [],
+};

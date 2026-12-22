@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import type { DashboardSnapshotOutput } from "@openmonetis/validators/dashboard";
+import type { InstallmentsReportOutput } from "@openmonetis/validators/installments";
 import type { DashboardInvoicesOutput } from "@openmonetis/validators/invoices";
 import type { TransactionOutput } from "@openmonetis/validators/transactions";
 import { createTestApiClient } from "./test-support/api-client";
@@ -593,6 +595,110 @@ test("financial mutations preserve cents, occurrence history and ownership", {
         );
       },
     );
+
+    await t.test("an invoice covered by a refund reads as paid until it owes again", async () => {
+      const identity = await api.register();
+      const account = await api.account(identity);
+      const guest = await api.data<{ id: string }>(
+        await api.request("/people", identity, "POST", { name: "Guest" }),
+        201,
+      );
+      const card = await api.data<{ id: string }>(
+        await api.request("/cards", identity, "POST", {
+          accountId: account.id,
+          name: "Card",
+          brand: "visa",
+          closingDay: 20,
+          dueDay: 25,
+          limit: 1000,
+        }),
+        201,
+      );
+      const onCard = {
+        paymentMethod: "credit_card",
+        accountId: null,
+        cardId: card.id,
+        invoicePeriod: "2020-01",
+      };
+      const purchase = await api.expense(identity, {
+        ...onCard,
+        condition: "installment",
+        installmentCount: 2,
+        amount: 200,
+      });
+      await api.expense(identity, { ...onCard, personId: guest.id, amount: 20 });
+      await api.data(
+        await api.request(`/invoices/${card.id}/2020-01/payments`, identity, "POST", {
+          accountId: account.id,
+          paidAt: "2020-01-25",
+          allocations: [{ personId: identity.personId, amount: 100 }],
+        }),
+        201,
+      );
+      const refund = async (amount: number) =>
+        api.data<{ id: string }>(
+          await api.request(`/transactions/${purchase.id}/refunds`, identity, "POST", {
+            amount,
+            receivedAt: "2020-01-15",
+            invoicePeriod: "2020-01",
+          }),
+          201,
+        );
+      const read = async () => {
+        const cardOutput = await api.data<{
+          invoiceSummary: { status: string; remainingAmount: number };
+        }>(await api.request(`/cards/${card.id}?period=2020-01`, identity));
+        const dashboard = await api.data<DashboardSnapshotOutput>(
+          await api.request("/dashboard/snapshot?period=2020-01", identity),
+        );
+        const report = await api.data<InstallmentsReportOutput>(
+          await api.request("/reports/installments", identity),
+        );
+        return {
+          status: cardOutput.invoiceSummary.status,
+          remaining: cardOutput.invoiceSummary.remainingAmount,
+          pending: dashboard.paymentStatus.expenses.pending,
+          projected: dashboard.metrics.projected.current,
+          installments: report.groups[0]?.installments.map((item) => item.status),
+        };
+      };
+      const owing = {
+        status: "overdue",
+        remaining: 20,
+        pending: 100,
+        projected: -100,
+        installments: ["pending", "pending"],
+      };
+      const covered = {
+        status: "paid",
+        remaining: 0,
+        pending: 0,
+        projected: -100,
+        installments: ["paid", "pending"],
+      };
+
+      assert.deepEqual(await read(), owing);
+      const { id: refundId } = await refund(30);
+      assert.deepEqual(await read(), covered);
+      await api.data(await api.request(`/transactions/${refundId}`, identity, "DELETE"));
+      assert.deepEqual(await read(), owing);
+
+      await refund(20);
+      await refund(10);
+      assert.deepEqual(await read(), covered);
+      await api.expense(identity, {
+        ...onCard,
+        invoicePeriod: undefined,
+        condition: "recurring",
+        recurrenceFrequency: "monthly",
+        amount: 25,
+      });
+      const { status, remaining, installments } = await read();
+      assert.deepEqual(
+        { status, remaining, installments },
+        { status: "overdue", remaining: 15, installments: ["pending", "pending"] },
+      );
+    });
 
     await t.test(
       "copying a split expense preserves tags and responsibilities without changing the original",

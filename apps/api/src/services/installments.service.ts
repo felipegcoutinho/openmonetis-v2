@@ -32,6 +32,7 @@ import type {
   UndoInstallmentAnticipationOutput,
 } from "@openmonetis/validators/installments";
 import { badRequest, conflict, notFound } from "../utils/errors";
+import { type CoveredInvoicesReader, emptyCoveredInvoicesReader } from "./cards.service";
 
 type InstallmentQuoteRecord = {
   id: string;
@@ -127,7 +128,21 @@ export function createInstallmentsService(
   repository: InstallmentsRepository,
   getCurrentPeriod: () => string = getCurrentPeriodInBrazil,
   getToday: () => string = getCurrentDateInBrazil,
+  coveredInvoices: CoveredInvoicesReader = emptyCoveredInvoicesReader,
 ) {
+  async function listAdminInstallments(userId: string) {
+    const [rows, invoices] = await Promise.all([
+      repository.listForUser(userId, { personScope: "admin" }),
+      coveredInvoices.listCoveredInvoices(userId),
+    ]);
+    const covered = new Set(invoices.map((invoice) => `${invoice.cardId}:${invoice.period}`));
+    return rows.map((row) =>
+      covered.has(`${row.cardId}:${row.period}`)
+        ? { ...row, invoicePaymentStatus: "paid" as const }
+        : row,
+    );
+  }
+
   return {
     async simulatePurchase(
       userId: string,
@@ -171,7 +186,7 @@ export function createInstallmentsService(
       userId: string,
       input: SimulateInstallmentPayoffInput,
     ): Promise<InstallmentPayoffSimulationOutput> {
-      const rows = await repository.listForUser(userId, { personScope: "admin" });
+      const rows = await listAdminInstallments(userId);
       const currentPeriod = getCurrentPeriod();
       const groups = calculateInstallmentGroups(rows, currentPeriod);
       return translateSimulationError(() =>
@@ -185,12 +200,12 @@ export function createInstallmentsService(
     },
 
     async dashboard(userId: string, period: string): Promise<DashboardInstallmentExpensesOutput> {
-      const rows = await repository.listForUser(userId, { personScope: "admin" });
+      const rows = await listAdminInstallments(userId);
       return { period, items: calculateDashboardInstallmentExpenses(rows, period) };
     },
 
     async list(userId: string, query: ListInstallmentsQuery): Promise<InstallmentsReportOutput> {
-      const rows = await repository.listForUser(userId, { personScope: "admin" });
+      const rows = await listAdminInstallments(userId);
       return calculateInstallmentsReport(rows, {
         referencePeriod: getCurrentPeriod(),
         q: query.q,
