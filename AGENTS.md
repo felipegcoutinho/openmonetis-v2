@@ -119,6 +119,18 @@ Regras adicionais de padronização:
 - **DIP:** service depende da assinatura do repository, nunca do client Drizzle direto; domain não depende de nada externo.
 - Nomes revelam intenção; função = um nível de abstração; sem números/strings mágicas (usar enums em `packages/shared` ou `domain`); zero duplicação de regra entre service e domain; erros tipados e traduzidos explicitamente entre camadas.
 
+### 6.1 Condução de Mudanças
+
+- **Suposições explícitas:** se o pedido tiver interpretações que mudem regra financeira, contrato,
+  schema ou histórico, apresentar as opções e perguntar antes de implementar. Nos demais casos,
+  seguir a mais simples e declarar a suposição.
+- **Nada especulativo:** sem opção, parâmetro, configuração ou abstração que o pedido não exige. O
+  shape da seção 4 e as proteções da seção 7 não contam como excesso.
+- **Diff cirúrgico:** toda linha alterada decorre do pedido. Remover só o que a própria mudança deixou
+  órfão; código morto ou problema alheio é relatado, não corrigido junto.
+- **Bug começa por reprodução:** escrever um teste que falhe pelo motivo relatado, corrigir e vê-lo
+  passar. Se não for viável automatizar, registrar os passos de reprodução.
+
 ## 7. Segurança (não negociável)
 
 - Todo endpoint financeiro exige sessão autenticada; toda query/update/delete filtra por `userId`; mutations validam ownership de todo ID relacionado.
