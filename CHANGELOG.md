@@ -26,6 +26,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   painel e no relatório de parcelas. O valor previsto do painel deixa de somar esse estorno.
 - Transferências: um boleto dividido desconta só a sua parte do saldo disponível, como a tela da conta
   já mostrava.
+- Despesas externas: importar e dividir uma compra com parcelas de valores diferentes não é mais recusado
+  quando cabe ao menos um centavo por pessoa em cada parcela.
 
 ## [0.25.0-beta.3] - 2026-12-19
 

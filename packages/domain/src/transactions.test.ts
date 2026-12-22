@@ -572,6 +572,32 @@ test("installment allocation rejects mismatched totals and installments too smal
     assert.throws(() => allocateInstallmentShares(installments, shares), RangeError);
 });
 
+test("uneven installments are allocated whenever every person can get a cent of each one", () => {
+  assert.deepEqual(allocateInstallmentShares([6.76, 0.02], [6.76, 0.02]), [
+    [6.75, 0.01],
+    [0.01, 0.01],
+  ]);
+
+  const cents = (values: number[]) => values.map((value) => Math.round(value * 100));
+  const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+  for (let first = 2; first <= 12; first += 1) {
+    for (let second = 2; second <= 12; second += 1) {
+      for (let third = 2; third <= 12; third += 1) {
+        const total = first + second + third;
+        for (let share = 3; share <= total - 3; share += 1) {
+          const rows = allocateInstallmentShares(
+            [first / 100, second / 100, third / 100],
+            [share / 100, (total - share) / 100],
+          ).map(cents);
+          assert.deepEqual(rows.map(sum), [first, second, third]);
+          assert.equal(sum(rows.map((row) => row[0] as number)), share);
+          assert.ok(rows.flat().every((value) => value >= 1));
+        }
+      }
+    }
+  }
+});
+
 test("a purchase needs at least one cent per installment and per person", () => {
   const schedule = (totalAmount: number, installmentCount: number, startInstallment = 1) =>
     buildTrackedInstallmentSchedule({

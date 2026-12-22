@@ -927,20 +927,21 @@ export function allocateInstallmentShares(
     throw new RangeError("installment and share totals must match");
   }
 
+  if (
+    installmentCents.some((amount) => amount < remainingShareCents.length) ||
+    remainingShareCents.some((amount) => amount < installmentCents.length)
+  ) {
+    throw new InstallmentAmountTooSmallError();
+  }
+
   let remainingTotal = installmentTotal;
   return installmentCents.map((installment, installmentIndex) => {
-    const isLast = installmentIndex === installmentCents.length - 1;
-    const allocations = isLast
-      ? [...remainingShareCents]
-      : allocateProportionalUnits(installment, remainingShareCents, remainingTotal);
-    if (
-      allocations.some((allocation, shareIndex) => {
-        const remainingShare = remainingShareCents[shareIndex];
-        return remainingShare === undefined || allocation <= 0 || allocation > remainingShare;
-      })
-    ) {
-      throw new InstallmentAmountTooSmallError();
-    }
+    const laterInstallments = installmentCents.length - 1 - installmentIndex;
+    const allocations = keepOneCentPerInstallment(
+      allocateProportionalUnits(installment, remainingShareCents, remainingTotal),
+      installment,
+      remainingShareCents.map((remainingShare) => remainingShare - laterInstallments),
+    );
     allocations.forEach((allocation, shareIndex) => {
       const remainingShare = remainingShareCents[shareIndex];
       if (remainingShare === undefined) throw new RangeError("share allocation is missing");
@@ -948,6 +949,19 @@ export function allocateInstallmentShares(
     });
     remainingTotal -= installment;
     return allocations.map((allocation) => allocation / 100);
+  });
+}
+
+/** Moves cents between people so each gets at least one now and in every later installment. */
+function keepOneCentPerInstallment(allocations: number[], installment: number, maximums: number[]) {
+  const bounded = allocations.map((allocation, index) =>
+    Math.max(1, Math.min(allocation, maximums[index] as number)),
+  );
+  let difference = installment - bounded.reduce((sum, allocation) => sum + allocation, 0);
+  return bounded.map((allocation, index) => {
+    const adjusted = Math.max(1, Math.min(allocation + difference, maximums[index] as number));
+    difference -= adjusted - allocation;
+    return adjusted;
   });
 }
 
