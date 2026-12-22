@@ -15,6 +15,7 @@ import {
   deriveTransactionPostingDate,
   getPeriodEndDate,
   getTransferLeg,
+  InstallmentAmountTooSmallError,
   InsufficientTransferBalanceError,
   isTransactionSelectionItemSelectable,
   isUpcomingTransaction,
@@ -569,6 +570,34 @@ test("installment allocation rejects mismatched totals and installments too smal
     [[2], [2]],
   ])
     assert.throws(() => allocateInstallmentShares(installments, shares), RangeError);
+});
+
+test("a purchase needs at least one cent per installment and per person", () => {
+  const schedule = (totalAmount: number, installmentCount: number, startInstallment = 1) =>
+    buildTrackedInstallmentSchedule({
+      totalAmount,
+      installmentCount,
+      startInstallment,
+      basePeriod: "2026-10",
+      paymentMethod: "pix",
+    });
+  for (const [total, count, start] of [
+    [0.01, 2, 1],
+    [0.02, 3, 1],
+    [0.59, 60, 1],
+    [0.02, 3, 3],
+  ] as const) {
+    assert.throws(() => schedule(total, count, start), InstallmentAmountTooSmallError);
+  }
+  assert.deepEqual(
+    schedule(0.02, 2).map((item) => item.amount),
+    [0.01, 0.01],
+  );
+  assert.equal(schedule(0.6, 60).length, 60);
+  assert.throws(
+    () => allocateInstallmentShares([0.01, 0.01], [0.01, 0.01]),
+    InstallmentAmountTooSmallError,
+  );
 });
 
 test("tracking a purchase from a later installment preserves numbering, month-end dates and pending siblings", () => {

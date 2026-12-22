@@ -52,6 +52,8 @@ Outras proteções na edição/exclusão:
   (`400 SETTLEMENT_REQUIRES_UNDO`); confirmar ou desfazer baixa em não-transferências deve usar as
   rotas de baixa (`400 SETTLEMENT_USE_ACTION`).
 - Alterar a quantidade de parcelas em série já criada responde `400 INSTALLMENT_COUNT_IMMUTABLE`.
+- Criar parcelas com menos de um centavo cada, ou para cada pessoa da divisão, responde
+  `400 INSTALLMENT_AMOUNT_TOO_SMALL`.
 - Excluir um lançamento que possui estornos vinculados responde `400 TRANSACTION_HAS_REFUNDS` (os
   estornos devem ser removidos primeiro).
 

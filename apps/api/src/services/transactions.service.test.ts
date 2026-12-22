@@ -1656,6 +1656,54 @@ test("closing-day purchases shift new singles and installments while existing an
   assert.deepEqual(installmentPeriods, ["2026-11", "2026-12", "2027-01"]);
 });
 
+test("creating installments below one cent per person is refused before any write", async () => {
+  for (const patch of [
+    { amount: 0.01 },
+    {
+      amount: 0.02,
+      splitShares: [
+        { personId: firstPersonId, amount: 0.01 },
+        { personId: secondPersonId, amount: 0.01 },
+      ],
+    },
+  ]) {
+    const f = copyFixture();
+    Object.assign(f.dependencies, {
+      listPeopleByIdsForUser: async (ids: string[]) => ids.map((id) => ({ id, status: "active" })),
+    });
+    const input = regularInput({ condition: "installment", installmentCount: 2, ...patch });
+    await assert.rejects(f.service.createTransaction({ ...input, userId }), {
+      code: "INSTALLMENT_AMOUNT_TOO_SMALL",
+      status: 400,
+    });
+    assert.deepEqual(f.writes, []);
+  }
+});
+
+test("an installment worth fewer cents than the series length can still be edited", async () => {
+  const f = copyFixture({
+    amount: "-0.10",
+    condition: "installment",
+    installmentCount: 60,
+    currentInstallment: 3,
+    seriesId: "c0000000-0000-4000-8000-00000000000c",
+  });
+  const updates: unknown[][] = [];
+  Object.assign(f.dependencies, {
+    listTransactionIdsWithAttachmentsForUser: async () => [],
+    updateTransactionWithSplitsForUser: async (
+      ...[, , data]: Parameters<
+        TransactionsServiceDependencies["updateTransactionWithSplitsForUser"]
+      >
+    ) => {
+      updates.push([data.name, data.amount, data.installmentCount]);
+      return { ...f.source, ...data };
+    },
+  });
+  await f.service.updateTransaction(transactionId, userId, { name: "Renomeada" });
+  assert.deepEqual(updates, [["Renomeada", "-0.10", 60]]);
+});
+
 test("recurring edit query keeps legacy whole-series updates and requires a scoped date", () => {
   assert.deepEqual(UpdateRecurringRuleQuerySchema.parse({}), { scope: "series" });
   assert.equal(UpdateRecurringRuleQuerySchema.safeParse({ scope: "single" }).success, false);

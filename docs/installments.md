@@ -30,7 +30,8 @@ As regras puras vivem em `packages/domain/src/installments.ts` e `packages/domai
 - **Simulação de nova compra (`POST /reports/installments/simulations`):** projeta uma compra
   hipotética (`2` a `60` parcelas) em um cartão ativo sobre a janela de 12 meses a partir do mês
   atual. Se `invoicePeriod` for omitido, usa a regra de fechamento do cartão para hoje; informar um
-  período anterior ao mês atual responde `400 installment_simulation_invoice_before_current_month`.
+  período anterior ao mês atual responde `400 installment_simulation_invoice_before_current_month`,
+  e um valor menor que um centavo por parcela, `400 installment_simulation_amount_too_small`.
 - **Simulação de quitação (`POST /reports/installments/payoff-simulations`):** avalia o alívio
   mensal ao antecipar até 500 parcelas futuras pendentes (`period > mês atual`) no mês atual,
   aceitando um desconto opcional por série em valor (`amount`), percentual (`percentage`) ou valor

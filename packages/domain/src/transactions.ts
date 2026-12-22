@@ -61,6 +61,15 @@ export class InsufficientTransferBalanceError extends RangeError {
     this.name = "InsufficientTransferBalanceError";
   }
 }
+
+/** A cent cannot be divided: every installment, and every person's part of it, needs one. */
+export class InstallmentAmountTooSmallError extends RangeError {
+  constructor() {
+    super("installment_amount_too_small");
+    this.name = "InstallmentAmountTooSmallError";
+  }
+}
+
 export type TrackedInstallment = {
   currentInstallment: number;
   amount: number;
@@ -930,7 +939,7 @@ export function allocateInstallmentShares(
         return remainingShare === undefined || allocation <= 0 || allocation > remainingShare;
       })
     ) {
-      throw new RangeError("an installment is too small for every share");
+      throw new InstallmentAmountTooSmallError();
     }
     allocations.forEach((allocation, shareIndex) => {
       const remainingShare = remainingShareCents[shareIndex];
@@ -1104,6 +1113,13 @@ export function buildTrackedInstallmentSchedule(input: {
     input.startInstallment > input.installmentCount
   ) {
     throw new RangeError("startInstallment must be within the installment series");
+  }
+
+  if (
+    !input.trackedAmounts &&
+    Math.round(Math.abs(input.totalAmount) * 100) < input.installmentCount
+  ) {
+    throw new InstallmentAmountTooSmallError();
   }
 
   const expectedTrackedCount = input.installmentCount - input.startInstallment + 1;

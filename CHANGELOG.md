@@ -11,6 +11,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 - Orçamentos: o aviso de 80% e o uso de 100% aparecem só quando o valor chega lá. Antes, o
   arredondamento avisava centavos antes e mostrava 100% com o limite ainda não atingido.
+- Lançamentos: parcelar um valor menor que um centavo por parcela, ou por pessoa da divisão, mostra um
+  aviso claro em vez de erro interno. Vale também para a simulação de compra parcelada.
+- API: erros `400 INSTALLMENT_AMOUNT_TOO_SMALL` ao criar parcelas e
+  `400 installment_simulation_amount_too_small` ao simular.
 
 ## [0.25.0-beta.3] - 2026-12-19
 

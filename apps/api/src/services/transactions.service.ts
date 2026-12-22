@@ -63,6 +63,7 @@ import {
   getPeriodFromDate,
   getTransferLeg,
   type ImportTransferDirection,
+  InstallmentAmountTooSmallError,
   InsufficientTransferBalanceError,
   isUpcomingTransaction,
   listInvoicePurchasePeriods,
@@ -283,6 +284,20 @@ async function translateTransferBalanceError<T>(operation: () => Promise<T>) {
       throw badRequest("Invalid recurring schedule change", error.code);
     if (error instanceof InsufficientTransferBalanceError) {
       throw badRequest("Insufficient account balance", "INSUFFICIENT_TRANSFER_BALANCE");
+    }
+    throw error;
+  }
+}
+
+function translateInstallmentAmountError<T>(operation: () => T): T {
+  try {
+    return operation();
+  } catch (error) {
+    if (error instanceof InstallmentAmountTooSmallError) {
+      throw badRequest(
+        "Amount is too small for the number of installments",
+        "INSTALLMENT_AMOUNT_TOO_SMALL",
+      );
     }
     throw error;
   }
@@ -1497,19 +1512,21 @@ export function createTransactionsService(
     const startInstallment = data.condition === "installment" ? (data.startInstallment ?? 1) : null;
     const installmentSchedule =
       installmentCount !== null && startInstallment !== null
-        ? buildTrackedInstallmentSchedule({
-            totalAmount: data.amount,
-            installmentCount,
-            startInstallment,
-            basePeriod,
-            dueDate: data.dueDate,
-            paymentMethod: data.paymentMethod,
-            initialSettlement: base.isSettled,
-            trackedAmounts:
-              confirmation?.source === "externalExpense"
-                ? confirmation.installmentAmounts
-                : undefined,
-          })
+        ? translateInstallmentAmountError(() =>
+            buildTrackedInstallmentSchedule({
+              totalAmount: data.amount,
+              installmentCount,
+              startInstallment,
+              basePeriod,
+              dueDate: data.dueDate,
+              paymentMethod: data.paymentMethod,
+              initialSettlement: base.isSettled,
+              trackedAmounts:
+                confirmation?.source === "externalExpense"
+                  ? confirmation.installmentAmounts
+                  : undefined,
+            }),
+          )
         : null;
 
     if (context.card) {
@@ -1678,9 +1695,11 @@ export function createTransactionsService(
         ...installmentSchedule.map((installment) => installment.amount),
       ];
       const installmentShares = splitShares.length
-        ? allocateInstallmentShares(
-            fullInstallmentAmounts,
-            splitShares.map((share) => share.amount),
+        ? translateInstallmentAmountError(() =>
+            allocateInstallmentShares(
+              fullInstallmentAmounts,
+              splitShares.map((share) => share.amount),
+            ),
           )
         : [];
       const transactions = await insertInstallmentSeriesWithTransactions(

@@ -438,6 +438,7 @@ const transactionMutationErrorMessages: Record<string, string> = {
     "Informe juros e multa maiores que zero, com até duas casas decimais.",
   validation_error: "Revise os campos destacados e tente novamente.",
   CARD_LIMIT_EXCEEDED: "O valor ultrapassa o limite disponível do cartão.",
+  INSTALLMENT_AMOUNT_TOO_SMALL: "O valor é baixo demais para essa quantidade de parcelas.",
   INSUFFICIENT_TRANSFER_BALANCE:
     "O valor ultrapassa o saldo da conta de origem. Para registrar mesmo assim, ative “Permitir saldo negativo” na conta.",
   INVOICE_ALREADY_PAID: "A fatura selecionada já foi paga. Escolha outra fatura.",

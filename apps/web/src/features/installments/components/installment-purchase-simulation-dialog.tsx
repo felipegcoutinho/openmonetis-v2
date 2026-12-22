@@ -91,7 +91,10 @@ export function InstallmentPurchaseSimulationDialog({
             : cause instanceof ApiClientError &&
                 cause.code === "installment_simulation_invoice_before_current_month"
               ? "Escolha a fatura deste mês ou de um mês seguinte."
-              : "Não foi possível simular a compra. Tente novamente.",
+              : cause instanceof ApiClientError &&
+                  cause.code === "installment_simulation_amount_too_small"
+                ? "O valor é baixo demais para essa quantidade de parcelas."
+                : "Não foi possível simular a compra. Tente novamente.",
         );
       }
     },

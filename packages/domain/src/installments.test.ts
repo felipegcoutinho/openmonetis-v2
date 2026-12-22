@@ -407,6 +407,19 @@ test("a purchase simulation cannot start on an invoice before the current month"
   );
 });
 
+test("a simulated purchase needs at least one cent per installment", () => {
+  assert.throws(
+    () =>
+      simulateInstallmentPurchase({
+        amount: 0.01,
+        installmentCount: 2,
+        firstPeriod: "2026-11",
+        outlookStartPeriod: "2026-11",
+      }),
+    rejectsWith("installment_simulation_amount_too_small"),
+  );
+});
+
 function payoffGroups() {
   return calculateInstallmentGroups(
     [

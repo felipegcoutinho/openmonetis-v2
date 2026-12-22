@@ -30,6 +30,7 @@ export type ResolvedAnticipationOffer = {
 };
 
 export type InstallmentSimulationErrorCode =
+  | "installment_simulation_amount_too_small"
   | "installment_simulation_invoice_before_current_month"
   | "installment_payoff_invalid_selection";
 
@@ -344,6 +345,9 @@ export function simulateInstallmentPurchase(input: {
 }): InstallmentPurchaseSimulation {
   if (input.firstPeriod < input.outlookStartPeriod) {
     throw new InstallmentSimulationError("installment_simulation_invoice_before_current_month");
+  }
+  if (moneyToCents(input.amount) < input.installmentCount) {
+    throw new InstallmentSimulationError("installment_simulation_amount_too_small");
   }
   const schedule = buildTrackedInstallmentSchedule({
     totalAmount: input.amount,

@@ -759,6 +759,17 @@ function hasCode(code: string) {
   return (error: unknown) => error instanceof Error && "code" in error && error.code === code;
 }
 
+test("purchase simulation rejects an amount below one cent per installment", async () => {
+  await assert.rejects(
+    simulationService().simulatePurchase(userId, {
+      amount: 0.01,
+      installmentCount: 2,
+      cardId: "50000000-0000-4000-8000-000000000009",
+    }),
+    { code: "installment_simulation_amount_too_small", status: 400 },
+  );
+});
+
 test("payoff simulation moves the selected installments to this month with the discount", async () => {
   const simulation = await simulationService().simulatePayoff(userId, {
     installmentIds: [installment(2, "2026-12").id, installment(3, "2027-01").id],
