@@ -482,6 +482,49 @@ test("assembled API protects financial endpoints and persists transfers and refu
       },
     );
 
+    await t.test(
+      "a shared boleto only takes the user's part from the transfer balance",
+      async () => {
+        const identity = await register();
+        const f = await fixture(identity);
+        const guest = await data<{ id: string }>(
+          await request("/people", identity, "POST", { name: "Guest" }),
+          201,
+        );
+        const payBoleto = async (overrides: Record<string, unknown>) =>
+          data(
+            await request("/transactions", identity, "POST", {
+              ...f.expense,
+              paymentMethod: "boleto",
+              dueDate: date,
+              boletoPaymentDate: date,
+              isSettled: true,
+              ...overrides,
+            }),
+            201,
+          );
+        await payBoleto({
+          amount: 100,
+          splitShares: [
+            { personId: identity.personId, amount: 50 },
+            { personId: guest.id, amount: 50 },
+          ],
+        });
+        await payBoleto({ amount: 30, personId: guest.id });
+        assert.deepEqual(await balances(identity, f.source.id, f.destination.id), [50, 0]);
+        await error(
+          await request("/transactions", identity, "POST", { ...f.transfer, amount: 50.01 }),
+          400,
+          "INSUFFICIENT_TRANSFER_BALANCE",
+        );
+        await data(
+          await request("/transactions", identity, "POST", { ...f.transfer, amount: 50 }),
+          201,
+        );
+        assert.deepEqual(await balances(identity, f.source.id, f.destination.id), [0, 50]);
+      },
+    );
+
     await t.test("concurrent transfers cannot spend the same available balance twice", async () => {
       const f = await fixture();
       const outcomes = await Promise.all([

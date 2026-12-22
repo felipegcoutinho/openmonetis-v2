@@ -340,7 +340,7 @@ async function getSettledAccountBalanceThroughPeriod(
   accountId: string,
   period: string,
 ) {
-  const [adminPostings] = await transaction
+  const [postings] = await transaction
     .select({
       total: sql<string>`coalesce(sum(case when ${transactionSplits.id} is not null then ${effectiveSplitAmountSql} else ${effectiveTransactionAmountSql} end), 0)`,
     })
@@ -365,7 +365,11 @@ async function getSettledAccountBalanceThroughPeriod(
         eq(transactions.userId, userId),
         eq(transactions.accountId, accountId),
         eq(transactions.isSettled, true),
-        or(isNull(transactions.paymentMethod), ne(transactions.paymentMethod, "boleto")),
+        or(
+          isNull(transactions.paymentMethod),
+          ne(transactions.paymentMethod, "boleto"),
+          eq(transactions.type, "expense"),
+        ),
         sql`coalesce(to_char(${transactions.settledDate}, 'YYYY-MM'), ${transactions.period}) <= ${period}`,
         or(
           and(isNull(transactionSplits.id), eq(people.role, "admin")),
@@ -373,24 +377,7 @@ async function getSettledAccountBalanceThroughPeriod(
         ),
       ),
     );
-  const [billPostings] = await transaction
-    .select({ total: sql<string>`coalesce(sum(${effectiveTransactionAmountSql}), 0)` })
-    .from(transactions)
-    .where(
-      and(
-        eq(transactions.userId, userId),
-        eq(transactions.accountId, accountId),
-        eq(transactions.isSettled, true),
-        eq(transactions.type, "expense"),
-        eq(transactions.paymentMethod, "boleto"),
-        sql`coalesce(to_char(${transactions.settledDate}, 'YYYY-MM'), ${transactions.period}) <= ${period}`,
-      ),
-    );
-
-  return (
-    Number((adminPostings as { total: string }).total) +
-    Number((billPostings as { total: string }).total)
-  );
+  return Number((postings as { total: string }).total);
 }
 
 async function assertSufficientTransferBalance(
