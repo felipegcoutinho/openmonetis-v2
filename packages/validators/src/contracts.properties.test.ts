@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import fc from "fast-check";
-import { CreateAccountInputSchema, UpdateAccountInputSchema } from "./accounts";
+import {
+  AddAccountYieldInputSchema,
+  AdjustAccountBalanceInputSchema,
+  CreateAccountInputSchema,
+  UpdateAccountInputSchema,
+} from "./accounts";
 import { BusinessCalendarSchema } from "./business-calendars";
 import { CreateCardInputSchema, UpdateCardInputSchema } from "./cards";
 import { CreateDebtInputSchema, DebtAgreementInputSchema } from "./debts";
@@ -53,6 +58,17 @@ test("date validators reject year 0000 and impossible calendar dates without thr
           recurringHolidays: [],
         });
         assert.equal(calendar.success, isRealPositiveYearDate);
+
+        const accountEntries = [
+          AdjustAccountBalanceInputSchema.safeParse({ balance: 10, date: candidate }),
+          AddAccountYieldInputSchema.safeParse({ mode: "amount", amount: 10, date: candidate }),
+          AddAccountYieldInputSchema.safeParse({
+            mode: "currentBalance",
+            balance: 10,
+            date: candidate,
+          }),
+        ];
+        for (const entry of accountEntries) assert.equal(entry.success, isRealPositiveYearDate);
       },
     ),
     { numRuns: 150 },

@@ -3,6 +3,8 @@ import { accountTypes } from "@openmonetis/domain/accounts";
 
 const AmountSchema = z.number().finite().multipleOf(0.01).min(-9999999999.99).max(9999999999.99);
 
+const DateSchema = z.iso.date().regex(/^[1-9]\d{3}-/);
+
 const CalendarPeriodSchema = z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/);
 
 function hasControlCharacter(value: string) {
@@ -75,7 +77,7 @@ export const UpdateAccountInputSchema = ReplaceAccountInputSchema.partial()
 export const AdjustAccountBalanceInputSchema = z
   .object({
     balance: AmountSchema,
-    date: z.iso.date(),
+    date: DateSchema,
   })
   .openapi("AdjustAccountBalanceInput");
 
@@ -94,12 +96,12 @@ export const AddAccountYieldInputSchema = z
     z.object({
       mode: z.literal("amount"),
       amount: AmountSchema.positive(),
-      date: z.iso.date(),
+      date: DateSchema,
     }),
     z.object({
       mode: z.literal("currentBalance"),
       balance: AmountSchema,
-      date: z.iso.date(),
+      date: DateSchema,
     }),
   ])
   .openapi("AddAccountYieldInput");
