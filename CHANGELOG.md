@@ -32,6 +32,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   contratos de escrita.
 - Caixa de entrada: uma regra cuja condição tem só acentos é recusada. Antes, ela valia para qualquer
   texto.
+- Assistente de IA: o nome do aplicativo conectado não fica mais com espaços duplicados quando contém
+  caracteres invisíveis.
 
 ## [0.25.0-beta.3] - 2026-12-19
 

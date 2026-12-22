@@ -56,8 +56,8 @@ export function getMcpRedirectHost(value: string) {
 export function normalizeMcpClientName(value: string | null | undefined) {
   const visible = (value ?? "")
     .normalize("NFKC")
+    .replace(/[^\P{C}\s]/gu, "")
     .replace(/\s+/gu, " ")
-    .replace(/\p{C}/gu, "")
     .trim();
   return [...visible].slice(0, mcpClientNameMaximumLength).join("").trim() || null;
 }

@@ -80,6 +80,7 @@ test("the shown host exposes lookalike names and tells local programs apart", ()
 test("a client name cannot hide or reorder text", () => {
   assert.equal(normalizeMcpClientName("  Claude \n\t Code "), "Claude Code");
   assert.equal(normalizeMcpClientName("Cla\u200bude\u202e\u0000"), "Claude");
+  assert.equal(normalizeMcpClientName("Claude \u200b Code"), "Claude Code");
   assert.equal(normalizeMcpClientName("\u200b\u202e"), null);
   assert.equal(normalizeMcpClientName(undefined), null);
   assert.equal(normalizeMcpClientName("💰".repeat(200)), "💰".repeat(mcpClientNameMaximumLength));
