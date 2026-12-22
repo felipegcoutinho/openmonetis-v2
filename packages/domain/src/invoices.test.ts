@@ -6,6 +6,7 @@ import {
   createInvoiceAdjustmentDraft,
   type InvoicePersonBalance,
   type InvoicePersonMovement,
+  limitInvoicePersonRemaining,
   validateInvoicePaymentAllocations,
 } from "./invoices";
 
@@ -126,6 +127,32 @@ test("invoice balances keep the identity of the person's first movement", () => 
   assert.equal(person?.personName, "Ana");
   assert.equal(person?.personAvatarUrl, "ana.png");
   assert.equal(person?.personRole, "external");
+});
+
+test("a credit covers the admin first and then the others, never above what the invoice owes", () => {
+  const admin = { ...balance("admin", 100), personRole: "admin" as const };
+  const remaining = (invoiceRemaining: number) =>
+    limitInvoicePersonRemaining([admin, balance("ana", 50)], invoiceRemaining).map((person) => [
+      person.personId,
+      person.remainingAmount,
+    ]);
+
+  assert.deepEqual(remaining(150), [
+    ["admin", 100],
+    ["ana", 50],
+  ]);
+  assert.deepEqual(remaining(109.99), [
+    ["admin", 59.99],
+    ["ana", 50],
+  ]);
+  assert.deepEqual(remaining(20), [
+    ["ana", 20],
+    ["admin", 0],
+  ]);
+  assert.deepEqual(remaining(0), [
+    ["admin", 0],
+    ["ana", 0],
+  ]);
 });
 
 test("payment allocations total the amounts paid per person", () => {

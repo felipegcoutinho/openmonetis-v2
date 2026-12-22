@@ -54,6 +54,10 @@ As regras de pagamento e ajuste ficam em `packages/domain/src/invoices.ts`:
 - **Pagamento parcial e por pessoa:** `POST /invoices/{cardId}/{period}/payments` recebe `paidAt`
   (sem datas futuras) e `allocations` (`[{ personId, amount }]`), validando saldo restante de cada
   pessoa e rejeitando pessoas duplicadas ou excesso de valor.
+- **Crédito entre pessoas:** a soma de `people[].remainingAmount` nunca passa do que falta na fatura.
+  Um estorno que sobra para alguém abate primeiro a parte da pessoa administradora e depois a das
+  demais (`limitInvoicePersonRemaining`). Pagamentos contam pelo valor inteiro, mesmo quando um
+  estorno posterior deixa a parte de quem pagou menor.
 - **Movimento em conta:** somente a parcela alocada à **pessoa administradora** exige `accountId` e
   cria uma despesa efetivada na conta (`origin: "invoicePayment"`, `paymentMethod: "bank_transfer"`,
   categoria de sistema **Pagamentos**, competência no mês de `paidAt`). Pagamentos alocados apenas a

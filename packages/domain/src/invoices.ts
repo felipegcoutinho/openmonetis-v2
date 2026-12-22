@@ -61,9 +61,11 @@ export function calculateInvoicePersonBalances(
       };
     })
     .filter((person) => person.amount > 0)
-    .sort(
-      (a, b) => b.remainingAmount - a.remainingAmount || a.personName.localeCompare(b.personName),
-    );
+    .sort(compareInvoicePeople);
+}
+
+function compareInvoicePeople(a: InvoicePersonBalance, b: InvoicePersonBalance) {
+  return b.remainingAmount - a.remainingAmount || a.personName.localeCompare(b.personName);
 }
 
 /**
@@ -77,6 +79,38 @@ export function calculateInvoiceTotalAmount(
   const peopleAmountCents = people.reduce((sum, item) => sum + toCents(item.amount), 0);
   const summaryCents = Math.max(0, toCents(summaryAmount));
   return fromCents(Math.min(peopleAmountCents, summaryCents));
+}
+
+/**
+ * Keeps what people still owe within what is left of the invoice. A credit nobody owes against
+ * covers the admin first, who settles with the others apart from the invoice.
+ */
+export function limitInvoicePersonRemaining(
+  people: readonly InvoicePersonBalance[],
+  invoiceRemainingAmount: number,
+): InvoicePersonBalance[] {
+  let surplusCents =
+    people.reduce((sum, person) => sum + toCents(person.remainingAmount), 0) -
+    Math.max(0, toCents(invoiceRemainingAmount));
+  if (surplusCents <= 0) return [...people];
+
+  const remainingByPerson = new Map<string, number>();
+  const adminFirst = [
+    ...people.filter((person) => person.personRole === "admin"),
+    ...people.filter((person) => person.personRole !== "admin"),
+  ];
+  for (const person of adminFirst) {
+    const remainingCents = toCents(person.remainingAmount);
+    const coveredCents = Math.min(surplusCents, remainingCents);
+    surplusCents -= coveredCents;
+    remainingByPerson.set(person.personId, fromCents(remainingCents - coveredCents));
+  }
+  return people
+    .map((person) => ({
+      ...person,
+      remainingAmount: remainingByPerson.get(person.personId) ?? 0,
+    }))
+    .sort(compareInvoicePeople);
 }
 
 export function validateInvoicePaymentAllocations(

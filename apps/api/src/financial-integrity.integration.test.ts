@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import type { DashboardInvoicesOutput } from "@openmonetis/validators/invoices";
 import type { TransactionOutput } from "@openmonetis/validators/transactions";
 import { createTestApiClient } from "./test-support/api-client";
 import { withIntegrationDatabase } from "./test-support/integration-database";
@@ -485,6 +486,111 @@ test("financial mutations preserve cents, occurrence history and ownership", {
         );
         assert.equal(await (await api.request("/invoices?period=2020-01", owner)).text(), before);
         assert.deepEqual(await snapshot(), financialBefore);
+      },
+    );
+
+    await t.test(
+      "invoice payments follow what the invoice owes when someone has a credit",
+      async () => {
+        const identity = await api.register();
+        const account = await api.account(identity);
+        const guest = await api.data<{ id: string }>(
+          await api.request("/people", identity, "POST", { name: "Guest" }),
+          201,
+        );
+        const period = "2020-01";
+        const newCard = async () =>
+          api.data<{ id: string }>(
+            await api.request("/cards", identity, "POST", {
+              accountId: account.id,
+              name: "Card",
+              brand: "visa",
+              closingDay: 20,
+              dueDay: 25,
+              limit: 1000,
+            }),
+            201,
+          );
+        const buy = (cardId: string, personId: string, amount: number, invoicePeriod = period) =>
+          api.expense(identity, {
+            paymentMethod: "credit_card",
+            accountId: null,
+            cardId,
+            personId,
+            amount,
+            invoicePeriod,
+          });
+        const refund = async (id: string, amount: number) =>
+          api.data(
+            await api.request(`/transactions/${id}/refunds`, identity, "POST", {
+              amount,
+              receivedAt: "2020-01-15",
+              invoicePeriod: period,
+            }),
+            201,
+          );
+        const pay = (cardId: string, personId: string, amount: number) =>
+          api.request(`/invoices/${cardId}/${period}/payments`, identity, "POST", {
+            accountId: personId === identity.personId ? account.id : null,
+            paidAt: "2020-01-25",
+            allocations: [{ personId, amount }],
+          });
+        const read = async (cardId: string) => {
+          const invoices = await api.data<DashboardInvoicesOutput>(
+            await api.request(`/invoices?period=${period}`, identity),
+          );
+          const invoice = invoices.items.find((item) => item.cardId === cardId);
+          const card = await api.data<{
+            invoiceSummary: { status: string; paidAmount: number; remainingAmount: number };
+          }>(await api.request(`/cards/${cardId}?period=${period}`, identity));
+          const { status, paidAmount, remainingAmount } = card.invoiceSummary;
+          assert.deepEqual(
+            [invoice?.status, invoice?.paidAmount, invoice?.remainingAmount],
+            [status, paidAmount, remainingAmount],
+          );
+          return { status, paidAmount, remainingAmount, people: invoice?.people ?? [] };
+        };
+
+        const credited = await newCard();
+        await buy(credited.id, identity.personId, 100);
+        const guestPurchase = await buy(credited.id, guest.id, 40, "2019-12");
+        await refund(guestPurchase.id, 40);
+        assert.equal((await read(credited.id)).remainingAmount, 60);
+        await api.error(
+          await pay(credited.id, identity.personId, 60.01),
+          400,
+          "invalid_invoice_payment_amount",
+        );
+        await api.data(await pay(credited.id, identity.personId, 60), 201);
+        assert.equal((await read(credited.id)).status, "paid");
+        await api.error(
+          await pay(credited.id, identity.personId, 0.01),
+          400,
+          "invalid_invoice_payment_amount",
+        );
+        assert.equal((await read(credited.id)).status, "paid");
+
+        const refunded = await newCard();
+        const ownPurchase = await buy(refunded.id, identity.personId, 100);
+        await buy(refunded.id, guest.id, 50);
+        await api.data(await pay(refunded.id, identity.personId, 100), 201);
+        await refund(ownPurchase.id, 30);
+        const pending = await read(refunded.id);
+        assert.deepEqual([pending.paidAmount, pending.remainingAmount], [100, 20]);
+        assert.equal(
+          pending.people.find((person) => person.personId === guest.id)?.remainingAmount,
+          20,
+        );
+        await api.error(
+          await pay(refunded.id, guest.id, 20.01),
+          400,
+          "invalid_invoice_payment_amount",
+        );
+        await api.data(await pay(refunded.id, guest.id, 20), 201);
+        assert.deepEqual(
+          [(await read(refunded.id)).status, (await read(refunded.id)).remainingAmount],
+          ["paid", 0],
+        );
       },
     );
 

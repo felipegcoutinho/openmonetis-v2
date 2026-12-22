@@ -19,6 +19,9 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   cartão já mostrava, e uma compra no valor exato do limite disponível é aceita.
 - Recorrências: a última ocorrência não some mais quando o dia do vencimento é anterior ao dia do
   lançamento. Séries já encerradas nessa situação voltam a mostrar a ocorrência que faltava.
+- Faturas: o pagamento vai até o que falta da fatura. Antes, com crédito de outra pessoa, era possível
+  pagar a mais e reabrir uma fatura quitada.
+- Faturas: um estorno depois do seu pagamento não impede mais que as outras pessoas paguem o restante.
 
 ## [0.25.0-beta.3] - 2026-12-19
 

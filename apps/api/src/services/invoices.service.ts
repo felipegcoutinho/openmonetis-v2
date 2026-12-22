@@ -16,6 +16,7 @@ import {
   calculateInvoicePersonBalances,
   calculateInvoiceTotalAmount,
   createInvoiceAdjustmentDraft,
+  limitInvoicePersonRemaining,
   validateInvoicePaymentAllocations,
 } from "@openmonetis/domain/invoices";
 import {
@@ -207,15 +208,20 @@ export function createInvoicesService(
     ];
     const items = cards.flatMap((card) => {
       const cardMovements = movements.filter((item) => item.cardId === card.id);
+      const cardAllocations = allocations
+        .filter((item) => item.cardId === card.id)
+        .map((item) => ({ personId: item.personId, amount: Number(item.amount) }));
       const people = calculateInvoicePersonBalances(
         cardMovements.map((item) => ({ ...item, amount: Number(item.amount) })),
-        allocations
-          .filter((item) => item.cardId === card.id)
-          .map((item) => ({ personId: item.personId, amount: Number(item.amount) })),
+        cardAllocations,
       );
       const cardPayments = payments.filter((item) => item.cardId === card.id);
       const effectiveDates = dates.find((item) => item.cardId === card.id);
-      const rawPaidCents = people.reduce((sum, item) => sum + Math.round(item.paidAmount * 100), 0);
+      // The whole payment counts, even the part above what its person owes after a refund.
+      const rawPaidCents = cardAllocations.reduce(
+        (sum, item) => sum + Math.round(item.amount * 100),
+        0,
+      );
       const preliminarySummary = calculateCardInvoiceSummary({
         period,
         cardId: card.id,
@@ -297,7 +303,7 @@ export function createInvoicesService(
             amount: Number(payment.amount),
             paidAt: payment.paidAt,
           })),
-          people,
+          people: limitInvoicePersonRemaining(people, remainingAmount),
         },
       ];
     });

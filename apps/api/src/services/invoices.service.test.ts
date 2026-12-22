@@ -166,6 +166,57 @@ test("external person's payment does not require or move an account", async () =
   assert.notEqual(result.status, "paid");
 });
 
+test("a payment above what a refund left counts in full and only the rest can be paid", async () => {
+  const inserted: PaymentDraft[] = [];
+  const person = { cardId, personAvatarUrl: null };
+  const admin = {
+    ...person,
+    personId: adminPersonId,
+    personName: "Pessoa principal",
+    personRole: "admin" as const,
+  };
+  const service = createInvoicesService(
+    createRepository(
+      (data) => {
+        inserted.push(data);
+      },
+      {
+        listMovements: async () => [
+          { ...admin, amount: "-100.00" },
+          { ...admin, amount: "30.00" },
+          {
+            ...person,
+            personId: externalPersonId,
+            personName: "Pessoa externa",
+            personRole: "external" as const,
+            amount: "-50.00",
+          },
+        ],
+        listPaymentAllocations: async () => [{ cardId, personId: adminPersonId, amount: "100.00" }],
+      },
+    ),
+    () => "2026-09-04",
+  );
+  const pay = (amount: number) =>
+    service.pay(
+      cardId,
+      "2026-09",
+      {
+        accountId: null,
+        paidAt: "2026-09-04",
+        allocations: [{ personId: externalPersonId, amount }],
+      },
+      userId,
+    );
+
+  await assert.rejects(pay(20.01), { status: 400, code: "invalid_invoice_payment_amount" });
+  assert.equal(inserted.length, 0);
+  const result = await pay(20);
+  assert.equal(inserted[0]?.expectedPaidAmount, 100);
+  assert.equal(result.remainingAmount, 0);
+  assert.equal(result.status, "paid");
+});
+
 test("primary person's payment requires a financial account", async () => {
   const service = createInvoicesService(
     createRepository(() => undefined),
