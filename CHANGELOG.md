@@ -41,6 +41,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   escolhida é mantida. Migration `0050_dashboard_legacy_layouts`.
 - Cartões: em fevereiro, uma compra em cartão que fecha no dia 29 e vence no dia 30 entra na fatura do
   próprio mês.
+- Contas: receita ou estorno recebido em boleto entra no saldo na data da baixa.
+- Contas: o rendimento informado pelo saldo da conta real é calculado contra o saldo registrado até a
+  data escolhida, e não mais contra o do fim do mês.
+- Metas: o saldo da conta vinculada conta boletos no mês da baixa, como a página da conta.
 
 ### Notas de atualização
 
@@ -48,6 +52,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   `403`. Remova o campo; desfazer uma baixa continua só na interface.
 - Banco: a migration `0050_dashboard_legacy_layouts` só atualiza a ordem dos painéis que ainda usavam um
   padrão antigo. Faça um backup antes de atualizar e acompanhe `docker compose logs migrator`.
+- Contas: se você compensou a falta de um boleto recebido com Ajustar saldo, exclua esse ajuste para não
+  contar em dobro.
 
 ## [0.25.0-beta.3] - 2026-12-19
 

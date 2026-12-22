@@ -377,11 +377,8 @@ export const accountsRepository = {
           eq(transactions.isSettled, true),
           ne(transactions.origin, "personSettlement"),
           or(
-            and(
-              or(isNull(transactions.paymentMethod), ne(transactions.paymentMethod, "boleto")),
-              sql`coalesce(to_char(${transactions.settledDate}, 'YYYY-MM'), ${transactions.period}) <= ${period}`,
-            ),
-            and(eq(transactions.paymentMethod, "boleto"), eq(transactions.type, "expense")),
+            eq(transactions.paymentMethod, "boleto"),
+            sql`coalesce(to_char(${transactions.settledDate}, 'YYYY-MM'), ${transactions.period}) <= ${period}`,
           ),
           or(
             and(isNull(transactionSplits.id), eq(transactionPeople.role, "admin")),
@@ -543,7 +540,6 @@ export const accountsRepository = {
           and(
             eq(recurringTransactionRules.userId, userId),
             eq(recurringTransactionRules.status, "active"),
-            eq(recurringTransactionRules.type, "expense"),
             eq(recurringTransactionRules.paymentMethod, "boleto"),
             or(
               and(isNull(recurringTransactionSplits.id), eq(recurringPeople.role, "admin")),

@@ -365,12 +365,7 @@ async function getSettledAccountBalanceThroughPeriod(
         eq(transactions.userId, userId),
         eq(transactions.accountId, accountId),
         eq(transactions.isSettled, true),
-        or(
-          isNull(transactions.paymentMethod),
-          ne(transactions.paymentMethod, "boleto"),
-          eq(transactions.type, "expense"),
-        ),
-        sql`coalesce(to_char(${transactions.settledDate}, 'YYYY-MM'), ${transactions.period}) <= ${period}`,
+        sql`coalesce(to_char(${transactions.settledDate}, 'YYYY-MM'), case when ${transactions.paymentMethod} = 'boleto' then to_char(${transactions.boletoPaymentDate}, 'YYYY-MM') end, ${transactions.period}) <= ${period}`,
         or(
           and(isNull(transactionSplits.id), eq(people.role, "admin")),
           eq(balanceSplitPeople.role, "admin"),

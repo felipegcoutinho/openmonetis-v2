@@ -178,7 +178,8 @@ export function createAccountsService(
     throughDate?: string,
   ) {
     const accountId = accounts.length === 1 ? accounts[0]?.id : undefined;
-    const postings = (await loadAccountPostings(userId, period, accountId)).filter(
+    const { persisted, recurring } = await loadAccountPostings(userId, period, accountId);
+    const postings = [...persisted, ...recurring].filter(
       (posting) => !throughDate || (posting.postingDate ?? `${posting.period}-31`) <= throughDate,
     );
     const postingsByAccount = new Map<string, AccountBalancePostingRecord[]>();
@@ -219,8 +220,8 @@ export function createAccountsService(
       [...new Set(recurringRules.map((rule) => rule.seriesId))],
       getPeriodEndDate(period),
     );
-    return [
-      ...persistedPostings
+    return {
+      persisted: persistedPostings
         .map((posting) => ({
           ...posting,
           period: deriveTransactionPostingPeriod({
@@ -231,8 +232,8 @@ export function createAccountsService(
           }),
         }))
         .filter((posting) => posting.period <= period),
-      ...expandSettledRecurringPostings(recurringRules, occurrenceStates, period),
-    ];
+      recurring: expandSettledRecurringPostings(recurringRules, occurrenceStates, period),
+    };
   }
 
   async function summarizeAccount(
@@ -249,24 +250,7 @@ export function createAccountsService(
     const account = await repository.findByIdForUser(accountId, userId);
     if (!account) throw notFound("Account not found", "account_not_found");
 
-    const [persistedPostings, recurringRules] = await Promise.all([
-      repository.listSettledAccountPostingsThroughPeriod(userId, period, accountId),
-      repository.listAccountRecurringRulesThroughPeriod(
-        userId,
-        getPeriodEndDate(period),
-        accountId,
-      ),
-    ]);
-    const occurrenceStates = await repository.listRecurringOccurrenceStatesThroughPeriod(
-      userId,
-      [...new Set(recurringRules.map((rule) => rule.seriesId))],
-      getPeriodEndDate(period),
-    );
-    const recurringPostings = expandSettledRecurringPostings(
-      recurringRules,
-      occurrenceStates,
-      period,
-    );
+    const { persisted, recurring } = await loadAccountPostings(userId, period, accountId);
     const toBalance = (postings: AccountBalancePostingRecord[]) =>
       calculateAccountPeriodSummary({
         period,
@@ -280,8 +264,8 @@ export function createAccountsService(
       }).balance;
 
     return {
-      displayed: toBalance([...persistedPostings, ...recurringPostings]),
-      persisted: toBalance(persistedPostings),
+      displayed: toBalance([...persisted, ...recurring]),
+      persisted: toBalance(persisted),
     };
   }
 
@@ -345,7 +329,8 @@ export function createAccountsService(
       const oldestPresentPeriod = addMonthsToPeriod(presentPeriod, -11);
       const historyEndPeriod =
         period >= oldestPresentPeriod && period <= presentPeriod ? presentPeriod : period;
-      const postings = await loadAccountPostings(userId, historyEndPeriod, id);
+      const { persisted, recurring } = await loadAccountPostings(userId, historyEndPeriod, id);
+      const postings = [...persisted, ...recurring];
       return calculateAccountCashFlow({
         period,
         historyEndPeriod,
@@ -435,7 +420,7 @@ export function createAccountsService(
       }
 
       const period = input.date.slice(0, 7);
-      const current = await summarizeAccount(account, userId, period);
+      const current = await summarizeAccount(account, userId, period, input.date);
       let accountYield: ReturnType<typeof createAccountYieldDraft>;
       try {
         accountYield = createAccountYieldDraft(current.summary.balance, input);

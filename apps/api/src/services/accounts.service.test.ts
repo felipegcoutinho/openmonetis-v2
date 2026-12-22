@@ -79,6 +79,42 @@ test("paid boleto affects the account in the payment month, not the due month", 
   });
 });
 
+test("balance snapshot follows the account balance for boletos settled outside the due month", async () => {
+  const service = createAccountsService(
+    createRepository({
+      findByIdForUser: async () => account,
+      listSettledAccountPostingsThroughPeriod: async () => [
+        {
+          accountId,
+          period: "2027-01",
+          paymentMethod: "boleto",
+          settledDate: "2026-12-20",
+          amount: "500.00",
+        },
+        {
+          accountId,
+          period: "2026-11",
+          paymentMethod: "boleto",
+          settledDate: "2027-01-05",
+          amount: "-30.00",
+        },
+      ],
+    }),
+  );
+
+  for (const [period, balance] of [
+    ["2026-11", 0],
+    ["2026-12", 500],
+    ["2027-01", 470],
+  ] as const) {
+    assert.equal((await service.get(accountId, userId, period)).summary.balance, balance);
+    assert.deepEqual(await service.getBalanceSnapshot(accountId, userId, period), {
+      displayed: balance,
+      persisted: balance,
+    });
+  }
+});
+
 test("paid split boleto uses only the admin allocation returned by the repository", async () => {
   const service = createAccountsService(
     createRepository({
@@ -189,6 +225,31 @@ test("balance adjustment uses the balance at the selected date", async () => {
   await service.adjustBalance(accountId, userId, { balance: -50, date: "2026-09-10" });
 
   assert.equal(insertedAmount, "50.00");
+});
+
+test("yield from the current balance uses the balance at the selected date", async () => {
+  let insertedAmount = "";
+  const service = createAccountsService(
+    createRepository({
+      findByIdForUser: async () => account,
+      insertYield: async (data) => {
+        insertedAmount = data.amount;
+      },
+      listSettledAccountPostingsThroughPeriod: async () => [
+        { accountId, period: "2026-08", postingDate: "2026-08-05", amount: "1000.00" },
+        { accountId, period: "2026-09", postingDate: "2026-09-15", amount: "-400.00" },
+      ],
+    }),
+    () => "2026-09-30",
+  );
+
+  await service.addYield(accountId, userId, {
+    mode: "currentBalance",
+    balance: 1010,
+    date: "2026-09-10",
+  });
+
+  assert.equal(insertedAmount, "10.00");
 });
 
 test("balance adjustments affect balance without becoming income or expenses", async () => {

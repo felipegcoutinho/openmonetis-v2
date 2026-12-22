@@ -25,7 +25,7 @@ A lógica pura vive em `packages/domain/src/accounts.ts`:
   - Considera apenas movimentos **efetivados** (`isSettled = true`) de responsabilidade da pessoa
     **administradora** (ou sua fatia em rateios), excluindo `origin = "personSettlement"`.
   - A data contábil segue `settledDate`, depois `boletoPaymentDate`, depois `dueDate` (boletos) e,
-    por fim, `purchaseDate`.
+    por fim, `purchaseDate`. Receitas e estornos recebidos em boleto entram na data da baixa.
   - `openingBalance` soma todos os movimentos anteriores ao mês; `balance` soma até o fim do mês;
     `income`, `expenses` e `netAmount` somam apenas os movimentos do mês com
     `includeInSummary !== false` (ajustes de saldo alteram `balance` sem inflar receitas/despesas).
@@ -37,7 +37,8 @@ arquivada ou inexistente), aceitando dois modos:
 
 - `mode: "amount"`: recebe o valor direto do rendimento (`> 0`) e a `date`.
 - `mode: "currentBalance"`: recebe o saldo atual informado e a `date`; calcula a diferença contra o
-  saldo da conta no período de `date` e exige resultado positivo (`400 positive_yield_required`).
+  saldo acumulado **até `date`**, como o ajuste de saldo, e exige resultado positivo
+  (`400 positive_yield_required`).
 
 O rendimento cria um lançamento `type: "income"`, `origin: "regular"`, `paymentMethod: "bank_transfer"`,
 `isSettled: true`, na categoria de receita **Rendimentos** e em nome da pessoa administradora. Por

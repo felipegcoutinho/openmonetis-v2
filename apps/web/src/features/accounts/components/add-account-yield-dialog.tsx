@@ -77,7 +77,7 @@ function AddAccountYieldForm({
         setError(
           submissionError instanceof AccountsApiError &&
             submissionError.code === "positive_yield_required"
-            ? "O saldo real precisa ser maior que o saldo atual."
+            ? "O saldo real precisa ser maior que o saldo registrado na data."
             : "Não foi possível adicionar o rendimento.",
         );
       }
@@ -151,7 +151,7 @@ function AddAccountYieldForm({
                     placeholder="R$ 0,00"
                   />
                   <p className="text-muted-foreground text-xs">
-                    O rendimento será calculado pela diferença entre os dois saldos.
+                    O rendimento será a diferença para o saldo registrado até a data escolhida.
                   </p>
                 </div>
               )}
