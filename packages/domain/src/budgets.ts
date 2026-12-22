@@ -111,9 +111,8 @@ export function calculateBudgetProgress(
   const committedAmount = roundToTwoDecimals(actualSpentAmount + projectedAmount);
   const remainingAmount = roundToTwoDecimals(Math.max(normalizedLimit - committedAmount, 0));
   const exceededAmount = roundToTwoDecimals(Math.max(committedAmount - normalizedLimit, 0));
-  const usagePercentage =
-    normalizedLimit > 0 ? roundToOneDecimal((committedAmount / normalizedLimit) * 100) : 0;
-  const status = resolveBudgetStatus(normalizedLimit, committedAmount, usagePercentage);
+  const usagePercentage = calculateUsagePercentage(normalizedLimit, committedAmount);
+  const status = resolveBudgetStatus(normalizedLimit, committedAmount);
 
   return {
     actualSpentAmount,
@@ -325,8 +324,7 @@ export function calculateBudgetOverview(
     committedAmount,
     availableAmount: fromCents(availableCents),
     exceededAmount: fromCents(exceededCents),
-    usagePercentage:
-      allocatedAmount > 0 ? roundToOneDecimal((committedAmount / allocatedAmount) * 100) : 0,
+    usagePercentage: calculateUsagePercentage(allocatedAmount, committedAmount),
     unbudgetedCommittedAmount: Math.max(0, unbudgetedCommittedAmount),
     unbudgetedItems: positiveUnbudgetedItems,
     warningCount,
@@ -560,11 +558,26 @@ export function planBudgetRuleStop(rule: BudgetRuleVersion, period: string): Bud
   };
 }
 
-function resolveBudgetStatus(limit: number, spent: number, usagePercentage: number): BudgetStatus {
+function resolveBudgetStatus(limit: number, spent: number): BudgetStatus {
   if (spent > limit) return "exceeded";
   if (spent === limit && limit > 0) return "reached";
-  if (usagePercentage >= budgetWarningThreshold) return "warning";
+  if (limit > 0 && hasReachedPercentage(limit, spent, budgetWarningThreshold)) return "warning";
   return "onTrack";
+}
+
+/** Compares in cents: a rounded percentage would reach the threshold before the amount does. */
+function hasReachedPercentage(limit: number, spent: number, percentage: number) {
+  return toCents(spent) * 100 >= toCents(limit) * percentage;
+}
+
+/** Rounds to one decimal, but never up to a mark (80% or 100%) that was not reached yet. */
+function calculateUsagePercentage(limit: number, spent: number) {
+  if (limit <= 0) return 0;
+  const rounded = roundToOneDecimal((spent / limit) * 100);
+  const crossedMark = [100, budgetWarningThreshold].find(
+    (mark) => rounded >= mark && !hasReachedPercentage(limit, spent, mark),
+  );
+  return crossedMark === undefined ? rounded : roundToOneDecimal(crossedMark - 0.1);
 }
 
 function addAmount(totals: Map<string, number>, categoryId: string, amount: string | number) {

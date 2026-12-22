@@ -7,6 +7,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+### Corrigido
+
+- Orçamentos: o aviso de 80% e o uso de 100% aparecem só quando o valor chega lá. Antes, o
+  arredondamento avisava centavos antes e mostrava 100% com o limite ainda não atingido.
+
 ## [0.25.0-beta.3] - 2026-12-19
 
 Claude, ChatGPT e outros assistentes de IA passam a se conectar ao servidor MCP por OAuth: você entra,

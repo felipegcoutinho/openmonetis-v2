@@ -4,6 +4,7 @@ import {
   assertBudgetRuleFits,
   BudgetRuleError,
   calculateBudgetOverview,
+  calculateBudgetProgress,
   calculateBudgetSpending,
   planBudgetRuleAmountChange,
   planBudgetRuleStop,
@@ -30,6 +31,42 @@ test("keeps category excess separate from remaining limits", () => {
   assert.equal(result.exceededAmount, 100);
   assert.equal(result.committedAmount, 300);
   assert.equal(result.usagePercentage, 75);
+});
+
+test("budget status and percentage reach 80% and 100% only when the amount does", () => {
+  for (const [limit, spent, usagePercentage, status] of [
+    [1000, 799.5, 79.9, "onTrack"],
+    [1000, 799.96, 79.9, "onTrack"],
+    [1000, 799.99, 79.9, "onTrack"],
+    [1000, 800, 80, "warning"],
+    [1000, 800.01, 80, "warning"],
+    [1000, 999.49, 99.9, "warning"],
+    [1000, 999.99, 99.9, "warning"],
+    [1000, 1000, 100, "reached"],
+    [1000, 1000.01, 100, "exceeded"],
+    [300, 200, 66.7, "onTrack"],
+    [0.35, 0.28, 80, "warning"],
+    [0, 0, 0, "onTrack"],
+  ] as const) {
+    const progress = calculateBudgetProgress(limit, spent);
+    assert.deepEqual(
+      [progress.usagePercentage, progress.status],
+      [usagePercentage, status],
+      `${spent} of ${limit}`,
+    );
+  }
+  assert.equal(calculateBudgetProgress(1000, 799, 0.99).status, "onTrack");
+});
+
+test("the total of all limits is not shown as full before it is", () => {
+  const overview = calculateBudgetOverview([{ categoryId: "food", amount: 1000 }], {
+    actualByCategory: new Map([["food", 999.99]]),
+    projectedByCategory: new Map(),
+    uncategorizedActualAmount: 0,
+    uncategorizedProjectedAmount: 0,
+  });
+  assert.equal(overview.usagePercentage, 99.9);
+  assert.equal(overview.warningCount, 1);
 });
 
 test("breaks down unbudgeted expenses including recurrence-only and uncategorized entries", () => {

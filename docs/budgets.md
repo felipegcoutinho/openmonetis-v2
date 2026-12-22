@@ -15,6 +15,12 @@ de acordos de dívidas ainda não registradas como despesa.
   subcategoria acompanha apenas os gastos dela, e o resumo geral deduplica os sublimites para não
   somar nem o limite nem os gastos duas vezes.
 
+## Avisos de uso
+
+O aviso de atenção começa em 80% do limite, e o orçamento é atingido em 100%. A comparação usa os
+valores em centavos, não o percentual arredondado: R$ 799,96 de R$ 1.000,00 aparece como 79,9%, sem
+aviso, e R$ 999,99 como 99,9%.
+
 ## Limite do mês e orçamento recorrente
 
 Um orçamento pode valer só para um mês ou repetir todo mês. **Repetir todo mês** vem ligado ao
