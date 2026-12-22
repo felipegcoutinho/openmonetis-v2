@@ -14,7 +14,9 @@ A lógica de datas e ciclos fica em `packages/domain/src/cards.ts` e `packages/d
   o cartão junto com pagamentos, lançamentos, recorrências de cartão e séries parceladas órfãs.
 - **Regra de fechamento (`closingRuleType`):**
   - `fixedDay`: dia fixo (`closingDay` de 1 a 31, limitado ao último dia do mês). Quando
-    `dueDay <= closingDay`, o fechamento cai no mês anterior ao da fatura.
+    `dueDay <= closingDay`, o fechamento cai no mês anterior ao da fatura. Quando o vencimento é
+    depois, o fechamento fica no mesmo mês, no máximo um dia antes do vencimento (em fevereiro, um
+    cartão que fecha dia 29 e vence dia 30 fecha um dia antes).
   - `daysBeforeDue`: parte do vencimento nominal ajustado para o próximo dia útil quando cai em fim
     de semana (`moveToNextWeekday`) e subtrai `closingOffsetDays` (1 a 31) em dias corridos
     (`calendarDays`) ou dias úteis (`weekdays`).

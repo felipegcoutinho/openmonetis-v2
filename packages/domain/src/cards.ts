@@ -447,7 +447,7 @@ export function getInvoiceDates(input: {
   if (closingRule.type === "fixedDay") {
     const sameMonthClosing = createClampedDate(year, invoiceMonthIndex, closingRule.closingDay);
     closingDate =
-      input.dueDay <= closingRule.closingDay || sameMonthClosing >= nominalDueDate
+      input.dueDay <= closingRule.closingDay
         ? createClampedDate(year, invoiceMonthIndex - 1, closingRule.closingDay)
         : sameMonthClosing;
   } else {

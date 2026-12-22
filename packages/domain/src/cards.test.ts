@@ -571,3 +571,20 @@ test("an invoice with nothing to pay closes but is never overdue", () => {
   }
   assert.equal(statusOn("2026-10-20", [{ period: "2026-10", amount: -0.01 }]), "overdue");
 });
+
+test("a card closing and falling due on the last days of the month keeps one invoice for February", () => {
+  const card = { closingDay: 29, dueDay: 30 };
+  for (const [period, closingDate, dueDate] of [
+    ["2026-01", "2026-01-29", "2026-01-30"],
+    ["2026-02", "2026-02-27", "2026-02-28"],
+    ["2026-03", "2026-03-29", "2026-03-30"],
+    ["2028-02", "2028-02-28", "2028-02-29"],
+  ] as const) {
+    assert.deepEqual(getInvoiceDates({ ...card, period }), { closingDate, dueDate });
+  }
+  const invoiceOf = (purchaseDate: string) =>
+    deriveTransactionPeriod({ paymentMethod: "credit_card", purchaseDate, card });
+  assert.equal(invoiceOf("2026-01-30"), "2026-02");
+  assert.equal(invoiceOf("2026-02-15"), "2026-02");
+  assert.equal(invoiceOf("2026-02-28"), "2026-03");
+});

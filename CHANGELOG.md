@@ -39,6 +39,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Compromissos futuros: juros, multas e pagamentos avulsos de dívidas entram nas contas avulsas.
 - Visão geral: mover Status de pagamento para antes de Faturas não é mais desfeito. Qualquer ordem
   escolhida é mantida. Migration `0050_dashboard_legacy_layouts`.
+- Cartões: em fevereiro, uma compra em cartão que fecha no dia 29 e vence no dia 30 entra na fatura do
+  próprio mês.
 
 ### Notas de atualização
 
