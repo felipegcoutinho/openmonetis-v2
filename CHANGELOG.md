@@ -30,6 +30,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   quando cabe ao menos um centavo por pessoa em cada parcela.
 - API: o ajuste de saldo e o rendimento de contas recusam datas com ano abaixo de `1000`, como os demais
   contratos de escrita.
+- Caixa de entrada: uma regra cuja condição tem só acentos é recusada. Antes, ela valia para qualquer
+  texto.
 
 ## [0.25.0-beta.3] - 2026-12-19
 

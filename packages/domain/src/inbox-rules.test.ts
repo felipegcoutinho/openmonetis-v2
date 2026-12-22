@@ -225,6 +225,10 @@ test("an inbox rule draft rejects invalid names, conditions, actions and priorit
       "inbox_rule_invalid_condition",
     ],
     [
+      { conditions: [{ field: "originalText", operator: "contains", value: "\u0301 \u0303" }] },
+      "inbox_rule_invalid_condition",
+    ],
+    [
       { conditions: [{ field: "parsedAmount", operator: "equals", value: 0 }] },
       "inbox_rule_invalid_condition",
     ],

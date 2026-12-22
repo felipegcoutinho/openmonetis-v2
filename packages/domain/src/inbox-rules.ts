@@ -188,7 +188,8 @@ function normalizeCondition(condition: InboxRuleCondition): InboxRuleCondition {
   }
 
   const value = normalizeInboxSingleLine(condition.value);
-  if (!value) {
+  // Matching ignores accents, so a value made only of them would match every text.
+  if (!normalizeForMatch(value).trim()) {
     throw new InboxRuleError(
       "inbox_rule_invalid_condition",
       "Inbox rule text condition cannot be blank",
