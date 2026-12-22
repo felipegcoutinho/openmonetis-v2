@@ -12,8 +12,9 @@ Cada mês soma três camadas, sempre na parte da pessoa titular (`admin`):
   no mês, pagas ou pendentes.
 - **Recorrentes:** ocorrências de despesas recorrentes ativas, expandidas por período e contadas
   no mês de vencimento (ou da fatura, quando no cartão).
-- **Contas avulsas:** despesas únicas já lançadas no mês, de qualquer forma de pagamento; compras
-  no cartão entram pelo período da fatura.
+- **Contas avulsas:** despesas únicas já lançadas no mês, de qualquer forma de pagamento, com juros,
+  multas e pagamentos avulsos de dívidas ainda não registradas como despesa; compras no cartão
+  entram pelo período da fatura.
 
 Estornos e descontos de antecipação lançados no mês são abatidos do total comprometido
 (**Estornos e descontos**), com a mesma regra do Dashboard, e nunca contam como receita.

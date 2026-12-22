@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { invoicePaymentCategoryName, lateChargeCategoryName } from "@openmonetis/domain/categories";
 import type { DashboardBillsOutput } from "@openmonetis/validators/bills";
+import type { CommitmentsOutput } from "@openmonetis/validators/commitments";
 import type {
   PaginatedTransactionsOutput,
   TransactionImportMatchesOutput,
@@ -137,6 +138,11 @@ test("late charges are paid with a bill as their own expense and leave with it",
           785,
           "the account pays the bill and charges",
         );
+
+        const commitments = await api.data<CommitmentsOutput>(
+          await api.request("/reports/commitments?startPeriod=2020-01&endPeriod=2020-01", owner),
+        );
+        assert.equal(commitments.months[0]?.billsAmount, 215);
 
         // Charges change only through the bill's settlement.
         assert.ok(charge.recordId);

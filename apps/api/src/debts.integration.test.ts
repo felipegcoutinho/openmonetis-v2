@@ -107,6 +107,14 @@ test("debts keep their original amount, move accounts when paid and undo newest 
         ["Pagamento de dívida · Loja Centro", -400, owner.expenseCategoryId, true],
       );
       assert.equal(paid.entries.at(-1)?.transactionId, payment?.recordId);
+      const month = date.slice(0, 7);
+      const commitments = await api.data<CommitmentsOutput>(
+        await api.request(`/reports/commitments?startPeriod=${month}&endPeriod=${month}`, owner),
+      );
+      assert.deepEqual(
+        [commitments.months[0]?.installmentsAmount, commitments.months[0]?.billsAmount],
+        [0, 400],
+      );
 
       // The account movement changes only through the debt.
       await api.error(
@@ -629,6 +637,14 @@ test("debts keep their original amount, move accounts when paid and undo newest 
           pending: 0,
           total: 1787.83,
         });
+        const commitmentsAfter = await api.data<CommitmentsOutput>(
+          await api.request("/reports/commitments?startPeriod=2025-06&endPeriod=2025-06", owner),
+        );
+        assert.deepEqual(
+          [commitmentsAfter.months[0]?.installmentsAmount, commitmentsAfter.months[0]?.billsAmount],
+          [2287.83, 0],
+          "a paid installment is not counted again as a bill",
+        );
         const budgetAfter = await api.data<BudgetOverviewOutput>(
           await api.request("/budgets?period=2025-06", owner),
         );

@@ -1,13 +1,14 @@
 import {
   cards,
   db,
+  debtEntries,
   financialAccounts,
   people,
   transactionSplits,
   transactions,
 } from "@openmonetis/db";
 import type { CommitmentDebtAgreement } from "@openmonetis/domain/commitments";
-import { and, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, isNull, lte, notExists, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { CommitmentsRepository } from "../services/commitments.service";
 import { listDebtAgreementInstallmentsForUser } from "./debts.repository";
@@ -46,10 +47,21 @@ export const commitmentsRepository = {
   },
 
   /**
-   * Single launches of the period (card purchases by invoice period), plus refunds and invoice
-   * adjustments that reduce them. Installments and recurring series are read apart.
+   * Single launches of the period (card purchases by invoice period), late charges and loose debt
+   * payments, plus refunds and invoice adjustments that reduce them. Installments and recurring series are read apart.
    */
   async listSingleEntriesForUser(userId, startPeriod, endPeriod) {
+    // Agreement installments, paid or not, are already read by listDebtAgreementsForUser.
+    const paidAgreementInstallments = db
+      .select({ id: debtEntries.id })
+      .from(debtEntries)
+      .where(
+        and(
+          eq(debtEntries.userId, userId),
+          eq(debtEntries.transactionId, transactions.id),
+          isNotNull(debtEntries.installmentNumber),
+        ),
+      );
     const rows = await db
       .select({
         period: transactions.period,
@@ -95,7 +107,14 @@ export const commitmentsRepository = {
         and(
           eq(transactions.userId, userId),
           inArray(transactions.type, ["income", "expense"]),
-          inArray(transactions.origin, ["regular", "refund", "invoiceAdjustment"]),
+          inArray(transactions.origin, [
+            "regular",
+            "refund",
+            "invoiceAdjustment",
+            "lateCharge",
+            "debtPayment",
+          ]),
+          notExists(paidAgreementInstallments),
           eq(transactions.condition, "single"),
           gte(transactions.period, startPeriod),
           lte(transactions.period, endPeriod),

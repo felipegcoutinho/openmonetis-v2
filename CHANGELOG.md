@@ -36,6 +36,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   caracteres invisíveis.
 - API: um token não desfaz mais a baixa de uma transferência ao editar o lançamento. `isSettled: false`
   em `PATCH /transactions/{id}` com token responde `403 api_token_operation_not_allowed`.
+- Compromissos futuros: juros, multas e pagamentos avulsos de dívidas entram nas contas avulsas.
 
 ### Notas de atualização
 
