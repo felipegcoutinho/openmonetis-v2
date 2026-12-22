@@ -57,6 +57,8 @@ function snapshot(): DashboardSnapshotOutput {
       previousPeriod: "2026-05",
       incomeTotal: 10_000,
       expensesTotal: 7_000,
+      expensesBeforeCredits: [],
+      expenseCredits: [],
       income: [],
       expenses: [
         {

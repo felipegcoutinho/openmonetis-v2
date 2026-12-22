@@ -61,3 +61,21 @@ test("summary averages fall back to zero when nothing moved", () => {
   assert.equal(report.summary.averageMonthlyIncomeAmount, 0);
   assert.equal(report.summary.averageMonthlyNetAmount, 0);
 });
+
+test("accounts left out of the total balance never reach the trends", () => {
+  const entry = {
+    categoryId: "food",
+    transactionType: "expense" as const,
+    type: "expense" as const,
+    period: "2026-09",
+    amount: "-100.00",
+  };
+  const report = calculateCategoryTrends({
+    startPeriod: "2026-09",
+    endPeriod: "2026-09",
+    categories,
+    actualEntries: [entry, { ...entry, excludeFromBalance: true }],
+    recurringRules: [],
+  });
+  assert.equal(report.summary.expenseAmount, 100);
+});

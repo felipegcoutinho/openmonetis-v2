@@ -38,9 +38,9 @@ A regra pura vive em `packages/domain/src/category-trends.ts`:
     categoria de sistema **Pagamentos** são excluídos.
   - Em categorias de despesa, estornos (`refund`) e ajustes positivos de fatura reduzem o valor da
     categoria (`calculateExpenseImpact`); `periods[].expenseAmount` é limitado a `>= 0`.
-  - Diferente de [distribuição financeira](financial-distribution.md), o endpoint de evolução por
-    categoria não filtra contas marcadas como `excludeFromBalance` e inclui todas as ocorrências
-    recorrentes ativas do período (confirmadas ou pendentes).
+  - Contas marcadas como `excludeFromBalance` ficam fora, como na
+    [distribuição financeira](financial-distribution.md). Todas as ocorrências recorrentes ativas do
+    período entram, confirmadas ou pendentes.
 - **Variação e médias:**
   - `changeKind` pode ser `started` (mês anterior zerado e atual diferente de zero;
     `changePercentage: null`), `stable` (`0%`), `increase` ou `decrease` (percentual arredondado

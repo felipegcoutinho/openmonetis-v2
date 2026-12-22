@@ -82,7 +82,7 @@ function createServer(service: McpService, version: string, { userId, permission
       {
         title: "Month overview",
         description:
-          "Income and expenses of a month compared with the previous one, the last six months, what is paid or pending, and totals by category, all with only this person's share. balance is income minus expenses; totalAccountBalance is the confirmed money in the accounts, and projected adds what is still pending until the end of the month. Accounts with excludeFromBalance are left out of metrics and totalAccountBalance, but not of paymentStatus and the categories, so those can add up to more. A category includes its subcategories and is listed only if it had movement in the month: to see what dropped to zero, use compare_category_spending.",
+          "Income and expenses of a month compared with the previous one, the last six months, what is paid or pending, and totals by category, all with only this person's share. balance is income minus expenses; totalAccountBalance is the confirmed money in the accounts, and projected adds what is still pending until the end of the month. Accounts with excludeFromBalance are left out of everything here. A category includes its subcategories and is listed only if it had movement in the month: to see what dropped to zero, use compare_category_spending.",
         inputSchema: McpPeriodInputSchema,
         outputSchema: McpMonthOverviewOutputSchema,
         annotations: readOnlyAnnotations,
@@ -130,7 +130,7 @@ function createServer(service: McpService, version: string, { userId, permission
       {
         title: "Budgets and goals",
         description:
-          "Category budgets of a month and the progress of savings goals, which is always today's. committedAmount is what counts against the limit: actualSpentAmount (entries already recorded) plus projectedAmount (recurring expenses of the month, even those already paid, and pending debt installments). To say how much of a budget was used, use committedAmount, never actualSpentAmount alone. The budget of a category covers its subcategories.",
+          "Category budgets of a month and the progress of savings goals, which is always today's. committedAmount is what counts against the limit: actualSpentAmount (entries already recorded, including confirmed recurring expenses) plus projectedAmount (recurring expenses not confirmed yet and pending debt installments). To say how much of a budget was used, use committedAmount, never actualSpentAmount alone. The budget of a category covers its subcategories.",
         inputSchema: McpPeriodInputSchema,
         outputSchema: McpBudgetsAndGoalsOutputSchema,
         annotations: readOnlyAnnotations,
@@ -142,7 +142,7 @@ function createServer(service: McpService, version: string, { userId, permission
       {
         title: "Compare categories over time",
         description:
-          "Income and expenses by category, month by month, for up to 24 months, with the change between months. Has only this person's share and counts recurring entries of the month even if not paid yet. Averages divide only by the months with movement. A month can differ from get_month_overview: here a boleto counts in the month it falls due, not in the month of purchase, pending debt installments are left out, and accounts with excludeFromBalance are included.",
+          "Income and expenses by category, month by month, for up to 24 months, with the change between months. Has only this person's share and counts recurring entries of the month even if not paid yet. Averages divide only by the months with movement. A month can differ from get_month_overview: here pending debt installments are left out. Accounts with excludeFromBalance are left out in both.",
         inputSchema: McpCompareCategorySpendingInputSchema,
         outputSchema: McpCompareCategorySpendingOutputSchema,
         annotations: readOnlyAnnotations,

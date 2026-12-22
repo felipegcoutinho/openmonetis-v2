@@ -134,11 +134,14 @@ na nuvem dividem poucos IPs: use um teto folgado, como 60 por minuto.
 Sem `period`, a ferramenta usa o mês atual no Brasil. O mês é o de
 [competência](cards-and-invoices.md): compras no cartão contam no mês da fatura.
 
-Os totais de um mês podem diferir entre ferramentas, como já acontece entre as telas. Um boleto conta
-no mês da compra em `get_month_overview` e no do vencimento em `compare_category_spending`, e contas
-fora do saldo entram nas categorias, mas não nas receitas e despesas do mês. As descrições das
-ferramentas avisam o modelo. As regras estão em [painel](dashboard.md) e
-[evolução por categoria](category-trends.md).
+Contas fora do saldo total não entram nos totais do mês nem nas categorias. As duas ferramentas de
+totais só diferem nas parcelas pendentes de acordos de dívidas, que `compare_category_spending` deixa
+de fora. As regras estão em [regras de contabilização](accounting-rules.md).
+
+Em `get_month_overview`, `expensesByCategory` traz o gasto real de cada categoria, e
+`expenseCreditsByCategory`, as categorias com mais estornos que gastos: a diferença entre as duas é a
+despesa do mês com categoria. Nas faturas, `carriedCredit` é o crédito de faturas anteriores já descontado
+de `amount`.
 
 As regras financeiras são as mesmas da interface, porque as ferramentas chamam os mesmos services. A
 lista fica em `packages/domain/src/mcp.ts`, e os testes exigem que cada uma leia apenas operações

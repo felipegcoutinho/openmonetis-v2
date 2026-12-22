@@ -56,7 +56,8 @@ As regras puras ficam em `packages/domain/src/dashboard.ts`:
   mês.
 - **Competência, caixa e projeção:**
   - `metrics`, `history` (6 meses), `expenseDistribution`, `categoryBreakdown` e `peopleExpenses`
-    usam a competência do lançamento (boletos pelo mês de compra; cartão pelo período da fatura).
+    usam a competência do lançamento, a mesma dos demais relatórios (com vencimento, inclusive
+    boleto, pelo mês do vencimento; cartão pelo período da fatura).
   - `metrics.balance` (Resultado do mês) e o resultado de `history` são sempre
     receitas menos despesas brutas, somando de volta estornos e reduções de fatura. Transferências
     nunca entram nessa conta, nem quando uma das pontas é uma conta `excludeFromBalance`: guardar
@@ -79,10 +80,11 @@ As regras puras ficam em `packages/domain/src/dashboard.ts`:
   - `personSettlement` não entra em `metrics`, `projected` nem `peopleExpenses`.
   - Estornos e ajustes positivos de fatura (`isExpenseReduction`) reduzem `expenses` em vez de
     somar em `income`.
-  - Contas com `excludeFromBalance` ficam fora de `metrics`, `history`, `projected`,
-    `accounts.totalBalance` e `peopleExpenses`, mas continuam consideradas em `paymentStatus`,
-    `expenseDistribution` e `categoryBreakdown`.
-  - `categoryBreakdown` agrupa subcategorias na categoria pai.
+  - Contas com `excludeFromBalance`, e os cartões ligados a elas, ficam fora de todas as leituras do
+    painel, exceto do próprio saldo na lista de contas.
+  - `categoryBreakdown` agrupa subcategorias na categoria pai. Em `expenses`, o crédito de uma
+    categoria com mais estornos que gastos é descontado das demais; `expensesBeforeCredits` traz o
+    valor real de cada uma e `expenseCredits`, os créditos.
 
 ## Painel Precisa de atenção
 

@@ -1,7 +1,12 @@
 import type { CardClosingRule } from "./cards";
 import { fromCents, roundToTwoDecimals, toCents } from "./money";
 import { getRecurringDueDate } from "./recurring-expenses";
-import { getOccurrenceAmount, type SettlementAwareRule } from "./settlements";
+import {
+  getOccurrenceAmount,
+  isOccurrenceAccountHidden,
+  isOccurrencePosted,
+  type SettlementAwareRule,
+} from "./settlements";
 import {
   addMonthsToPeriod,
   calculateExpenseImpact,
@@ -27,6 +32,7 @@ export type BudgetCreateDraft = {
 };
 
 export type BudgetSpendingEntry = {
+  excludeFromBalance?: boolean;
   categoryId: string | null;
   origin: TransactionOrigin;
   type: TransactionType;
@@ -50,6 +56,9 @@ export type BudgetRecurringRule = SettlementAwareRule & {
   frequency: RecurrenceFrequency;
   paymentMethod: PaymentMethod;
   dueDate: string | null;
+  isSettled?: boolean | null;
+  excludeFromBalance?: boolean;
+  occurrenceAccountExclusions?: Record<string, boolean>;
   card: { closingDay: number | null; closingRule?: CardClosingRule; dueDay: number } | null;
   status: "active" | "paused" | "cancelled";
 };
@@ -129,6 +138,7 @@ export function calculateBudgetSpending(
   entries: BudgetSpendingEntry[],
   recurringRules: BudgetRecurringRule[],
   period: string,
+  today: string,
   pendingDebtInstallments: readonly BudgetPendingDebtInstallment[] = [],
 ): BudgetSpending {
   const actualByCategory = new Map<string, number>();
@@ -139,6 +149,7 @@ export function calculateBudgetSpending(
   for (const entry of entries) {
     const expenseImpact = calculateExpenseImpact(entry);
     if (
+      entry.excludeFromBalance ||
       settlesCountedSpending(entry.origin) ||
       entry.origin === "accountBalanceAdjustment" ||
       expenseImpact === 0
@@ -170,6 +181,7 @@ export function calculateBudgetSpending(
         frequency: rule.frequency,
         period: occurrencePeriod,
       })) {
+        if (isOccurrenceAccountHidden(rule, purchaseDate)) continue;
         const dueDate = getRecurringDueDate(rule.dueDate, purchaseDate);
         const transactionPeriod = deriveTransactionPeriod({
           paymentMethod: rule.paymentMethod,
@@ -179,16 +191,12 @@ export function calculateBudgetSpending(
         });
 
         if (transactionPeriod === period) {
+          const amount = getOccurrenceAmount(rule, purchaseDate, rule.amount);
+          const isPosted = isOccurrencePosted(rule, purchaseDate, today);
           if (rule.categoryId)
-            addAmount(
-              projectedByCategory,
-              rule.categoryId,
-              getOccurrenceAmount(rule, purchaseDate, rule.amount),
-            );
-          else
-            uncategorizedProjectedAmount += normalizedAmount(
-              getOccurrenceAmount(rule, purchaseDate, rule.amount),
-            );
+            addAmount(isPosted ? actualByCategory : projectedByCategory, rule.categoryId, amount);
+          else if (isPosted) uncategorizedActualAmount += normalizedAmount(amount);
+          else uncategorizedProjectedAmount += normalizedAmount(amount);
         }
       }
     }

@@ -93,7 +93,8 @@ export function createMcpService(services: McpServiceDependencies) {
         totalAccountBalance: snapshot.accounts.totalBalance,
         paymentStatus: snapshot.paymentStatus,
         incomeByCategory: snapshot.categoryBreakdown.income,
-        expensesByCategory: snapshot.categoryBreakdown.expenses,
+        expensesByCategory: snapshot.categoryBreakdown.expensesBeforeCredits,
+        expenseCreditsByCategory: snapshot.categoryBreakdown.expenseCredits,
       });
     },
 

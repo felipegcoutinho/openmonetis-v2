@@ -189,6 +189,7 @@ export type DashboardHistoryEntry = {
 
 export type DashboardPaymentStatusEntry = {
   adminAmount: number | null;
+  excludeFromBalance: boolean;
   isSettled: boolean;
   origin: DashboardTransactionOrigin;
   period: string;
@@ -209,6 +210,7 @@ export type DashboardPaymentStatus = {
 export type DashboardExpenseDistributionEntry = {
   amount: number;
   condition: TransactionCondition;
+  excludeFromBalance: boolean;
   origin: DashboardTransactionOrigin;
   paymentMethod: PaymentMethod;
   period: string;
@@ -238,6 +240,7 @@ export type DashboardCategoryBreakdownEntry = {
   categoryId: string;
   categoryIcon: string | null;
   categoryName: string;
+  excludeFromBalance: boolean;
   origin: DashboardTransactionOrigin;
   period: string;
   personRole: "admin" | "external";
@@ -255,8 +258,15 @@ export type DashboardCategoryBreakdownItem = {
 };
 
 export type DashboardCategoryBreakdown = {
+  /** Credits are spread over the other categories, so the items add up to the total. */
   expenses: DashboardCategoryBreakdownItem[];
   expensesTotal: number;
+  /** The same categories with what was really spent in each; `expenseCredits` is not deducted. */
+  expensesBeforeCredits: DashboardCategoryBreakdownItem[];
+  /** Categories whose refunds exceed their expenses in the month, as positive amounts. */
+  expenseCredits: Array<
+    Pick<DashboardCategoryBreakdownItem, "categoryId" | "categoryName" | "amount" | "count">
+  >;
   income: DashboardCategoryBreakdownItem[];
   incomeTotal: number;
 };
@@ -513,6 +523,7 @@ export function calculateDashboardPaymentStatus(
   for (const entry of entries) {
     if (
       entry.period !== period ||
+      entry.excludeFromBalance ||
       entry.adminAmount === null ||
       entry.type === "transfer" ||
       settlesCountedSpending(entry.origin) ||
@@ -563,6 +574,7 @@ export function calculateDashboardExpenseDistribution(
   const included = entries.filter(
     (entry) =>
       entry.period === period &&
+      !entry.excludeFromBalance &&
       entry.personRole === "admin" &&
       !settlesCountedSpending(entry.origin) &&
       entry.origin !== "accountBalanceAdjustment" &&
@@ -595,6 +607,8 @@ export function calculateDashboardCategoryBreakdown(
     incomeTotal: income.total,
     expenses: expenses.items,
     expensesTotal: expenses.total,
+    expensesBeforeCredits: expenses.itemsBeforeCredits,
+    expenseCredits: expenses.credits,
   };
 }
 
@@ -694,6 +708,7 @@ function groupCategoryBreakdown(
 
   for (const entry of entries) {
     if (
+      entry.excludeFromBalance ||
       entry.personRole !== "admin" ||
       entry.type === "transfer" ||
       settlesCountedSpending(entry.origin) ||
@@ -742,28 +757,49 @@ function groupCategoryBreakdown(
     positiveGroups.map(([, group]) => group.amountCents),
     totalCents,
   );
-  const items = positiveGroups
-    .flatMap(([categoryId, group], index) => {
-      const amountCents = resolvedAmounts[index] ?? 0;
-      if (amountCents <= 0) return [];
-      return [
-        {
-          categoryId,
-          categoryName: group.categoryName,
-          categoryIcon: group.categoryIcon,
-          amount: amountCents / 100,
-          previousAmount: group.previousAmountCents / 100,
-          count: group.count,
-          percentage: totalCents > 0 ? Math.round((amountCents / totalCents) * 1_000) / 10 : 0,
-        },
-      ];
-    })
-    .sort(
-      (left, right) =>
-        right.amount - left.amount || left.categoryName.localeCompare(right.categoryName),
-    );
+  const toItems = (amountsCents: readonly number[], itemsTotalCents: number) =>
+    positiveGroups
+      .flatMap(([categoryId, group], index) => {
+        const amountCents = amountsCents[index] ?? 0;
+        if (amountCents <= 0) return [];
+        return [
+          {
+            categoryId,
+            categoryName: group.categoryName,
+            categoryIcon: group.categoryIcon,
+            amount: amountCents / 100,
+            previousAmount: group.previousAmountCents / 100,
+            count: group.count,
+            percentage: Math.round((amountCents / itemsTotalCents) * 1_000) / 10,
+          },
+        ];
+      })
+      .sort(
+        (left, right) =>
+          right.amount - left.amount || left.categoryName.localeCompare(right.categoryName),
+      );
+  const positiveCents = positiveGroups.map(([, group]) => group.amountCents);
 
-  return { items, total: totalCents / 100 };
+  return {
+    items: toItems(resolvedAmounts, totalCents),
+    itemsBeforeCredits: toItems(
+      positiveCents,
+      positiveCents.reduce((total, amountCents) => total + amountCents, 0),
+    ),
+    credits: [...groups]
+      .filter(([, group]) => group.amountCents < 0)
+      .map(([categoryId, group]) => ({
+        categoryId,
+        categoryName: group.categoryName,
+        amount: -group.amountCents / 100,
+        count: group.count,
+      }))
+      .sort(
+        (left, right) =>
+          right.amount - left.amount || left.categoryName.localeCompare(right.categoryName),
+      ),
+    total: totalCents / 100,
+  };
 }
 
 function groupExpenseDistribution<

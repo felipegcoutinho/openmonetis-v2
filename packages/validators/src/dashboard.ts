@@ -119,6 +119,15 @@ export const DashboardCategoryBreakdownOutputSchema = z
     expensesTotal: z.number().finite().nonnegative(),
     income: z.array(dashboardCategoryBreakdownItemSchema),
     expenses: z.array(dashboardCategoryBreakdownItemSchema),
+    expensesBeforeCredits: z.array(dashboardCategoryBreakdownItemSchema),
+    expenseCredits: z.array(
+      dashboardCategoryBreakdownItemSchema.pick({
+        categoryId: true,
+        categoryName: true,
+        amount: true,
+        count: true,
+      }),
+    ),
   })
   .openapi("DashboardCategoryBreakdown");
 

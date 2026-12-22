@@ -40,6 +40,17 @@ export const recurringOccurrenceOverridesSql = sql<
   "occurrence_overrides",
 );
 
+// Resolve account metadata for each confirmed occurrence: its settlement account may differ
+// from the series account. Correlation keeps both occurrences and accounts scoped to the owner.
+export const recurringOccurrenceAccountExclusionsSql = sql<Record<string, boolean>>`coalesce((
+  select jsonb_object_agg(to_char(o.purchase_date, 'YYYY-MM-DD'), a.exclude_from_balance)
+  from recurring_transaction_occurrences o
+  inner join financial_accounts a on a.id = o.account_id and a.user_id = o.user_id
+  where o.user_id = ${rules.userId}
+    and o.recurring_series_id = ${rules.seriesId}
+    and o.is_settled = true
+), '{}'::jsonb)`.as("occurrence_account_exclusions");
+
 /** Interest and fines paid together with a bill, recorded as their own expense. */
 export type LateChargeInput = { amount: number; categoryId: string };
 

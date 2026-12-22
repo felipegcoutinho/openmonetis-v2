@@ -26,11 +26,14 @@ import {
 import { getDebtPaymentOrigin } from "@openmonetis/domain/debts";
 import { createDefaultUserPreferences } from "@openmonetis/domain/preferences";
 import { getRecurringDueDate } from "@openmonetis/domain/recurring-expenses";
-import { getOccurrenceAmount, type SettlementAwareRule } from "@openmonetis/domain/settlements";
+import {
+  getOccurrenceAmount,
+  isOccurrenceAccountHidden,
+  type SettlementAwareRule,
+} from "@openmonetis/domain/settlements";
 import {
   addMonthsToPeriod,
   buildTransferPostings,
-  deriveTransactionCompetencePeriod,
   deriveTransactionForecastPeriod,
   deriveTransactionPeriod,
   getPeriodEndDate,
@@ -103,6 +106,7 @@ export type DashboardRecurringRuleRecord = SettlementAwareRule & {
   card: { closingDay: number | null; closingRule: CardClosingRule; dueDay: number } | null;
   dueDate: string | null;
   excludeFromBalance: boolean;
+  occurrenceAccountExclusions?: Record<string, boolean>;
   frequency: RecurrenceFrequency;
   id: string;
   isSettled: boolean | null;
@@ -359,7 +363,7 @@ function expandRecurringRules(
             categoryParentName: rule.categoryParentName,
             categoryParentIcon: rule.categoryParentIcon,
             condition: "recurring",
-            excludeFromBalance: rule.excludeFromBalance,
+            excludeFromBalance: isOccurrenceAccountHidden(rule, purchaseDate),
             origin: rule.origin,
             paymentMethod: rule.paymentMethod,
             purchaseDate,
@@ -440,6 +444,7 @@ function expandRecurringPaymentStatusEntries(input: {
             rule.adminAmount === null
               ? null
               : getOccurrenceAmount(rule, purchaseDate, rule.adminAmount, "admin"),
+          excludeFromBalance: isOccurrenceAccountHidden(rule, purchaseDate),
           isSettled:
             rule.paymentMethod === "credit_card"
               ? Boolean(rule.cardId && invoiceStatusByCard.get(`${rule.cardId}:${period}`))
@@ -485,19 +490,15 @@ function expandRecurringExpenseDistributionEntries(
           dueDate: getRecurringDueDate(rule.dueDate, purchaseDate),
           card: rule.card,
         });
-        const competencePeriod = deriveTransactionCompetencePeriod({
-          paymentMethod: rule.paymentMethod,
-          period: transactionPeriod,
-          purchaseDate,
-        });
-        if (competencePeriod !== period) continue;
+        if (transactionPeriod !== period) continue;
 
         entries.push({
           amount: getOccurrenceAmount(rule, purchaseDate, rule.adminAmount, "admin"),
           condition: "recurring",
+          excludeFromBalance: isOccurrenceAccountHidden(rule, purchaseDate),
           origin: rule.origin,
           paymentMethod: rule.paymentMethod,
-          period: competencePeriod,
+          period: transactionPeriod,
           personRole: "admin",
           type: rule.type,
         });
@@ -532,11 +533,7 @@ function buildPrimaryPersonMetricEntries(
       forecastAmount: amount,
       forecastPeriod,
       origin: transaction.origin,
-      period: deriveTransactionCompetencePeriod({
-        paymentMethod: transaction.paymentMethod,
-        period: transaction.period,
-        purchaseDate: transaction.purchaseDate,
-      }),
+      period: transaction.period,
       personRole: transaction.adminAmount === null ? transaction.personRole : ("admin" as const),
       type: transaction.type,
     };
@@ -901,6 +898,7 @@ export function createDashboardService(
       const entries: DashboardPaymentStatusEntry[] = [
         ...settlePaidInvoicePurchases(transactions, invoiceStatuses).map((transaction) => ({
           adminAmount: transaction.adminAmount === null ? null : Number(transaction.adminAmount),
+          excludeFromBalance: transaction.excludeFromBalance,
           isSettled: transaction.isSettled,
           origin: transaction.origin,
           period: transaction.period,
@@ -916,6 +914,7 @@ export function createDashboardService(
           .filter((item) => item.dueDate.slice(0, 7) === period)
           .map((item) => ({
             adminAmount: -Math.abs(Number(item.amount)),
+            excludeFromBalance: false,
             isSettled: false,
             origin: getDebtPaymentOrigin(item.recordedAsExpense),
             period,
@@ -943,13 +942,10 @@ export function createDashboardService(
                 {
                   amount: Number(transaction.adminAmount),
                   condition: transaction.condition,
+                  excludeFromBalance: transaction.excludeFromBalance,
                   origin: transaction.origin,
                   paymentMethod: transaction.paymentMethod,
-                  period: deriveTransactionCompetencePeriod({
-                    paymentMethod: transaction.paymentMethod,
-                    period: transaction.period,
-                    purchaseDate: transaction.purchaseDate,
-                  }),
+                  period: transaction.period,
                   personRole: "admin" as const,
                   type: transaction.type,
                 },
@@ -961,6 +957,7 @@ export function createDashboardService(
           .map((item) => ({
             amount: -Math.abs(Number(item.amount)),
             condition: "installment" as const,
+            excludeFromBalance: false,
             origin: "debtPayment" as const,
             paymentMethod: "boleto" as const,
             period,
@@ -1006,12 +1003,9 @@ export function createDashboardService(
               categoryParentId: transaction.categoryParentId,
               categoryParentName: transaction.categoryParentName,
               categoryParentIcon: transaction.categoryParentIcon,
+              excludeFromBalance: transaction.excludeFromBalance,
               origin: transaction.origin,
-              period: deriveTransactionCompetencePeriod({
-                paymentMethod: transaction.paymentMethod,
-                period: transaction.period,
-                purchaseDate: transaction.purchaseDate,
-              }),
+              period: transaction.period,
               personRole: "admin" as const,
               type: transaction.type,
             },
@@ -1036,6 +1030,7 @@ export function createDashboardService(
               categoryParentId: item.paymentCategoryParentId,
               categoryParentName: item.paymentCategoryParentName,
               categoryParentIcon: item.paymentCategoryParentIcon,
+              excludeFromBalance: false,
               origin: "debtPayment" as const,
               period: itemPeriod,
               personRole: "admin" as const,
@@ -1127,11 +1122,7 @@ function buildPersonExpenseEntries(
       ),
       excludeFromBalance: transaction.excludeFromBalance,
       origin: transaction.origin,
-      period: deriveTransactionCompetencePeriod({
-        paymentMethod: transaction.paymentMethod,
-        period: transaction.period,
-        purchaseDate: transaction.purchaseDate,
-      }),
+      period: transaction.period,
       personAvatarUrl: person.personAvatarUrl,
       personId: person.personId,
       personName: person.personName,

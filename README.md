@@ -192,6 +192,8 @@ detalhes e as convenções no [`guia de arquitetura`](docs/architecture.md).
 
 ### Planejamento, painel e relatórios
 
+- [`docs/accounting-rules.md`](docs/accounting-rules.md): o que cada lançamento faz no saldo, na
+  fatura, no orçamento e nos relatórios;
 - [`docs/dashboard.md`](docs/dashboard.md): snapshot mensal, widgets configuráveis, fundo colorido
   do topo, regras contábeis e painel Precisa de atenção;
 - [`docs/calendar.md`](docs/calendar.md): calendário de vencimentos, faturas e tarefas do mês;

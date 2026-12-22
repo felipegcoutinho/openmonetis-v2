@@ -123,6 +123,9 @@ export const McpMonthOverviewOutputSchema = z.object({
   paymentStatus: DashboardPaymentStatusOutputSchema.omit({ period: true }),
   incomeByCategory: z.array(categoryTotalSchema),
   expensesByCategory: z.array(categoryTotalSchema),
+  expenseCreditsByCategory: DashboardCategoryBreakdownOutputSchema.shape.expenseCredits.describe(
+    "Categories whose refunds exceeded their expenses. Subtract them from expensesByCategory to reach the expenses of the month.",
+  ),
 });
 
 export const McpSearchTransactionsOutputSchema = PaginatedTransactionsOutputSchema.extend({

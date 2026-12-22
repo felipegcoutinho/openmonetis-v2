@@ -4,7 +4,8 @@ O relatório em **Relatórios → Distribuição financeira** mostra as categori
 despesa de um mês, agrupando subcategorias sem duplicar os valores. Usa o período dos lançamentos,
 com valores efetivos quando houver baixa, e respeita a pessoa selecionada e seus rateios.
 
-- **Lançados:** lançamentos avulsos, parcelas e ocorrências recorrentes confirmadas.
+- **Lançados:** lançamentos avulsos, parcelas, ocorrências recorrentes confirmadas e, no cartão, as
+  que já chegaram à data da compra.
 - **Com previsões:** inclui também as demais ocorrências de recorrências do mês e parcelas
   pendentes de acordos de dívidas ainda não registradas como despesa. Confirmar uma ocorrência ou
   pagar uma parcela substitui o valor previsto pelo efetivo; não adiciona uma segunda despesa.

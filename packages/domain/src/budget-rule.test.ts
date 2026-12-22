@@ -67,6 +67,7 @@ test("calculateBudgetRuleReport counts only marked savings, separates unallocate
   const report = calculateBudgetRuleReport({
     period: "2026-10",
     mode: "actual",
+    today: "2026-09-30",
     targets: defaultBudgetRuleTargets,
     historyMonths: 2,
     actualEntries: [
@@ -233,6 +234,7 @@ test("calculateBudgetRuleReport handles zero income without NaN percentages", ()
   const report = calculateBudgetRuleReport({
     period: "2026-10",
     mode: "actual",
+    today: "2026-09-30",
     targets: defaultBudgetRuleTargets,
     historyMonths: 1,
     actualEntries: [
@@ -406,6 +408,7 @@ test("calculateBudgetRuleReport expands recurrences by mode, honors settlement o
   const actual = calculateBudgetRuleReport({
     period: "2026-10",
     mode: "actual",
+    today: "2026-09-30",
     targets: defaultBudgetRuleTargets,
     historyMonths: 1,
     actualEntries: [],
@@ -421,9 +424,23 @@ test("calculateBudgetRuleReport expands recurrences by mode, honors settlement o
   assert.equal(actual.unclassifiedAmount, 0);
   assert.ok(actual.items.some((item) => item.type === "income" && item.name === "Salário mensal"));
 
+  // A card purchase counts from its date on: the invoice settles it, so it is never confirmed.
+  const afterCardPurchase = calculateBudgetRuleReport({
+    period: "2026-10",
+    mode: "actual",
+    today: "2026-10-31",
+    targets: defaultBudgetRuleTargets,
+    historyMonths: 1,
+    actualEntries: [],
+    recurringRules,
+    pendingDebtInstallments,
+  });
+  assert.equal(afterCardPurchase.buckets.find((b) => b.bucket === "wants")?.actualAmount, 100);
+
   const forecast = calculateBudgetRuleReport({
     period: "2026-10",
     mode: "forecast",
+    today: "2026-09-30",
     targets: defaultBudgetRuleTargets,
     historyMonths: 1,
     actualEntries: [],
@@ -446,6 +463,7 @@ test("calculateBudgetRuleReport counts each installment only in its own period a
   const report = calculateBudgetRuleReport({
     period: "2026-10",
     mode: "actual",
+    today: "2026-09-30",
     targets: defaultBudgetRuleTargets,
     historyMonths: 3,
     actualEntries: [
@@ -561,6 +579,7 @@ test("calculateBudgetRuleReport normalizes -0 percentages, ignores non-finite pe
   const report = calculateBudgetRuleReport({
     period: "2026-06",
     mode: "forecast",
+    today: "2026-09-30",
     targets: defaultBudgetRuleTargets,
     historyMonths: 1,
     actualEntries: [
@@ -635,6 +654,7 @@ test("calculateBudgetRuleReport normalizes -0 percentages, ignores non-finite pe
   const tinyDeficit = calculateBudgetRuleReport({
     period: "2026-06",
     mode: "actual",
+    today: "2026-09-30",
     targets: defaultBudgetRuleTargets,
     historyMonths: 1,
     actualEntries: [
@@ -676,6 +696,7 @@ test("calculateBudgetRuleReport normalizes -0 percentages, ignores non-finite pe
   const malformedHistory = calculateBudgetRuleReport({
     period: "2026-06",
     mode: "actual",
+    today: "2026-09-30",
     targets: defaultBudgetRuleTargets,
     historyMonths: Number.NaN,
     actualEntries: [

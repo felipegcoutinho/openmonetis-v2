@@ -14,8 +14,9 @@ A lógica pura vive em `packages/domain/src/accounts.ts`:
 - **Tipos (`account_type`):** `checking`, `savings`, `investment`, `cash`, `benefits` e `other`.
 - **Flags da conta:**
   - `excludeFromBalance` (padrão `false`): mantém a conta visível em `/accounts` com seu próprio
-    saldo, mas exclui a conta (e os cartões/lançamentos vinculados) dos consolidados do painel,
-    compromissos futuros e distribuição financeira.
+    saldo, mas exclui a conta (e os cartões/lançamentos vinculados) do saldo total, do painel,
+    dos orçamentos e dos relatórios de receitas e despesas
+    ([regra completa](accounting-rules.md#5-conta-marcada-como-fora-do-saldo-total)).
   - `allowNegativeBalance` (padrão `false`): libera transferências de saída mesmo sem saldo
     suficiente (veja [transferências](transfers.md#permitir-saldo-negativo)).
   - `isArchived` (padrão `false`): inativa a conta (impede novos lançamentos, importações,

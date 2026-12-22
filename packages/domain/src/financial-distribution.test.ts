@@ -48,10 +48,12 @@ function calculate(
   actualEntries: CategoryTrendActualEntry[],
   mode: "actual" | "forecast" = "actual",
   recurringRules: CategoryTrendRecurringRule[] = [],
+  today = "2026-10-31",
 ) {
   return calculateFinancialDistribution({
     period: "2026-10",
     mode,
+    today,
     categories,
     actualEntries,
     recurringRules,
@@ -114,6 +116,20 @@ test("settled recurring occurrences use effective allocations in actual mode and
     ]).expenseAmount,
     0,
   );
+});
+
+test("a recurring card purchase counts as recorded from its purchase date on", () => {
+  const onCard: CategoryTrendRecurringRule = {
+    ...recurring,
+    anchorDate: "2026-10-10",
+    startDate: "2026-10-10",
+    paymentMethod: "credit_card",
+    isSettled: null,
+    card: { closingDay: 20, dueDay: 27 },
+  };
+  assert.equal(calculate([], "actual", [onCard], "2026-10-09").expenseAmount, 0);
+  assert.equal(calculate([], "actual", [onCard], "2026-10-10").expenseAmount, 100);
+  assert.equal(calculate([], "forecast", [onCard], "2026-10-09").expenseAmount, 100);
 });
 
 test("deficits and excess refunds conserve positive Sankey flows without manufacturing income", () => {
@@ -240,6 +256,7 @@ test("flows beyond the per-side limit are folded into one grouped flow that cons
   const report = calculateFinancialDistribution({
     period: "2026-10",
     mode: "actual",
+    today: "2026-10-31",
     categories: ids.map((categoryId, index) => ({
       categoryId,
       name: `Expense ${index}`,
@@ -270,6 +287,7 @@ test("financial distribution includes pending unrecorded debt installments only 
   const actual = calculateFinancialDistribution({
     period: "2026-10",
     mode: "actual",
+    today: "2026-10-31",
     categories,
     actualEntries: [entry(incomeId, 1000, "income")],
     recurringRules: [],
@@ -282,6 +300,7 @@ test("financial distribution includes pending unrecorded debt installments only 
   const forecast = calculateFinancialDistribution({
     period: "2026-10",
     mode: "forecast",
+    today: "2026-10-31",
     categories,
     actualEntries: [entry(incomeId, 1000, "income")],
     recurringRules: [],

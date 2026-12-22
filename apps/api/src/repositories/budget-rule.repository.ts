@@ -28,6 +28,7 @@ import { effectiveRecurringEndDateSql } from "./recurring-transactions.repositor
 import {
   effectiveSplitAmountSql,
   effectiveTransactionAmountSql,
+  recurringOccurrenceAccountExclusionsSql,
   recurringOccurrenceOverridesSql,
 } from "./settlements.repository";
 
@@ -48,15 +49,6 @@ const recurringDestinationAccounts = alias(
 );
 const parentCategories = alias(categories, "budget_rule_parent_categories");
 const recurringParentCategories = alias(categories, "budget_rule_recurring_parent_categories");
-
-const recurringOccurrenceAccountExclusionsSql = sql<Record<string, boolean>>`coalesce((
-  select jsonb_object_agg(to_char(o.purchase_date, 'YYYY-MM-DD'), a.exclude_from_balance)
-  from recurring_transaction_occurrences o
-  inner join financial_accounts a on a.id = o.account_id and a.user_id = o.user_id
-  where o.user_id = ${recurringTransactionRules.userId}
-    and o.recurring_series_id = ${recurringTransactionRules.seriesId}
-    and o.is_settled = true
-), '{}'::jsonb)`.as("occurrence_account_exclusions");
 
 export const budgetRuleRepository = {
   async getSettingsForUser(userId) {

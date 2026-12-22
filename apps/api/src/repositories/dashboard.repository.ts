@@ -15,9 +15,8 @@ import {
   transactions,
 } from "@openmonetis/db";
 import { resolveCardClosingRule } from "@openmonetis/domain/cards";
-import { getPeriodEndDate } from "@openmonetis/domain/transactions";
 import { getPeriodEndDateString } from "@openmonetis/shared/date-time";
-import { and, eq, gte, lte, or, sql } from "drizzle-orm";
+import { and, eq, gte, lte, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { DashboardRepository } from "../services/dashboard.service";
 import { listDebtAgreementInstallmentsForUser } from "./debts.repository";
@@ -25,6 +24,7 @@ import { effectiveRecurringEndDateSql } from "./recurring-transactions.repositor
 import {
   effectiveSplitAmountSql,
   effectiveTransactionAmountSql,
+  recurringOccurrenceAccountExclusionsSql,
   recurringOccurrenceOverridesSql,
 } from "./settlements.repository";
 
@@ -43,10 +43,6 @@ const transactionCategories = alias(categories, "dashboard_transaction_categorie
 const recurringCategories = alias(categories, "dashboard_recurring_categories");
 const transactionSplitPeople = alias(people, "dashboard_transaction_split_people");
 const recurringSplitPeople = alias(people, "dashboard_recurring_split_people");
-
-function periodStart(period: string) {
-  return new Date(`${period}-01T00:00:00.000Z`);
-}
 
 function toDateString(value: Date | null) {
   return value?.toISOString().slice(0, 10) ?? null;
@@ -183,16 +179,8 @@ export const dashboardRepository = {
       .where(
         and(
           eq(transactions.userId, userId),
-          startPeriod
-            ? or(
-                gte(transactions.period, startPeriod),
-                gte(transactions.purchaseDate, periodStart(startPeriod)),
-              )
-            : undefined,
-          or(
-            lte(transactions.period, period),
-            lte(transactions.purchaseDate, getPeriodEndDate(period)),
-          ),
+          startPeriod ? gte(transactions.period, startPeriod) : undefined,
+          lte(transactions.period, period),
         ),
       );
 
@@ -260,6 +248,7 @@ export const dashboardRepository = {
           "configured_end_date",
         ),
         occurrenceOverrides: recurringOccurrenceOverridesSql,
+        occurrenceAccountExclusions: recurringOccurrenceAccountExclusionsSql,
         dueDate: recurringTransactionRules.dueDate,
         personId: recurringPeople.id,
         personName: recurringPeople.name,
@@ -353,6 +342,7 @@ export const dashboardRepository = {
       categoryIcon: row.categoryIcon,
       adminAmount: row.adminAmount,
       occurrenceOverrides: row.occurrenceOverrides,
+      occurrenceAccountExclusions: row.occurrenceAccountExclusions,
 
       configuredEndDate: row.configuredEndDate,
       cardId: row.cardId,
@@ -415,15 +405,7 @@ export const dashboardRepository = {
           eq(transactionSplitPeople.userId, userId),
         ),
       )
-      .where(
-        and(
-          eq(transactionSplits.userId, userId),
-          or(
-            lte(transactions.period, period),
-            lte(transactions.purchaseDate, getPeriodEndDate(period)),
-          ),
-        ),
-      );
+      .where(and(eq(transactionSplits.userId, userId), lte(transactions.period, period)));
   },
 
   listRecurringPersonSplits(userId, periodEnd) {

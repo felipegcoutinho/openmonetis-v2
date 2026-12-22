@@ -819,16 +819,6 @@ export function deriveTransactionPostingDate(input: {
   return input.purchaseDate;
 }
 
-export function deriveTransactionCompetencePeriod(input: {
-  paymentMethod: PaymentMethod | null;
-  period: string;
-  purchaseDate: string;
-}) {
-  if (input.paymentMethod === "boleto") return getPeriodFromDate(input.purchaseDate);
-
-  return input.period;
-}
-
 export function deriveTransactionForecastPeriod(input: {
   dueDate?: string | null;
   isSettled: boolean;

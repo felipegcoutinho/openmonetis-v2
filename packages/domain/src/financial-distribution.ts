@@ -47,6 +47,7 @@ export type FinancialDistributionPendingDebtInstallment = {
 export function calculateFinancialDistribution(input: {
   period: string;
   mode: "actual" | "forecast";
+  today: string;
   categories: readonly CategoryTrendCategory[];
   actualEntries: readonly CategoryTrendActualEntry[];
   recurringRules: readonly CategoryTrendRecurringRule[];
@@ -79,8 +80,7 @@ export function calculateFinancialDistribution(input: {
     ],
     actualEntries: [...input.actualEntries, ...forecastDebtEntries],
     recurringRules: input.recurringRules,
-    recurringOccurrenceScope: input.mode === "actual" ? "settled" : "all",
-    excludeHiddenAccounts: true,
+    postedAsOf: input.mode === "actual" ? input.today : undefined,
   });
   const sumCents = (type: "income" | "expense") =>
     report.categories

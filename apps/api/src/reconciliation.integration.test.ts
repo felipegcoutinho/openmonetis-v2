@@ -39,8 +39,6 @@ with card_months as (
       else t.amount
     end) as amount,
     t.period,
-    case when t.payment_method = 'boleto'
-      then to_char(t.purchase_date, 'YYYY-MM') else t.period end as competence,
     case when t.is_settled then coalesce(
       to_char(t.settled_date, 'YYYY-MM'),
       case when t.payment_method = 'boleto' then to_char(t.boleto_payment_date, 'YYYY-MM') end,
@@ -58,7 +56,7 @@ with card_months as (
         where s.id is not null and a ->> 'personId' = s.person_id::text),
       s.amount, o.settled_amount, r.amount
     ) else coalesce(s.amount, r.amount) end) as amount,
-    p.period, p.period as competence,
+    p.period,
     case when coalesce(o.is_settled, r.is_settled) and r.card_id is null
       then coalesce(to_char(o.settled_date, 'YYYY-MM'), p.period) end as cash_month
   from recurring_transaction_rules r
@@ -277,6 +275,41 @@ test("statement, dashboard, invoices, accounts and MCP agree with the stored row
           settledAmount: 195,
         }),
       );
+      await create(`/transactions/${boleto.recordId}/refunds`, {
+        amount: 30,
+        receivedAt: "2025-02-05",
+      });
+      const receivedBoleto = await add({
+        type: "income",
+        paymentMethod: "boleto",
+        name: "Bill issued to a customer",
+        amount: 500,
+        purchaseDate: "2024-11-10",
+        dueDate: "2024-12-10",
+        categoryId: owner.incomeCategoryId,
+        accountId: wallet.id,
+      });
+      await api.data(
+        await api.request("/transactions/settlement", owner, "PATCH", {
+          ids: [receivedBoleto.recordId],
+          isSettled: true,
+          settledDate: "2024-12-12",
+        }),
+      );
+      const rent = await add({
+        type: "income",
+        condition: "recurring",
+        recurrenceFrequency: "monthly",
+        recurrenceEndDate: "2025-03-31",
+        paymentMethod: "boleto",
+        name: "Rent charged by bill",
+        amount: 700,
+        purchaseDate: "2025-02-10",
+        dueDate: "2025-02-10",
+        categoryId: owner.incomeCategoryId,
+        accountId: wallet.id,
+      });
+      await settleOccurrence(rent, "2025-02-10");
       for (const [destination, amount, date] of [
         [savings, 150, "2024-12-31"],
         [reserve, 300, "2025-01-15"],
@@ -360,16 +393,16 @@ test("statement, dashboard, invoices, accounts and MCP agree with the stored row
 
       await t.test("the scenario adds up to amounts worked out by hand", async () => {
         const december = await get<DashboardSnapshotOutput>("/dashboard/snapshot?period=2024-12");
-        // 20.00 installment + 29.90 subscription + 55.00 gym + 195.00 bill - 3.34 refund.
-        assert.equal(december.metrics.expenses.current, 296.56);
-        assert.equal(december.metrics.income.current, 4000);
-        assert.equal(december.metrics.balance.current, 3703.44);
+        // 20.00 installment + 29.90 subscription + 55.00 gym - 3.34 refund.
+        assert.equal(december.metrics.expenses.current, 101.56);
+        assert.equal(december.metrics.income.current, 4500);
+        assert.equal(december.metrics.balance.current, 4398.44);
         const january = await get<DashboardSnapshotOutput>("/dashboard/snapshot?period=2025-01");
-        // 20.00 installment + 29.90 subscription + 28.00 other card + 50.00 gym.
-        assert.equal(january.metrics.expenses.current, 127.9);
-        // The categories also count the 25.00 paid from the account left out of the balance.
-        assert.equal(january.categoryBreakdown.expensesTotal, 152.9);
-        assert.equal(january.accounts.totalBalance, 12360.1);
+        // 20.00 installment + 29.90 subscription + 28.00 other card + 50.00 gym + 195.00 bill. The
+        // 25.00 paid from the account left out of the balance count nowhere.
+        assert.equal(january.metrics.expenses.current, 322.9);
+        assert.equal(january.categoryBreakdown.expensesTotal, 322.9);
+        assert.equal(january.accounts.totalBalance, 12860.1);
       });
 
       await t.test(
@@ -401,12 +434,12 @@ test("statement, dashboard, invoices, accounts and MCP agree with the stored row
           );
           const overview = await mcp("get_month_overview", { period });
 
-          // Dashboard and MCP totals: the admin's share, by competence.
+          // Dashboard and MCP totals: the admin's share, by month.
           const totals = await ledger(
             `select case when reduction or type = 'expense' then 'expenses' else 'income' end as key,
               sum(round(case when reduction or type = 'expense' then -amount else amount end * 100))::int as total
             from ledger
-            where competence = $2 and role = 'admin' and not neutral and not excluded
+            where period = $2 and role = 'admin' and not neutral and not excluded
             group by 1`,
             period,
           );
@@ -430,30 +463,32 @@ test("statement, dashboard, invoices, accounts and MCP agree with the stored row
           const byCategory = await ledger(
             `select category_id::text as key, sum(round(-amount * 100))::int as total
             from ledger
-            where competence = $2 and role = 'admin' and not neutral and (reduction or type = 'expense')
+            where period = $2 and role = 'admin' and not neutral and not excluded
+              and (reduction or type = 'expense')
             group by 1`,
             period,
           );
-          for (const [reader, items] of [
-            ["dashboard", snapshot.categoryBreakdown.expenses],
-            ["MCP", overview.expensesByCategory],
-          ] as const) {
-            const read = sumByKey(
-              items.map((item: { categoryId: string; amount: number }) => [
-                item.categoryId,
-                cents(item.amount),
-              ]),
-            );
-            assert.equal(sumValues(read), sumValues(byCategory), `${reader} categories total`);
-            // A category left with a credit is not listed: the credit is taken from the others.
-            if (Object.values(byCategory).every((total) => total > 0)) {
-              assert.deepEqual(read, byCategory, `${reader} categories`);
-            } else {
-              for (const [id, total] of Object.entries(read)) {
-                assert.ok(total <= (byCategory[id] ?? 0), `${reader} category above its spending`);
-              }
+          type CategoryTotal = { categoryId: string; amount: number };
+          const toEntries = (items: CategoryTotal[], sign = 1) =>
+            items.map((item) => [item.categoryId, sign * cents(item.amount)] as const);
+          const onScreen = sumByKey(toEntries(snapshot.categoryBreakdown.expenses));
+          assert.equal(sumValues(onScreen), sumValues(byCategory), "dashboard categories total");
+          // A category left with a credit is not listed: the credit is taken from the others.
+          if (Object.values(byCategory).every((total) => total > 0)) {
+            assert.deepEqual(onScreen, byCategory, "dashboard categories");
+          } else {
+            for (const [id, total] of Object.entries(onScreen)) {
+              assert.ok(total <= (byCategory[id] ?? 0), "dashboard category above its spending");
             }
           }
+          assert.deepEqual(
+            sumByKey([
+              ...toEntries(overview.expensesByCategory),
+              ...toEntries(overview.expenseCreditsByCategory, -1),
+            ]),
+            byCategory,
+            "MCP categories",
+          );
           assert.deepEqual(
             sumByKey(
               snapshot.peopleExpenses.items.map((item) => [item.personId, cents(item.amount)]),
@@ -461,7 +496,7 @@ test("statement, dashboard, invoices, accounts and MCP agree with the stored row
             await ledger(
               `select person_id::text as key, sum(round(-amount * 100))::int as total
               from ledger
-              where competence = $2 and not neutral and not excluded
+              where period = $2 and not neutral and not excluded
                 and (reduction or type = 'expense')
               group by 1`,
               period,

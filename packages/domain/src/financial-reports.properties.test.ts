@@ -126,6 +126,7 @@ test("dashboard, person summary and financial distribution conserve cents and bo
                     categoryId: "cat-a",
                     categoryIcon: null,
                     categoryName: "A",
+                    excludeFromBalance: false,
                     origin: "regular" as const,
                     period,
                     personRole: "admin" as const,
@@ -140,6 +141,7 @@ test("dashboard, person summary and financial distribution conserve cents and bo
                     categoryId: "cat-b",
                     categoryIcon: null,
                     categoryName: "B",
+                    excludeFromBalance: false,
                     origin: "regular" as const,
                     period,
                     personRole: "admin" as const,
@@ -152,6 +154,7 @@ test("dashboard, person summary and financial distribution conserve cents and bo
               categoryId: "cat-b",
               categoryIcon: null,
               categoryName: "B",
+              excludeFromBalance: false,
               origin: "refund",
               period,
               personRole: "admin",
@@ -166,6 +169,12 @@ test("dashboard, person summary and financial distribution conserve cents and bo
           toCents(breakdown.expensesTotal),
         );
         assert.ok(breakdown.expenses.every((item) => item.amount > 0 && item.percentage <= 100));
+        const sumCents = (items: readonly { amount: number }[]) =>
+          items.reduce((sum, item) => sum + toCents(item.amount), 0);
+        assert.equal(
+          sumCents(breakdown.expensesBeforeCredits) - sumCents(breakdown.expenseCredits),
+          expACents + expBCents - refundBCents,
+        );
 
         const distribution = calculateDashboardExpenseDistribution(
           [
@@ -174,6 +183,7 @@ test("dashboard, person summary and financial distribution conserve cents and bo
                   {
                     amount: -fromCents(expACents),
                     condition: "single" as const,
+                    excludeFromBalance: false,
                     origin: "regular" as const,
                     paymentMethod: "pix" as const,
                     period,
@@ -187,6 +197,7 @@ test("dashboard, person summary and financial distribution conserve cents and bo
                   {
                     amount: -fromCents(expBCents),
                     condition: "installment" as const,
+                    excludeFromBalance: false,
                     origin: "regular" as const,
                     paymentMethod: "credit_card" as const,
                     period,
@@ -198,6 +209,7 @@ test("dashboard, person summary and financial distribution conserve cents and bo
             {
               amount: fromCents(refundBCents),
               condition: "installment",
+              excludeFromBalance: false,
               origin: "refund",
               paymentMethod: "credit_card",
               period,
@@ -217,6 +229,7 @@ test("dashboard, person summary and financial distribution conserve cents and bo
             {
               adminAmount: -fromCents(expACents + expBCents),
               isSettled: settledA,
+              excludeFromBalance: false,
               origin: "regular",
               period,
               type: "expense",
@@ -224,6 +237,7 @@ test("dashboard, person summary and financial distribution conserve cents and bo
             {
               adminAmount: fromCents(refundBCents),
               isSettled: settledRefund,
+              excludeFromBalance: false,
               origin: "refund",
               period,
               type: "income",
@@ -269,6 +283,7 @@ test("dashboard, person summary and financial distribution conserve cents and bo
         const finDist = calculateFinancialDistribution({
           period,
           mode: "actual",
+          today: "2026-06-30",
           categories: [
             { categoryId: "cat-a", name: "A", icon: null, type: "expense" },
             { categoryId: "cat-b", name: "B", icon: null, type: "expense" },

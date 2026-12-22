@@ -5,6 +5,7 @@ import {
   getAmountPaidWithLateCharge,
   getDaysPaidLate,
   getOccurrenceAmount,
+  isOccurrencePosted,
   planLateCharge,
   planSettlement,
   SettlementError,
@@ -238,4 +239,35 @@ test("the amount paid adds the charges in cents", () => {
   assert.equal(getAmountPaidWithLateCharge(0.1, 0.2), 0.3);
   assert.equal(getAmountPaidWithLateCharge(200, 0), 200);
   assert.equal(getAmountPaidWithLateCharge(200, Number.NaN), 200);
+});
+
+test("an occurrence is posted once confirmed, or on a card from its purchase date on", () => {
+  const today = "2026-09-15";
+  const account = { paymentMethod: "pix" as const, isSettled: false };
+  assert.equal(isOccurrencePosted(account, "2026-09-10", today), false);
+  assert.equal(
+    isOccurrencePosted(
+      { ...account, occurrenceOverrides: { "2026-09-10": { isSettled: true } } },
+      "2026-09-10",
+      today,
+    ),
+    true,
+  );
+  assert.equal(isOccurrencePosted({ ...account, isSettled: true }, "2026-09-10", today), true);
+  assert.equal(
+    isOccurrencePosted(
+      {
+        ...account,
+        isSettled: true,
+        occurrenceOverrides: { "2026-09-10": { isSettled: false } },
+      },
+      "2026-09-10",
+      today,
+    ),
+    false,
+  );
+
+  const card = { paymentMethod: "credit_card" as const, isSettled: null };
+  assert.equal(isOccurrencePosted(card, "2026-09-15", today), true);
+  assert.equal(isOccurrencePosted(card, "2026-09-16", today), false);
 });

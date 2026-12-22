@@ -277,6 +277,7 @@ test("category breakdown and expense distribution conserve net totals under cros
         categoryName: "A",
         origin: "regular",
         period: "2026-06",
+        excludeFromBalance: false,
         personRole: "admin",
         type: "expense",
       },
@@ -287,6 +288,7 @@ test("category breakdown and expense distribution conserve net totals under cros
         categoryName: "B",
         origin: "refund",
         period: "2026-06",
+        excludeFromBalance: false,
         personRole: "admin",
         type: "income",
       },
@@ -309,6 +311,7 @@ test("category breakdown and expense distribution conserve net totals under cros
         origin: "regular",
         paymentMethod: "pix",
         period: "2026-06",
+        excludeFromBalance: false,
         personRole: "admin",
         type: "expense",
       },
@@ -318,6 +321,7 @@ test("category breakdown and expense distribution conserve net totals under cros
         origin: "refund",
         paymentMethod: "credit_card",
         period: "2026-06",
+        excludeFromBalance: false,
         personRole: "admin",
         type: "income",
       },
@@ -447,4 +451,61 @@ test("a month with only transfers has no result to compare against", () => {
 
   assert.equal(metrics.balance.previous, 0);
   assert.equal(metrics.balance.hasPreviousData, false);
+});
+
+test("a category credit is reported apart, without shrinking the other categories", () => {
+  const entry = {
+    categoryIcon: null,
+    excludeFromBalance: false,
+    origin: "regular" as const,
+    period: "2026-09",
+    personRole: "admin" as const,
+    type: "expense" as const,
+  };
+  const breakdown = calculateDashboardCategoryBreakdown(
+    [
+      { ...entry, amount: -300, categoryId: "food", categoryName: "Mercado" },
+      { ...entry, amount: -100, categoryId: "home", categoryName: "Casa" },
+      {
+        ...entry,
+        amount: 40,
+        categoryId: "travel",
+        categoryName: "Viagem",
+        origin: "refund",
+        type: "income",
+      },
+      {
+        ...entry,
+        amount: -999,
+        categoryId: "food",
+        categoryName: "Mercado",
+        excludeFromBalance: true,
+      },
+    ],
+    "2026-09",
+    "2026-08",
+  );
+
+  assert.deepEqual(
+    breakdown.expenses.map((item) => [item.categoryName, item.amount]),
+    [
+      ["Mercado", 270],
+      ["Casa", 90],
+    ],
+  );
+  assert.deepEqual(
+    breakdown.expensesBeforeCredits.map((item) => [
+      item.categoryName,
+      item.amount,
+      item.percentage,
+    ]),
+    [
+      ["Mercado", 300, 75],
+      ["Casa", 100, 25],
+    ],
+  );
+  assert.deepEqual(breakdown.expenseCredits, [
+    { categoryId: "travel", categoryName: "Viagem", amount: 40, count: 1 },
+  ]);
+  assert.equal(breakdown.expensesTotal, 360);
 });

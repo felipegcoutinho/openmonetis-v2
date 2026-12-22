@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   assertBudgetRuleFits,
+  type BudgetRecurringRule,
   BudgetRuleError,
   calculateBudgetOverview,
   calculateBudgetProgress,
@@ -400,7 +401,7 @@ test("pending unrecorded debt agreement installments project into budgets and ro
     { id: "health", parentId: null },
     { id: "wellness", parentId: "health" },
   ];
-  const beforePaymentSpending = calculateBudgetSpending([], [], "2026-12", [
+  const beforePaymentSpending = calculateBudgetSpending([], [], "2026-12", "2026-12-01", [
     { categoryId: "wellness", recordedAsExpense: false, amount: "1787.83", dueDate: "2026-12-05" },
     // Already recorded as expense: never counted again in budgets.
     { categoryId: "wellness", recordedAsExpense: true, amount: "900.00", dueDate: "2026-12-10" },
@@ -425,6 +426,7 @@ test("pending unrecorded debt agreement installments project into budgets and ro
     ],
     [],
     "2026-12",
+    "2026-12-31",
     [],
   );
   const afterOverview = calculateBudgetOverview(
@@ -436,4 +438,89 @@ test("pending unrecorded debt agreement installments project into budgets and ro
   assert.equal(afterOverview.projectedAmount, 0);
   assert.equal(afterOverview.committedAmount, 1787.83);
   assert.equal(afterOverview.availableAmount, 212.17);
+});
+
+test("posted recurring occurrences count as spent and the others stay projected", () => {
+  const rule: BudgetRecurringRule = {
+    categoryId: "mercado",
+    type: "expense",
+    amount: "-50.00",
+    anchorDate: "2026-09-10",
+    startDate: "2026-09-10",
+    endDate: null,
+    frequency: "monthly",
+    paymentMethod: "pix",
+    dueDate: null,
+    card: null,
+    status: "active",
+    isSettled: false,
+  };
+  const card = { closingDay: 25, dueDay: 28 };
+  const spending = calculateBudgetSpending(
+    [],
+    [
+      {
+        ...rule,
+        occurrenceOverrides: { "2026-09-10": { isSettled: true, amount: "-55.00" } },
+      },
+      rule,
+      { ...rule, categoryId: null, paymentMethod: "credit_card", card, isSettled: null },
+      {
+        ...rule,
+        categoryId: null,
+        amount: "-20.00",
+        paymentMethod: "credit_card",
+        card,
+        isSettled: null,
+        anchorDate: "2026-09-20",
+        startDate: "2026-09-20",
+      },
+    ],
+    "2026-09",
+    "2026-09-15",
+  );
+
+  assert.equal(spending.actualByCategory.get("mercado"), 55);
+  assert.equal(spending.projectedByCategory.get("mercado"), 50);
+  assert.equal(spending.uncategorizedActualAmount, 50);
+  assert.equal(spending.uncategorizedProjectedAmount, 20);
+});
+
+test("accounts left out of the total balance never reach budgets", () => {
+  const rule: BudgetRecurringRule = {
+    categoryId: "mercado",
+    type: "expense",
+    amount: "-50.00",
+    anchorDate: "2026-09-10",
+    startDate: "2026-09-10",
+    endDate: null,
+    frequency: "monthly",
+    paymentMethod: "pix",
+    dueDate: null,
+    card: null,
+    status: "active",
+  };
+  const entry = {
+    categoryId: "mercado",
+    origin: "regular" as const,
+    type: "expense" as const,
+    amount: "-100.00",
+  };
+  const spending = calculateBudgetSpending(
+    [entry, { ...entry, excludeFromBalance: true }],
+    [
+      { ...rule, excludeFromBalance: true },
+      // Settled on a visible account, although the series belongs to a hidden one.
+      {
+        ...rule,
+        excludeFromBalance: true,
+        occurrenceOverrides: { "2026-09-10": { isSettled: true } },
+        occurrenceAccountExclusions: { "2026-09-10": false },
+      },
+    ],
+    "2026-09",
+    "2026-09-15",
+  );
+  assert.equal(spending.actualByCategory.get("mercado"), 150);
+  assert.equal(spending.projectedByCategory.get("mercado"), undefined);
 });

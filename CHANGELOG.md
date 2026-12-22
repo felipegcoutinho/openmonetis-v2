@@ -54,6 +54,16 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Cartões: a trava de limite considera que recorrências consomem o crédito de estornos, como a tela do
   cartão.
 - API: `carriedCredit` nas faturas e nos cartões, também no MCP.
+- Painel: boletos contam no mês do vencimento, como nas outras telas. Um boleto parcelado aparece uma
+  parcela por mês, e não inteiro no mês da compra.
+- Contas marcadas como Fora do saldo total ficam fora também das categorias e do status de pagamento do
+  painel, dos orçamentos e da evolução por categoria.
+- Orçamentos: uma recorrência já confirmada, ou já comprada no cartão, passa de previsto para lançado.
+  O total usado não muda.
+- Regra 50/30/20 e Distribuição financeira: recorrências no cartão entram em Lançados a partir da data
+  da compra.
+- API: `expensesBeforeCredits` e `expenseCredits` nas categorias do painel. No MCP, `expensesByCategory`
+  traz o gasto real, e `expenseCreditsByCategory`, as categorias com mais estornos que gastos.
 
 ### Notas de atualização
 
@@ -64,6 +74,9 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   pendentes. Faça um backup antes de atualizar e acompanhe `docker compose logs migrator`.
 - Contas: se você compensou a falta de um boleto recebido com Ajustar saldo, exclua esse ajuste para não
   contar em dobro.
+- Relatórios: totais de meses passados podem mudar, por causa do mês dos boletos e das contas fora do
+  saldo total. Nenhum lançamento é alterado.
+- Ambiente e Compose: nenhuma mudança.
 
 ## [0.25.0-beta.3] - 2026-12-19
 

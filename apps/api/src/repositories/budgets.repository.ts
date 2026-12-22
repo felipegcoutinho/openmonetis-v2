@@ -4,6 +4,7 @@ import {
   cards,
   categories,
   db,
+  financialAccounts,
   people,
   recurringTransactionRules,
   recurringTransactionSplits,
@@ -21,6 +22,7 @@ import { effectiveRecurringEndDateSql } from "./recurring-transactions.repositor
 import {
   effectiveSplitAmountSql,
   effectiveTransactionAmountSql,
+  recurringOccurrenceAccountExclusionsSql,
   recurringOccurrenceOverridesSql,
 } from "./settlements.repository";
 
@@ -28,6 +30,10 @@ const transactionPeople = alias(people, "budget_transaction_people");
 const splitPeople = alias(people, "budget_split_people");
 const recurringPeople = alias(people, "budget_recurring_people");
 const recurringSplitPeople = alias(people, "budget_recurring_split_people");
+const transactionAccounts = alias(financialAccounts, "budget_transaction_accounts");
+const transactionCardAccounts = alias(financialAccounts, "budget_card_accounts");
+const recurringAccounts = alias(financialAccounts, "budget_recurring_accounts");
+const recurringCardAccounts = alias(financialAccounts, "budget_recurring_card_accounts");
 
 const budgetWithCategoryColumns = {
   id: budgets.id,
@@ -242,12 +248,31 @@ export const budgetsRepository = {
         categoryId: transactions.categoryId,
         origin: transactions.origin,
         type: transactions.type,
+        excludeFromBalance:
+          sql<boolean>`coalesce(${transactionAccounts.excludeFromBalance}, ${transactionCardAccounts.excludeFromBalance}, false)`.as(
+            "exclude_from_balance",
+          ),
         amount:
           sql<string>`case when ${transactionSplits.id} is not null then ${effectiveSplitAmountSql} else ${effectiveTransactionAmountSql} end`.as(
             "amount",
           ),
       })
       .from(transactions)
+      .leftJoin(cards, and(eq(transactions.cardId, cards.id), eq(cards.userId, userId)))
+      .leftJoin(
+        transactionAccounts,
+        and(
+          eq(transactions.accountId, transactionAccounts.id),
+          eq(transactionAccounts.userId, userId),
+        ),
+      )
+      .leftJoin(
+        transactionCardAccounts,
+        and(
+          eq(cards.accountId, transactionCardAccounts.id),
+          eq(transactionCardAccounts.userId, userId),
+        ),
+      )
       .innerJoin(
         transactionPeople,
         and(eq(transactions.personId, transactionPeople.id), eq(transactionPeople.userId, userId)),
@@ -294,6 +319,12 @@ export const budgetsRepository = {
           "configured_end_date",
         ),
         occurrenceOverrides: recurringOccurrenceOverridesSql,
+        isSettled: recurringTransactionRules.isSettled,
+        excludeFromBalance:
+          sql<boolean>`coalesce(${recurringAccounts.excludeFromBalance}, ${recurringCardAccounts.excludeFromBalance}, false)`.as(
+            "exclude_from_balance",
+          ),
+        occurrenceAccountExclusions: recurringOccurrenceAccountExclusionsSql,
         allocationPersonId:
           sql<string>`coalesce(${recurringTransactionSplits.personId}, ${recurringTransactionRules.personId})`.as(
             "allocation_person_id",
@@ -335,6 +366,20 @@ export const budgetsRepository = {
         cards,
         and(eq(recurringTransactionRules.cardId, cards.id), eq(cards.userId, userId)),
       )
+      .leftJoin(
+        recurringAccounts,
+        and(
+          eq(recurringTransactionRules.accountId, recurringAccounts.id),
+          eq(recurringAccounts.userId, userId),
+        ),
+      )
+      .leftJoin(
+        recurringCardAccounts,
+        and(
+          eq(cards.accountId, recurringCardAccounts.id),
+          eq(recurringCardAccounts.userId, userId),
+        ),
+      )
       .where(
         and(
           eq(recurringTransactionRules.userId, userId),
@@ -354,6 +399,9 @@ export const budgetsRepository = {
       startDate: row.startDate.toISOString().slice(0, 10),
       endDate: row.endDate?.toISOString().slice(0, 10) ?? null,
       occurrenceOverrides: row.occurrenceOverrides,
+      isSettled: row.isSettled,
+      excludeFromBalance: row.excludeFromBalance,
+      occurrenceAccountExclusions: row.occurrenceAccountExclusions,
       allocationPersonId: row.allocationPersonId,
 
       configuredEndDate: row.configuredEndDate,

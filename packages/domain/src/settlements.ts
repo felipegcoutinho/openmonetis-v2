@@ -93,6 +93,33 @@ export function getOccurrenceAmount(
   return Number(state.amount);
 }
 
+/**
+ * Whether a recurring occurrence already counts as recorded. On a card it does from its purchase
+ * date on, because the invoice is what gets paid; anywhere else, once it is confirmed.
+ */
+export function isOccurrencePosted(
+  rule: Pick<SettlementAwareRule, "occurrenceOverrides"> & {
+    paymentMethod: PaymentMethod;
+    isSettled?: boolean | null;
+  },
+  purchaseDate: string,
+  today: string,
+) {
+  if (rule.paymentMethod === "credit_card") return purchaseDate <= today;
+  return (rule.occurrenceOverrides?.[purchaseDate]?.isSettled ?? rule.isSettled) === true;
+}
+
+/**
+ * Whether an occurrence belongs to an account left out of the total balance. A confirmed
+ * occurrence follows the account it was settled on, which may differ from the series account.
+ */
+export function isOccurrenceAccountHidden(
+  rule: { excludeFromBalance?: boolean; occurrenceAccountExclusions?: Record<string, boolean> },
+  purchaseDate: string,
+) {
+  return rule.occurrenceAccountExclusions?.[purchaseDate] ?? rule.excludeFromBalance ?? false;
+}
+
 /** Prefix of the expense that records interest and fines paid together with a bill. */
 export const lateChargeNamePrefix = "Juros e multa";
 const maximumMoneyAmount = 999_999_999.99;

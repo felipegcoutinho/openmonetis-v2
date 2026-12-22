@@ -34,7 +34,8 @@ A lógica pura vive em `packages/domain/src/budget-rule.ts` usando aritmética e
 - **Base (100%):** receitas líquidas da **pessoa administradora** no período selecionado,
   respeitando sua fatia em rateios (`transaction_splits`) e a exclusão de contas
   `excludeFromBalance`.
-- **Modos:** `actual` (apenas lançamentos e ocorrências confirmadas) e `forecast` (inclui
+- **Modos:** `actual` (lançamentos, ocorrências confirmadas e, no cartão, as que já chegaram à data
+  da compra) e `forecast` (inclui
   recorrências previstas e parcelas pendentes de acordos de dívidas ainda não registradas como
   despesa).
 - **Transferências:** apenas a perna de saída é considerada, e somente quando classificada;

@@ -5,7 +5,7 @@ import {
   moneyToCents,
 } from "./installments";
 import { getRecurringDueDate } from "./recurring-expenses";
-import { getOccurrenceAmount } from "./settlements";
+import { getOccurrenceAmount, isOccurrenceAccountHidden } from "./settlements";
 import {
   addMonthsToPeriod,
   calculateExpenseImpact,
@@ -176,7 +176,7 @@ export function calculateCommitments(input: {
         frequency: rule.frequency,
         period: occurrencePeriod,
       })) {
-        if (rule.occurrenceAccountExclusions?.[purchaseDate] ?? rule.excludeFromBalance) continue;
+        if (isOccurrenceAccountHidden(rule, purchaseDate)) continue;
         const transactionPeriod = deriveTransactionPeriod({
           paymentMethod: rule.paymentMethod,
           purchaseDate,

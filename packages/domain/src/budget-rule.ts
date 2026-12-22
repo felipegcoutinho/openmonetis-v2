@@ -2,7 +2,12 @@ import type { AccountType } from "./accounts";
 import type { CardClosingRule } from "./cards";
 import { fromCents, toCents } from "./money";
 import { getRecurringDueDate } from "./recurring-expenses";
-import { getOccurrenceAmount, type SettlementAwareRule } from "./settlements";
+import {
+  getOccurrenceAmount,
+  isOccurrenceAccountHidden,
+  isOccurrencePosted,
+  type SettlementAwareRule,
+} from "./settlements";
 import {
   addMonthsToPeriod,
   calculateExpenseImpact,
@@ -410,6 +415,7 @@ function addClassifiedOrUnclassified(
 export function calculateBudgetRuleReport(input: {
   period: string;
   mode: BudgetRuleMode;
+  today: string;
   targets: BudgetRuleTargets;
   historyMonths?: number;
   actualEntries: readonly BudgetRuleActualEntry[];
@@ -553,11 +559,8 @@ export function calculateBudgetRuleReport(input: {
         frequency: rule.frequency,
         period: purchasePeriod,
       })) {
-        if (rule.occurrenceAccountExclusions?.[purchaseDate] ?? rule.excludeFromBalance) continue;
-        if (
-          input.mode === "actual" &&
-          (rule.occurrenceOverrides?.[purchaseDate]?.isSettled ?? rule.isSettled) !== true
-        ) {
+        if (isOccurrenceAccountHidden(rule, purchaseDate)) continue;
+        if (input.mode === "actual" && !isOccurrencePosted(rule, purchaseDate, input.today)) {
           continue;
         }
         const transactionPeriod = deriveTransactionPeriod({

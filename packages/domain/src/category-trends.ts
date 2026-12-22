@@ -2,7 +2,12 @@ import type { CardClosingRule } from "./cards";
 import { expandCategoryIds, invoicePaymentCategoryName } from "./categories";
 import { fromCents, roundToTwoDecimals } from "./money";
 import { getRecurringDueDate } from "./recurring-expenses";
-import { getOccurrenceAmount, type SettlementAwareRule } from "./settlements";
+import {
+  getOccurrenceAmount,
+  isOccurrenceAccountHidden,
+  isOccurrencePosted,
+  type SettlementAwareRule,
+} from "./settlements";
 import {
   addMonthsToPeriod,
   calculateExpenseImpact,
@@ -123,8 +128,8 @@ export function calculateCategoryTrends(input: {
   categories: readonly CategoryTrendCategory[];
   actualEntries: readonly CategoryTrendActualEntry[];
   recurringRules: readonly CategoryTrendRecurringRule[];
-  recurringOccurrenceScope?: "all" | "settled";
-  excludeHiddenAccounts?: boolean;
+  /** When given, only recurring occurrences already recorded on this date count. */
+  postedAsOf?: string;
 }): CategoryTrendsReport {
   const periods = listPeriods(input.startPeriod, input.endPeriod);
   const lookbackPeriod = addMonthsToPeriod(input.startPeriod, -1);
@@ -158,7 +163,7 @@ export function calculateCategoryTrends(input: {
   const amountsByCategory = new Map<string, Map<string, CategoryPeriodAmounts>>();
 
   for (const entry of input.actualEntries) {
-    if (input.excludeHiddenAccounts && entry.excludeFromBalance) continue;
+    if (entry.excludeFromBalance) continue;
     if (entry.period < lookbackPeriod || entry.period > input.endPeriod) continue;
     if (
       entry.transactionType === "transfer" ||
@@ -209,16 +214,8 @@ export function calculateCategoryTrends(input: {
         frequency: rule.frequency,
         period: purchasePeriod,
       })) {
-        if (
-          input.excludeHiddenAccounts &&
-          (rule.occurrenceAccountExclusions?.[purchaseDate] ?? rule.excludeFromBalance)
-        )
-          continue;
-        if (
-          input.recurringOccurrenceScope === "settled" &&
-          (rule.occurrenceOverrides?.[purchaseDate]?.isSettled ?? rule.isSettled) !== true
-        )
-          continue;
+        if (isOccurrenceAccountHidden(rule, purchaseDate)) continue;
+        if (input.postedAsOf && !isOccurrencePosted(rule, purchaseDate, input.postedAsOf)) continue;
         const transactionPeriod = deriveTransactionPeriod({
           paymentMethod: rule.paymentMethod,
           purchaseDate,

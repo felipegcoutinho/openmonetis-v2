@@ -4,6 +4,10 @@
 compara esse limite com o que já foi lançado, com as recorrências previstas e com parcelas pendentes
 de acordos de dívidas ainda não registradas como despesa.
 
+Uma recorrência conta como prevista até ser confirmada ou, no cartão, até a data da compra; depois,
+como lançada. O total usado do limite é o mesmo. Contas marcadas como **Fora do saldo total** não
+entram.
+
 ## Subcategorias e sublimites
 
 - Um orçamento definido em uma **categoria principal** considera automaticamente os gastos diretos

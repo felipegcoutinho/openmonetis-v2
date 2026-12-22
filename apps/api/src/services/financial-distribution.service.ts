@@ -5,6 +5,7 @@ import {
   getPreviousDistributionPeriod,
 } from "@openmonetis/domain/financial-distribution";
 import { getPeriodEndDate } from "@openmonetis/domain/transactions";
+import { getCurrentDateInBrazil } from "@openmonetis/shared/date-time";
 import type { ListFinancialDistributionQuery } from "@openmonetis/validators/financial-distribution";
 import type { CategoryTrendsRepository } from "./category-trends.service";
 
@@ -17,7 +18,10 @@ export type FinancialDistributionRepository = CategoryTrendsRepository & {
   ): Promise<FinancialDistributionPendingDebtInstallment[]>;
 };
 
-export function createFinancialDistributionService(repository: FinancialDistributionRepository) {
+export function createFinancialDistributionService(
+  repository: FinancialDistributionRepository,
+  getToday: () => string = getCurrentDateInBrazil,
+) {
   return {
     async list(userId: string, query: ListFinancialDistributionQuery) {
       const previousPeriod = getPreviousDistributionPeriod(query.period);
@@ -46,9 +50,11 @@ export function createFinancialDistributionService(repository: FinancialDistribu
               ) ?? Promise.resolve([]))
             : Promise.resolve([]),
         ]);
+      const today = getToday();
       const calculate = (period: string) =>
         calculateFinancialDistribution({
           mode: query.mode,
+          today,
           period,
           categories,
           actualEntries,

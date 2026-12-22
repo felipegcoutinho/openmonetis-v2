@@ -15,7 +15,7 @@ import {
   type TransactionOrigin,
   type TransactionType,
 } from "@openmonetis/domain/transactions";
-import { getCurrentPeriodInBrazil } from "@openmonetis/shared/date-time";
+import { getCurrentDateInBrazil, getCurrentPeriodInBrazil } from "@openmonetis/shared/date-time";
 import type {
   ClassifyBudgetRuleItemInput,
   GetBudgetRuleReportQuery,
@@ -63,7 +63,10 @@ export type BudgetRuleRepository = {
   ): Promise<boolean>;
 };
 
-export function createBudgetRuleService(repository: BudgetRuleRepository) {
+export function createBudgetRuleService(
+  repository: BudgetRuleRepository,
+  getToday: () => string = getCurrentDateInBrazil,
+) {
   return {
     async getSettings(userId: string): Promise<BudgetRuleTargets> {
       const saved = await repository.getSettingsForUser(userId);
@@ -100,6 +103,7 @@ export function createBudgetRuleService(repository: BudgetRuleRepository) {
       return calculateBudgetRuleReport({
         period,
         mode: query.mode,
+        today: getToday(),
         targets: settings ?? defaultBudgetRuleTargets,
         historyMonths,
         actualEntries,

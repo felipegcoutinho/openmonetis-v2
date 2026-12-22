@@ -142,14 +142,11 @@ function scenarioRepository(...transactions: DashboardTransactionRecord[]): Dash
     listRecurringOccurrenceStates: async () => [],
     listRecurringRules: async () => [],
     listTransactionsThroughPeriod: async (_userId, period) =>
-      transactions.filter(
-        (transaction) =>
-          transaction.period <= period || transaction.purchaseDate.slice(0, 7) <= period,
-      ),
+      transactions.filter((transaction) => transaction.period <= period),
   };
 }
 
-test("early paid boleto affects competence and cash in August without a September forecast", async () => {
+test("a boleto paid early leaves the account in August and counts as a September expense", async () => {
   const boleto = boletoRecord(true);
   const service = createDashboardService(scenarioRepository(boleto), {
     list: async (_userId, period) => [accountBalance(period, period < "2026-08" ? 1_000 : 900)],
@@ -166,12 +163,12 @@ test("early paid boleto affects competence and cash in August without a Septembe
       expenses: august.metrics.expenses.current,
       projected: august.metrics.projected.current,
     },
-    { balance: -100, expenses: 100, projected: 900 },
+    { balance: 0, expenses: 0, projected: 900 },
   );
   assert.equal(august.accounts.totalBalance, 900);
-  assert.equal(august.categoryBreakdown.expensesTotal, 100);
-  assert.equal(august.peopleExpenses.totalAmount, 100);
-  assert.equal(august.expenseDistribution.totalAmount, 100);
+  assert.equal(august.categoryBreakdown.expensesTotal, 0);
+  assert.equal(august.peopleExpenses.totalAmount, 0);
+  assert.equal(august.expenseDistribution.totalAmount, 0);
   assert.equal(august.paymentStatus.expenses.total, 0);
   assert.deepEqual(
     {
@@ -179,12 +176,12 @@ test("early paid boleto affects competence and cash in August without a Septembe
       expenses: september.metrics.expenses.current,
       projected: september.metrics.projected.current,
     },
-    { balance: 0, expenses: 0, projected: 900 },
+    { balance: -100, expenses: 100, projected: 900 },
   );
   assert.equal(september.accounts.totalBalance, 900);
-  assert.equal(september.categoryBreakdown.expensesTotal, 0);
-  assert.equal(september.peopleExpenses.totalAmount, 0);
-  assert.equal(september.expenseDistribution.totalAmount, 0);
+  assert.equal(september.categoryBreakdown.expensesTotal, 100);
+  assert.equal(september.peopleExpenses.totalAmount, 100);
+  assert.equal(september.expenseDistribution.totalAmount, 100);
   assert.deepEqual(september.paymentStatus.expenses, {
     confirmed: 100,
     pending: 0,
@@ -192,7 +189,7 @@ test("early paid boleto affects competence and cash in August without a Septembe
   });
 });
 
-test("pending boleto reduces only the September cash forecast", async () => {
+test("a pending boleto only affects September, the month it falls due", async () => {
   const boleto = boletoRecord(false);
   const service = createDashboardService(scenarioRepository(boleto), {
     list: async (_userId, period) => [accountBalance(period, 1_000)],
@@ -209,7 +206,7 @@ test("pending boleto reduces only the September cash forecast", async () => {
       expenses: august.expenses.current,
       projected: august.projected.current,
     },
-    { balance: -100, expenses: 100, projected: 1_000 },
+    { balance: 0, expenses: 0, projected: 1_000 },
   );
   assert.deepEqual(
     {
@@ -217,7 +214,7 @@ test("pending boleto reduces only the September cash forecast", async () => {
       expenses: september.expenses.current,
       projected: september.projected.current,
     },
-    { balance: 0, expenses: 0, projected: 900 },
+    { balance: -100, expenses: 100, projected: 900 },
   );
 });
 
@@ -344,6 +341,7 @@ test("invoice reductions preserve the nonnegative unbudgeted spending contract",
     [{ categoryId: null, origin: "invoiceAdjustment", type: "expense", amount: "20.00" }],
     [],
     "2026-09",
+    "2026-09-30",
   );
 
   assert.equal(spending.uncategorizedActualAmount, -20);
@@ -409,7 +407,7 @@ test("invoice reductions decrease expenses instead of contributing to income", a
   assert.equal(snapshot.expenseDistribution.totalAmount, 90);
 });
 
-test("dashboard upgrades only the old default order without hiding widgets", () => {
+test("dashboard adds new widgets to a custom order saved before they existed", () => {
   const previous = [
     "accounts",
     "invoices",

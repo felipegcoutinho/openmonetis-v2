@@ -19,6 +19,7 @@ import {
   resolveBudgetLimits,
 } from "@openmonetis/domain/budgets";
 import { getPeriodEndDate } from "@openmonetis/domain/transactions";
+import { getCurrentDateInBrazil } from "@openmonetis/shared/date-time";
 import type {
   BudgetOutput,
   CopyPreviousBudgetsInput,
@@ -141,6 +142,7 @@ type BudgetCategoriesRepository = {
 export function createBudgetsService(
   repository: BudgetsRepository,
   categoriesRepository: BudgetCategoriesRepository,
+  getToday: () => string = getCurrentDateInBrazil,
 ) {
   async function expenseCategory(categoryId: string, userId: string) {
     const category = await categoriesRepository.findByIdForUser(categoryId, userId);
@@ -173,6 +175,7 @@ export function createBudgetsService(
       spendingEntries,
       recurringRules,
       query.period,
+      getToday(),
       pendingDebtInstallments,
     );
     const overview = calculateBudgetOverview(limits, spending, userCategories);
