@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Pencil, RefreshCw, Target } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { MoneyValue } from "@/components/money-value";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -15,6 +14,7 @@ import { DashboardWidgetEmptyState } from "@/features/dashboard/components/dashb
 import { dashboardWidgetFooterNavigationLinkClassName } from "@/features/dashboard/components/dashboard-widget-footer-link";
 import { DashboardWidgetListSheet } from "@/features/dashboard/components/dashboard-widget-list-sheet";
 import { DashboardWidgetRow } from "@/features/dashboard/components/dashboard-widget-row";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { useUpdateBudgetMutation } from "../budgets.mutations";
 import {

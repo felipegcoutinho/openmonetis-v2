@@ -3,8 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Bell } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
-
 import { MobileSheetContent as SheetContent } from "@/components/forms/mobile-sheet-content";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,11 +13,10 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-
 import { useAppBadge } from "@/hooks/useAppBadge";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import {
   type UpdateNotificationVariables,

@@ -10,7 +10,6 @@ import {
 import { useForm } from "@tanstack/react-form";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
-import { toast } from "sonner";
 import { FormActions } from "@/components/forms/form-actions";
 import { MobileFormState } from "@/components/forms/mobile-form-state";
 import { MobileSelect as Select } from "@/components/forms/mobile-select";
@@ -19,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { showInvalidFormToast } from "@/lib/form-feedback";
+import { toast } from "@/lib/toast";
 import { categoryTypeLabels, getCategoryErrorMessage } from "../categories.presentation";
 import { categoriesQueryOptions } from "../categories.queries";
 import { CategoryIconPicker } from "./category-icon-picker";

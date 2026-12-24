@@ -13,7 +13,6 @@ import {
 } from "@openmonetis/validators/api-tokens";
 import { useForm } from "@tanstack/react-form";
 import { useId } from "react";
-import { toast } from "sonner";
 import { MobileFormState } from "@/components/forms/mobile-form-state";
 import { MobileSelect as Select } from "@/components/forms/mobile-select";
 import { MobileSelectContent as SelectContent } from "@/components/forms/mobile-select-content";
@@ -24,6 +23,7 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { showInvalidFormToast } from "@/lib/form-feedback";
+import { toast } from "@/lib/toast";
 import type { useCreateApiTokenMutation } from "../api-tokens.mutations";
 import {
   apiTokenLifetimeLabels,

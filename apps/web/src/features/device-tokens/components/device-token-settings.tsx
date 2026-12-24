@@ -7,7 +7,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, CircleCheck, LoaderCircle } from "lucide-react";
 import { useId, useState } from "react";
-import { toast } from "sonner";
 import { CopyFeedback } from "@/components/copy-feedback";
 import { MobileFormContent as DialogContent } from "@/components/forms/mobile-form-content";
 import { MobileFormDialog as Dialog } from "@/components/forms/mobile-form-dialog";
@@ -30,6 +29,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { showInvalidFormToast } from "@/lib/form-feedback";
+import { toast } from "@/lib/toast";
 import {
   useCreateDeviceTokenMutation,
   useRevokeDeviceTokenMutation,

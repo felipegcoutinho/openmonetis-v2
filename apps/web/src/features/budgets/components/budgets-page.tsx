@@ -4,7 +4,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Plus, RefreshCw, Tags, Target } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { ProtectedRoute } from "@/components/auth/protected-route";
 import { MonthNavigation } from "@/components/month-navigation";
 import { AppShell } from "@/components/navigation/app-shell";
@@ -15,6 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { getCategoryLabel } from "@/features/categories/categories.presentation";
 import { categoriesQueryOptions } from "@/features/categories/categories.queries";
 import { buildFilterSlugMap } from "@/features/transactions/transactions.presentation";
+import { toast } from "@/lib/toast";
 import {
   useCreateBudgetMutation,
   useDeleteBudgetMutation,

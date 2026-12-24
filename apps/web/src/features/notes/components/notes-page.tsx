@@ -2,7 +2,6 @@ import type { CreateNoteInput, NoteOutput, ReplaceNoteInput } from "@openmonetis
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Eye, EyeOff, FileSearch, ListChecks, NotebookPen, Plus, RefreshCw } from "lucide-react";
 import { useDeferredValue, useState } from "react";
-import { toast } from "sonner";
 import { ProtectedRoute } from "@/components/auth/protected-route";
 import { AppShell } from "@/components/navigation/app-shell";
 import { PageHeader } from "@/components/page-header";
@@ -21,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { toast } from "@/lib/toast";
 import { NotesApiError } from "../notes.api";
 import {
   useArchiveNoteMutation,

@@ -3,7 +3,6 @@ import type { BudgetOutput, CopyPreviousBudgetsOutput } from "@openmonetis/valid
 import { useQuery } from "@tanstack/react-query";
 import { Copy, RefreshCw } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { MobileFormContent as DialogContent } from "@/components/forms/mobile-form-content";
 import { MobileFormDialog as Dialog } from "@/components/forms/mobile-form-dialog";
 import { MobileFormState } from "@/components/forms/mobile-form-state";
@@ -16,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { CategoryIcon } from "@/features/categories/category-icons";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { useCopyPreviousBudgetsMutation } from "../budgets.mutations";
 import { formatBudgetPeriod, getCopyableBudgets } from "../budgets.presentation";

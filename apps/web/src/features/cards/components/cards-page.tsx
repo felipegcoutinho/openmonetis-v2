@@ -2,7 +2,6 @@ import type { CardOutput, CreateCardInput, ReplaceCardInput } from "@openmonetis
 import { useQuery } from "@tanstack/react-query";
 import { CreditCard, Plus } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { ProtectedRoute } from "@/components/auth/protected-route";
 import { MobileCollectionLoading } from "@/components/mobile-collection-loading";
 import { AppShell } from "@/components/navigation/app-shell";
@@ -11,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { accountsQueryOptions } from "@/features/accounts/accounts.queries";
+import { toast } from "@/lib/toast";
 import {
   useArchiveCardMutation,
   useCreateCardMutation,

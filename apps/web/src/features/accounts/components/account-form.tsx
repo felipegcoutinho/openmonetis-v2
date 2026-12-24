@@ -9,7 +9,6 @@ import {
 } from "@openmonetis/validators/accounts";
 import { useForm } from "@tanstack/react-form";
 import { useId, useState } from "react";
-import { toast } from "sonner";
 import { FieldError } from "@/components/forms/field-error";
 import { FormActions } from "@/components/forms/form-actions";
 import { MobileFormState } from "@/components/forms/mobile-form-state";
@@ -23,6 +22,7 @@ import { SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { showInvalidFormToast } from "@/lib/form-feedback";
 import { logoCatalog } from "@/lib/logo-catalog";
+import { toast } from "@/lib/toast";
 import { accountTypeOptions, getLogoDisplayName } from "../accounts.presentation";
 
 export type AccountSubmission =

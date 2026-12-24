@@ -163,9 +163,10 @@ function RootApp() {
         <EdgeSwipeBack />
         <Toaster
           closeButton
-          // Phones: toasts clear the bottom navigation and the home indicator.
-          mobileOffset={{ bottom: "calc(4.75rem + env(safe-area-inset-bottom))" }}
-          position="bottom-right"
+          // At the top, so a toast never covers the save buttons or the bulk actions at the bottom.
+          mobileOffset={{ top: "calc(var(--safe-top) + 0.5rem)" }}
+          offset={{ top: "calc(var(--safe-top) + 1rem)" }}
+          position="top-center"
         />
         <FlashToast />
       </PrivacyProvider>

@@ -4,7 +4,6 @@ import { Image } from "@unpic/react";
 import { LoaderCircle } from "lucide-react";
 import type { ReactElement, ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
 import {
   MobilePicker as Popover,
   MobilePickerContent as PopoverContent,
@@ -13,6 +12,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { CategoryIcon } from "@/features/categories/category-icons";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { toast } from "@/lib/toast";
 import {
   useRemoveEstablishmentLogoMutation,
   useSetEstablishmentLogoMutation,

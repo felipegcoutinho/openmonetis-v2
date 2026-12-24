@@ -6,7 +6,6 @@ import {
 import { useForm } from "@tanstack/react-form";
 import { BadgeDollarSign, CreditCard, Landmark } from "lucide-react";
 import { useId } from "react";
-import { toast } from "sonner";
 import { MobileDatePicker as DatePicker } from "@/components/forms/mobile-date-picker";
 import { MobileFormContent as DialogContent } from "@/components/forms/mobile-form-content";
 import { MobileFormDialog as Dialog } from "@/components/forms/mobile-form-dialog";
@@ -24,6 +23,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { toast } from "@/lib/toast";
 import { useRefundTransactionMutation } from "../transactions.mutations";
 import { InvoicePeriodPicker } from "./invoice-period-picker";
 

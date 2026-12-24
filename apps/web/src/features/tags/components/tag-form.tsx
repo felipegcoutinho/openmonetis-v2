@@ -6,12 +6,12 @@ import {
 import { useForm } from "@tanstack/react-form";
 import { Check } from "lucide-react";
 import { useId, useState } from "react";
-import { toast } from "sonner";
 import { FormActions } from "@/components/forms/form-actions";
 import { MobileFormState } from "@/components/forms/mobile-form-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { showInvalidFormToast } from "@/lib/form-feedback";
+import { toast } from "@/lib/toast";
 import { getTagErrorMessage, tagColorOptions, tagColorTokens } from "../tags.presentation";
 import { TagColorIcon } from "./tag-color-icon";
 export function TagForm({

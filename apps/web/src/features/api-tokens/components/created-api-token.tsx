@@ -1,9 +1,9 @@
 import type { CreatedApiTokenOutput } from "@openmonetis/validators/api-tokens";
-import { toast } from "sonner";
 import { CopyFeedback } from "@/components/copy-feedback";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
+import { toast } from "@/lib/toast";
 import {
   apiTokenPermissionLabels,
   formatApiBaseUrl,

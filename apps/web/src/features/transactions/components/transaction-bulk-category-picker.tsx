@@ -1,7 +1,6 @@
 import type { CategoryOutput } from "@openmonetis/validators/categories";
 import { Loader2, Shapes } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import {
   MobilePicker,
   MobilePickerContent,
@@ -22,6 +21,7 @@ import {
   sortCategoryOptions,
 } from "@/features/categories/categories.presentation";
 import { CategoryIcon } from "@/features/categories/category-icons";
+import { toast } from "@/lib/toast";
 
 export function TransactionBulkCategoryPicker({
   blockedReason,

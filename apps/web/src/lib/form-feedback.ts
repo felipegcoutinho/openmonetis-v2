@@ -1,4 +1,4 @@
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 export function showInvalidFormToast() {
   toast.error("Revise os campos destacados.");

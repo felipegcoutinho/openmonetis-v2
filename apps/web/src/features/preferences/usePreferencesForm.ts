@@ -5,7 +5,7 @@ import {
 import { useForm } from "@tanstack/react-form";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useUpdateUserPreferencesMutation } from "./preferences.mutations";
 import {
   getAppearance,

@@ -1,8 +1,8 @@
 import type { DashboardWidgetId } from "@openmonetis/domain/dashboard";
 import { LayoutGrid } from "lucide-react";
 import { useCallback, useState } from "react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import {
   computeDashboardSectionLayout,

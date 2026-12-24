@@ -14,7 +14,6 @@ import {
   X,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { toast } from "sonner";
 import { MoneyValue } from "@/components/money-value";
 import {
   AlertDialog,
@@ -35,6 +34,7 @@ import {
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { categoriesQueryOptions } from "@/features/categories/categories.queries";
 import { tagsQueryOptions } from "@/features/tags/tags.queries";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import {
   type BulkTransactionActionKey,

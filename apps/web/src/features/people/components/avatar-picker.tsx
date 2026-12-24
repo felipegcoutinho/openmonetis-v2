@@ -1,7 +1,7 @@
 import { Image } from "@unpic/react";
 import { Check, ImagePlus, LoaderCircle } from "lucide-react";
 import { type ChangeEvent, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { avatarOptions } from "../avatar-catalog";
 import {
   convertPersonAvatarToDataUrl,

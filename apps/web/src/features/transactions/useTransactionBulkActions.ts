@@ -6,7 +6,7 @@ import {
 } from "@openmonetis/domain/transactions";
 import type { TransactionOutput } from "@openmonetis/validators/transactions";
 import { useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   useCategorizeTransactionsMutation,
   useDeleteTransactionsMutation,

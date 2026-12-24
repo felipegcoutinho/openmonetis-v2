@@ -4,7 +4,6 @@ import type { AiToolOutput } from "@openmonetis/validators/ai-tools";
 import { useForm } from "@tanstack/react-form";
 import { CircleAlert, LoaderCircle, PackageCheck, RotateCcw } from "lucide-react";
 import { useId, useState } from "react";
-import { toast } from "sonner";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { aiProviderLabels } from "@/features/ai-providers/ai-providers.presentation";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { useActivateAiToolMutation, useInstallAiToolMutation } from "../ai-tools.mutations";
 import {

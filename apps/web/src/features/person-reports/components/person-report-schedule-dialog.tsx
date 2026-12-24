@@ -18,7 +18,6 @@ import {
 import { useForm } from "@tanstack/react-form";
 import { Info } from "lucide-react";
 import { useId, useState } from "react";
-import { toast } from "sonner";
 import { MobileFormContent as DialogContent } from "@/components/forms/mobile-form-content";
 import { MobileFormDialog as Dialog } from "@/components/forms/mobile-form-dialog";
 import { MobileFormState } from "@/components/forms/mobile-form-state";
@@ -33,6 +32,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { toast } from "@/lib/toast";
 import { useUpdatePersonReportScheduleMutation } from "../person-reports.mutations";
 import {
   describePersonReportSchedule,

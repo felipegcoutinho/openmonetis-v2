@@ -5,7 +5,6 @@ import {
 import { UpdateInvoiceDatesInputSchema } from "@openmonetis/validators/invoices";
 import { useForm } from "@tanstack/react-form";
 import { useId } from "react";
-import { toast } from "sonner";
 import { MobileDatePicker as DatePicker } from "@/components/forms/mobile-date-picker";
 import { MobileFormContent as DialogContent } from "@/components/forms/mobile-form-content";
 import { MobileFormDialog as Dialog } from "@/components/forms/mobile-form-dialog";
@@ -13,6 +12,7 @@ import { MobileFormState } from "@/components/forms/mobile-form-state";
 import { Button } from "@/components/ui/button";
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { toast } from "@/lib/toast";
 import { useUpdateInvoiceDatesMutation } from "../invoices.mutations";
 
 export function InvoiceDatesDialog({

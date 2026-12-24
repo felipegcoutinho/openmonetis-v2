@@ -3,13 +3,13 @@ import { UpdateBudgetRuleSettingsInputSchema } from "@openmonetis/validators/bud
 import { useForm } from "@tanstack/react-form";
 import { Check } from "lucide-react";
 import { useId } from "react";
-import { toast } from "sonner";
 import { MobileFormContent } from "@/components/forms/mobile-form-content";
 import { MobileFormDialog } from "@/components/forms/mobile-form-dialog";
 import { Button } from "@/components/ui/button";
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { progressTickMaskStyle } from "@/components/ui/progress";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { useUpdateBudgetRuleSettingsMutation } from "../budget-rule.mutations";
 import { budgetBucketMeta, getBudgetRuleMutationErrorMessage } from "../budget-rule.presentation";

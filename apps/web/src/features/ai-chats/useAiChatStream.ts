@@ -7,8 +7,8 @@ import type {
 } from "@openmonetis/validators/ai-chats";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { toast } from "sonner";
 import type { ChatStatus } from "@/components/ai-elements/prompt-input";
+import { toast } from "@/lib/toast";
 import { regenerateAiChatReply, sendAiChatMessage } from "./ai-chats.api";
 import { aiChatErrorMessage } from "./ai-chats.presentation";
 import { aiChatKeys } from "./ai-chats.queries";

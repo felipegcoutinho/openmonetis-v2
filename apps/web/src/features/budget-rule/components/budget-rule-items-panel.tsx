@@ -10,12 +10,12 @@ import {
   X,
 } from "lucide-react";
 import { type RefObject, useDeferredValue, useState } from "react";
-import { toast } from "sonner";
 import { MoneyValue } from "@/components/money-value";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EstablishmentLogo } from "@/features/establishments/components/establishment-logo";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import {
   useApplyBudgetRuleSuggestionsMutation,

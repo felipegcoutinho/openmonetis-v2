@@ -1,9 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { FileDown, Loader } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { printHtmlDocument } from "@/lib/print-document";
+import { toast } from "@/lib/toast";
 import { personReportDocumentQueryOptions } from "../person-reports.queries";
 
 /** Saves the same statement sent by email through the browser's "Salvar como PDF". */

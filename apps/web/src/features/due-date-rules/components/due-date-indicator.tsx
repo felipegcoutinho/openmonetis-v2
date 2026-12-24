@@ -5,10 +5,10 @@ import type {
 import { Link } from "@tanstack/react-router";
 import { CalendarCheck, CalendarClock, Settings2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { useSetDueDateExceptionMutation } from "../due-date-rules.mutations";
 import {

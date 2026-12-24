@@ -2,7 +2,6 @@ import type { AttachmentOutput } from "@openmonetis/validators/attachments";
 import { useQuery } from "@tanstack/react-query";
 import { FileImage, FileText, RefreshCw, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
-import { toast } from "sonner";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,6 +26,7 @@ import {
 } from "@/components/ui/attachment";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { toast } from "@/lib/toast";
 import { useDetachAttachmentMutation, useUploadAttachmentMutation } from "../attachments.mutations";
 import { formatFileSize } from "../attachments.presentation";
 import { transactionAttachmentsQueryOptions } from "../attachments.queries";

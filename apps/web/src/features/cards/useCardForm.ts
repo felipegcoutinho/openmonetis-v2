@@ -1,9 +1,8 @@
 import { CreateCardInputSchema, ReplaceCardInputSchema } from "@openmonetis/validators/cards";
 import { useForm } from "@tanstack/react-form";
 import { useId, useState } from "react";
-import { toast } from "sonner";
-
 import { showInvalidFormToast } from "@/lib/form-feedback";
+import { toast } from "@/lib/toast";
 
 import { parseCurrencyInput } from "./cards.presentation";
 import type { CardFormProps } from "./components/card-form.types";

@@ -3,7 +3,6 @@ import type { CategoryOutput } from "@openmonetis/validators/categories";
 import type { DebtOutput } from "@openmonetis/validators/debts";
 import { CircleCheck, Clock, Pencil, Undo2, Wallet } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { MobileSheetContent } from "@/components/forms/mobile-sheet-content";
 import { MoneyValue } from "@/components/money-value";
 import {
@@ -20,6 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetBody, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { CategoryIcon } from "@/features/categories/category-icons";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { useUndoDebtChangeMutation } from "../debts.mutations";
 import {

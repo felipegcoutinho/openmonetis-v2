@@ -2,7 +2,6 @@ import type { AiProvider, AiProviderStatus } from "@openmonetis/domain/ai-provid
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, Plug, RefreshCw, Sparkles, Unplug } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { SettingsSection } from "@/components/settings-panel";
 import { SettingsQueryError } from "@/components/settings-query-error";
 import {
@@ -23,6 +22,7 @@ import { AiDataSharingSettings } from "@/features/ai-data-sharing/components/ai-
 import { aiToolsQueryOptions } from "@/features/ai-tools/ai-tools.queries";
 import { AiToolVersion } from "@/features/ai-tools/components/ai-tool-version";
 import { AiToolsFooter } from "@/features/ai-tools/components/ai-tools-footer";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import {
   useDisconnectAiProviderMutation,

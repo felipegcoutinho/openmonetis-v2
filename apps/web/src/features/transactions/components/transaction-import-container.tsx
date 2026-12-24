@@ -1,11 +1,11 @@
 import type { ImportTransactionsInput } from "@openmonetis/validators/transactions";
 import { useQueries } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { toast } from "sonner";
 import { accountsQueryOptions } from "@/features/accounts/accounts.queries";
 import { cardsQueryOptions } from "@/features/cards/cards.queries";
 import { categoriesQueryOptions } from "@/features/categories/categories.queries";
 import { peopleQueryOptions } from "@/features/people/people.queries";
+import { toast } from "@/lib/toast";
 import {
   useImportTransactionsMutation,
   useMatchTransactionImportMutation,

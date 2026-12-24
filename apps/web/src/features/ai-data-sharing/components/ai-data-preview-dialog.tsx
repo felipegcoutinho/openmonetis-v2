@@ -2,7 +2,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { FileBraces } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { CopyFeedback } from "@/components/copy-feedback";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,6 +16,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { formatPeriod } from "@/lib/period-presentation";
+import { toast } from "@/lib/toast";
 import { formatAiDataPreview, formatSharedScopes } from "../ai-data-sharing.presentation";
 import { aiDataPreviewQueryOptions } from "../ai-data-sharing.queries";
 

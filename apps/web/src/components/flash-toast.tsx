@@ -1,6 +1,6 @@
 import { useEffect } from "react";
-import { toast } from "sonner";
 import { consumeFlashToast } from "@/lib/flash-toast";
+import { toast } from "@/lib/toast";
 
 export function FlashToast() {
   useEffect(() => {

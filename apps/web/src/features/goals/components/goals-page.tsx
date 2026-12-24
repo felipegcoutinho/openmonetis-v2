@@ -3,7 +3,6 @@ import type { CreateGoalInput, GoalOutput, UpdateGoalInput } from "@openmonetis/
 import { useQuery } from "@tanstack/react-query";
 import { CircleCheck, Flag, Goal, Plus, RefreshCw } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { ProtectedRoute } from "@/components/auth/protected-route";
 import { AppShell } from "@/components/navigation/app-shell";
 import { PageHeader } from "@/components/page-header";
@@ -13,6 +12,7 @@ import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { accountsQueryOptions } from "@/features/accounts/accounts.queries";
+import { toast } from "@/lib/toast";
 import {
   useCreateGoalMutation,
   useDeleteGoalMutation,

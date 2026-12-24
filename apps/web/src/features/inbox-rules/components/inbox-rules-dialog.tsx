@@ -8,13 +8,13 @@ import type { PersonOutput } from "@openmonetis/validators/people";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Plus, RefreshCw, Workflow } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { MobileFormContent as DialogContent } from "@/components/forms/mobile-form-content";
 import { MobileFormDialog as Dialog } from "@/components/forms/mobile-form-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import {
   useCreateInboxRuleMutation,

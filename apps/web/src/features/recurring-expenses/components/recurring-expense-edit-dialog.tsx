@@ -6,7 +6,6 @@ import { UpdateRecurringExpenseInputSchema } from "@openmonetis/validators/recur
 import { useForm } from "@tanstack/react-form";
 import { CalendarRange } from "lucide-react";
 import { useId, useState } from "react";
-import { toast } from "sonner";
 import { MobileFormContent as DialogContent } from "@/components/forms/mobile-form-content";
 import { MobileFormDialog as Dialog } from "@/components/forms/mobile-form-dialog";
 import { MobileFormState } from "@/components/forms/mobile-form-state";
@@ -28,6 +27,7 @@ import { CurrencyInput } from "@/components/ui/currency-input";
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { toast } from "@/lib/toast";
 import { useUpdateRecurringExpenseMutation } from "../recurring-expenses.mutations";
 import { formatRecurringExpenseDate } from "../recurring-expenses.presentation";
 

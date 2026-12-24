@@ -7,7 +7,6 @@ import {
   LoaderCircle,
   RefreshCwIcon,
 } from "lucide-react";
-import { toast } from "sonner";
 import {
   Message,
   MessageAction,
@@ -20,6 +19,7 @@ import { IconSwap } from "@/components/icon-swap";
 import { aiProviderLabels } from "@/features/ai-providers/ai-providers.presentation";
 import { AiProviderMark } from "@/features/ai-providers/components/ai-provider-mark";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
+import { toast } from "@/lib/toast";
 import { aiChatFailureMessage, formatChatUpdatedAt } from "../ai-chats.presentation";
 import type { StreamingReply } from "../useAiChatStream";
 

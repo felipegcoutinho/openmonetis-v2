@@ -7,7 +7,6 @@ import type {
 import { useQuery } from "@tanstack/react-query";
 import { Plus, Tags } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { ProtectedRoute } from "@/components/auth/protected-route";
 import { MobileCollectionLoading } from "@/components/mobile-collection-loading";
 import { AppShell } from "@/components/navigation/app-shell";
@@ -19,6 +18,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatBudgetPeriod } from "@/features/budgets/budgets.presentation";
 import { budgetsQueryOptions } from "@/features/budgets/budgets.queries";
 import { categoryMonthBreakdownQueryOptions } from "@/features/dashboard/dashboard.queries";
+import { toast } from "@/lib/toast";
 import {
   useCreateCategoryMutation,
   useDeleteCategoryMutation,

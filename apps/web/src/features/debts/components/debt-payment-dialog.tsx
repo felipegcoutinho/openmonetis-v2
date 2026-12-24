@@ -10,7 +10,6 @@ import { useForm } from "@tanstack/react-form";
 import { useQuery } from "@tanstack/react-query";
 import { Image } from "@unpic/react";
 import { useId, useState } from "react";
-import { toast } from "sonner";
 import { FieldError } from "@/components/forms/field-error";
 import { MobileDatePicker as DatePicker } from "@/components/forms/mobile-date-picker";
 import { MobileFormContent as DialogContent } from "@/components/forms/mobile-form-content";
@@ -28,6 +27,7 @@ import { accountsQueryOptions } from "@/features/accounts/accounts.queries";
 import { ExpenseCategorySelect } from "@/features/categories/components/expense-category-select";
 import { paymentMethodIcons } from "@/features/transactions/transactions.presentation";
 import { showInvalidFormToast } from "@/lib/form-feedback";
+import { toast } from "@/lib/toast";
 import { usePayDebtInstallmentMutation, usePayDebtMutation } from "../debts.mutations";
 import {
   debtPaymentMethodLabels,

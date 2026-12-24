@@ -9,7 +9,6 @@ import { useForm } from "@tanstack/react-form";
 import { useQuery } from "@tanstack/react-query";
 import { Image } from "@unpic/react";
 import { useId, useState } from "react";
-import { toast } from "sonner";
 import { MobileDatePicker as DatePicker } from "@/components/forms/mobile-date-picker";
 import { MobileFormContent as DialogContent } from "@/components/forms/mobile-form-content";
 import { MobileFormDialog as Dialog } from "@/components/forms/mobile-form-dialog";
@@ -33,6 +32,7 @@ import {
   paymentMethodIcons,
 } from "@/features/transactions/transactions.presentation";
 import { formatCurrency } from "@/lib/money-presentation";
+import { toast } from "@/lib/toast";
 import { usePayBillMutation } from "../bills.mutations";
 import { billDueLabel } from "../bills.presentation";
 

@@ -6,7 +6,6 @@ import {
 import { useForm } from "@tanstack/react-form";
 import { Ellipsis, MessageSquarePlus, Pencil, Trash2 } from "lucide-react";
 import { useId, useState } from "react";
-import { toast } from "sonner";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -37,6 +36,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AiProviderMark } from "@/features/ai-providers/components/ai-provider-mark";
 import { showInvalidFormToast } from "@/lib/form-feedback";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { useDeleteAiChatMutation, useRenameAiChatMutation } from "../ai-chats.mutations";
 import { aiChatErrorMessage, formatChatUpdatedAt } from "../ai-chats.presentation";

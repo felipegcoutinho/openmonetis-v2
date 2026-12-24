@@ -7,7 +7,6 @@ import {
 } from "@openmonetis/validators/debts";
 import { useForm } from "@tanstack/react-form";
 import { useId, useState } from "react";
-import { toast } from "sonner";
 import { FieldError } from "@/components/forms/field-error";
 import { MobileDatePicker as DatePicker } from "@/components/forms/mobile-date-picker";
 import { MobileFormContent as DialogContent } from "@/components/forms/mobile-form-content";
@@ -21,6 +20,7 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { ExpenseCategorySelect } from "@/features/categories/components/expense-category-select";
 import { showInvalidFormToast } from "@/lib/form-feedback";
+import { toast } from "@/lib/toast";
 import { useCreateDebtMutation, useUpdateDebtMutation } from "../debts.mutations";
 import { getDebtErrorMessage } from "../debts.presentation";
 

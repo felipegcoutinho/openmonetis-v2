@@ -5,7 +5,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { MessagesSquare, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import {
   Conversation,
   ConversationContent,
@@ -32,6 +31,7 @@ import { AiModelSelect } from "@/features/ai-providers/components/ai-model-selec
 import { AiProviderMark } from "@/features/ai-providers/components/ai-provider-mark";
 import { AiProviderSelect } from "@/features/ai-providers/components/ai-provider-select";
 import { formatPeriod } from "@/lib/period-presentation";
+import { toast } from "@/lib/toast";
 import { useCreateAiChatMutation } from "../ai-chats.mutations";
 import { aiChatErrorMessage, aiChatSuggestions } from "../ai-chats.presentation";
 import { aiChatQueryOptions, aiChatsQueryOptions } from "../ai-chats.queries";

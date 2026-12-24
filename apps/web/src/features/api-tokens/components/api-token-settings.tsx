@@ -2,7 +2,6 @@ import type { ApiTokenOutput, CreatedApiTokenOutput } from "@openmonetis/validat
 import { useQuery } from "@tanstack/react-query";
 import { KeyRound, Plus } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { MobileFormContent as DialogContent } from "@/components/forms/mobile-form-content";
 import { MobileFormDialog as Dialog } from "@/components/forms/mobile-form-dialog";
 import { SettingsSection } from "@/components/settings-panel";
@@ -21,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { McpConnectionSettings } from "@/features/mcp-connections/components/mcp-connection-settings";
+import { toast } from "@/lib/toast";
 import {
   useCreateApiTokenMutation,
   useRevokeApiTokenMutation,

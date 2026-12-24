@@ -1,4 +1,4 @@
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import { getTransactionMutationErrorMessage } from "../transactions.presentation";
 import type { useTransactionForm } from "../useTransactionForm";

@@ -13,7 +13,6 @@ import {
   Workflow,
 } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -31,6 +30,7 @@ import {
 } from "@/features/inbox-rules/inbox-rules.queries";
 import { peopleQueryOptions } from "@/features/people/people.queries";
 import { TransactionDialog } from "@/features/transactions/components/transaction-dialog";
+import { toast } from "@/lib/toast";
 import {
   useClearInboxItemsMutation,
   useConfirmInboxItemMutation,

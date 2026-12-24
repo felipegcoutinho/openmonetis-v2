@@ -2,7 +2,6 @@ import { formatDateInBrazil } from "@openmonetis/shared/date-time";
 import { useQuery } from "@tanstack/react-query";
 import { Fingerprint, LoaderCircle, Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { SettingsSection } from "@/components/settings-panel";
 import { SettingsQueryError } from "@/components/settings-query-error";
 import {
@@ -18,6 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePasskeySupport } from "@/hooks/usePasskeySupport";
+import { toast } from "@/lib/toast";
 import type { PasskeySummary } from "../settings.api";
 import {
   useAddPasskeyMutation,

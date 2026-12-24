@@ -1,7 +1,6 @@
 import type { TagOutput } from "@openmonetis/validators/tags";
 import { Loader2, Minus, Plus, Tag } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import {
   MobilePicker,
   MobilePickerContent,
@@ -18,6 +17,7 @@ import {
 } from "@/components/ui/command";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TagColorIcon } from "@/features/tags/components/tag-color-icon";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
 type TagOperation = "add" | "remove";

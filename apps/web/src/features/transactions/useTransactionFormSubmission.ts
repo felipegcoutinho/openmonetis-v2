@@ -6,9 +6,9 @@ import type {
 
 import { useQueryClient } from "@tanstack/react-query";
 import type { Dispatch, SetStateAction } from "react";
-import { toast } from "sonner";
 import { uploadAttachment } from "@/features/attachments/attachments.api";
 import { attachmentKeys } from "@/features/attachments/attachments.queries";
+import { toast } from "@/lib/toast";
 import type { TransactionFormProps } from "./components/transaction-form.types";
 import {
   getChangedTransactionInput,

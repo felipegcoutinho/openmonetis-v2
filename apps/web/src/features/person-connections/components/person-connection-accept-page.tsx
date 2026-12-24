@@ -13,13 +13,13 @@ import {
   ShieldX,
 } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { toast } from "sonner";
 import { CopyFeedback } from "@/components/copy-feedback";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
+import { toast } from "@/lib/toast";
 import { useClaimPersonConnectionInvitationMutation } from "../person-connections.mutations";
 import { formatPersonConnectionConfirmationExpiry } from "../person-connections.presentation";
 import { personConnectionsQueryOptions } from "../person-connections.queries";
@@ -92,7 +92,7 @@ export function PersonConnectionAcceptPage() {
       />
 
       <Card className="gap-0 overflow-hidden py-0">
-        <div className="flex flex-col gap-4 border-b bg-gradient-to-br from-brand/10 via-card to-card px-6 py-5 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex flex-col gap-4 border-b bg-linear-to-br from-brand/10 via-card to-card px-6 py-5 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex min-w-0 items-start gap-3">
             <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand/10 border border-brand-strong/15 text-brand-strong">
               {result ? (

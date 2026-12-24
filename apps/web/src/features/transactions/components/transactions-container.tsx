@@ -6,9 +6,9 @@ import type {
 } from "@openmonetis/validators/transactions";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
-import { toast } from "sonner";
 import { getCategoryLabel } from "@/features/categories/categories.presentation";
 import { tagsQueryOptions } from "@/features/tags/tags.queries";
+import { toast } from "@/lib/toast";
 import { accountsQueryOptions } from "../../accounts/accounts.queries";
 import { cardsQueryOptions } from "../../cards/cards.queries";
 import { categoriesQueryOptions } from "../../categories/categories.queries";

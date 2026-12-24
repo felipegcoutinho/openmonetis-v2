@@ -5,7 +5,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Gauge, History, MessagesSquare, Plug, RefreshCw, Sparkles, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { ProtectedRoute } from "@/components/auth/protected-route";
 import { MonthNavigation } from "@/components/month-navigation";
 import { AppShell } from "@/components/navigation/app-shell";
@@ -32,6 +31,7 @@ import { AiModelSelect } from "@/features/ai-providers/components/ai-model-selec
 import { AiProviderMark } from "@/features/ai-providers/components/ai-provider-mark";
 import { AiProviderSelect } from "@/features/ai-providers/components/ai-provider-select";
 import { formatPeriod } from "@/lib/period-presentation";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import {
   useCancelAiDiagnosisMutation,

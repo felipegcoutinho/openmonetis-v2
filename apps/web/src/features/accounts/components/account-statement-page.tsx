@@ -9,7 +9,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Image } from "@unpic/react";
 import { ArrowDownLeft, ArrowUpRight, History, Pencil, Scale, TrendingUp } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { ProtectedRoute } from "@/components/auth/protected-route";
 import { EntityLoadError } from "@/components/entity-load-error";
 import { FinancialDetailLoading } from "@/components/financial-detail-loading";
@@ -25,6 +24,7 @@ import { TransactionsContainer } from "@/features/transactions/components/transa
 import type { TransactionsSearch } from "@/features/transactions/transactions.presentation";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { formatPeriod } from "@/lib/period-presentation";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import {
   useAddAccountYieldMutation,

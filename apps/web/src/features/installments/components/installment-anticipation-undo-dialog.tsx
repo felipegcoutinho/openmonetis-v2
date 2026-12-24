@@ -2,7 +2,6 @@ import type { TransactionOutput } from "@openmonetis/validators/transactions";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, RotateCcw } from "lucide-react";
 import { useId, useState } from "react";
-import { toast } from "sonner";
 import { MobileFormContent as DialogContent } from "@/components/forms/mobile-form-content";
 import { MobileFormDialog as Dialog } from "@/components/forms/mobile-form-dialog";
 import { MobileFormState } from "@/components/forms/mobile-form-state";
@@ -19,6 +18,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatPeriod } from "@/lib/period-presentation";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { useUndoInstallmentAnticipationMutation } from "../installments.mutations";
 import { installmentAnticipationQueryOptions } from "../installments.queries";

@@ -5,7 +5,6 @@ import {
 import { useForm } from "@tanstack/react-form";
 import { Mail } from "lucide-react";
 import { useId, useState } from "react";
-import { toast } from "sonner";
 import { MobileFormContent as DialogContent } from "@/components/forms/mobile-form-content";
 import { MobileFormDialog as Dialog } from "@/components/forms/mobile-form-dialog";
 import { MobileFormState } from "@/components/forms/mobile-form-state";
@@ -15,6 +14,7 @@ import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/co
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { formatPeriod } from "@/lib/period-presentation";
+import { toast } from "@/lib/toast";
 import { useSendPersonReportMutation } from "../person-reports.mutations";
 import { getPersonReportDeliveryErrorMessage } from "../person-reports.presentation";
 

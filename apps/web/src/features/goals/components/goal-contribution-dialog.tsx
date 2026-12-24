@@ -7,7 +7,6 @@ import { getCurrentDateInBrazil } from "@openmonetis/shared/date-time";
 import { CreateGoalContributionInputSchema, type GoalOutput } from "@openmonetis/validators/goals";
 import { useForm } from "@tanstack/react-form";
 import { useId, useState } from "react";
-import { toast } from "sonner";
 import { MobileDatePicker as DatePicker } from "@/components/forms/mobile-date-picker";
 import { MobileFormContent as DialogContent } from "@/components/forms/mobile-form-content";
 import { MobileFormDialog as Dialog } from "@/components/forms/mobile-form-dialog";
@@ -21,6 +20,7 @@ import { Label } from "@/components/ui/label";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { celebrate } from "@/lib/celebrate";
 import { showInvalidFormToast } from "@/lib/form-feedback";
+import { toast } from "@/lib/toast";
 import { useCreateGoalContributionMutation } from "../goals.mutations";
 import { getGoalContributionErrorMessage, goalContributionKindLabels } from "../goals.presentation";
 

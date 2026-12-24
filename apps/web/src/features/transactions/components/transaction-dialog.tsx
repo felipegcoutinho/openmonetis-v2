@@ -5,7 +5,6 @@ import type { PersonOutput } from "@openmonetis/validators/people";
 import type { TransactionInput, TransactionOutput } from "@openmonetis/validators/transactions";
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { toast } from "sonner";
 import { MobileFormContent as DialogContent } from "@/components/forms/mobile-form-content";
 import {
   AlertDialog,
@@ -21,6 +20,7 @@ import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/componen
 import { getTransactionPreferenceDefaults } from "@/features/preferences/preferences.presentation";
 import { userPreferencesQueryOptions } from "@/features/preferences/preferences.queries";
 import { useIsMobile } from "@/hooks/useIsMobile";
+import { toast } from "@/lib/toast";
 import { recentEstablishmentsQueryOptions } from "../transactions.queries";
 import { TransactionForm, type TransactionFormHandle } from "./transaction-form";
 import type { TransactionCreateDefaults } from "./transaction-form.validation";

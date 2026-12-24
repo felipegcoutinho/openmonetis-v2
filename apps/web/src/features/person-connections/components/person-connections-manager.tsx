@@ -2,7 +2,6 @@ import type { PersonConnectionOutput } from "@openmonetis/validators/person-conn
 import { useQuery } from "@tanstack/react-query";
 import { Link2, Loader2, RefreshCw, Unlink } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import {
   Accordion,
   AccordionContent,
@@ -26,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getInitials } from "@/lib/name-presentation";
+import { toast } from "@/lib/toast";
 import { useRevokePersonConnectionMutation } from "../person-connections.mutations";
 import { personConnectionsQueryOptions } from "../person-connections.queries";
 

@@ -6,7 +6,6 @@ import {
 import { DebtAgreementInputSchema, type DebtOutput } from "@openmonetis/validators/debts";
 import { useForm } from "@tanstack/react-form";
 import { useId, useState } from "react";
-import { toast } from "sonner";
 import { FieldError } from "@/components/forms/field-error";
 import { MobileDatePicker as DatePicker } from "@/components/forms/mobile-date-picker";
 import { MobileFormContent as DialogContent } from "@/components/forms/mobile-form-content";
@@ -19,6 +18,7 @@ import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/di
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { showInvalidFormToast } from "@/lib/form-feedback";
+import { toast } from "@/lib/toast";
 import { useRenegotiateDebtMutation } from "../debts.mutations";
 import { formatDebtDate, getDebtErrorMessage } from "../debts.presentation";
 

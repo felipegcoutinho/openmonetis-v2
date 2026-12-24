@@ -3,7 +3,6 @@ import type { PersonSettlementOutput } from "@openmonetis/validators/person-sett
 import { useQuery } from "@tanstack/react-query";
 import { ArrowDownLeft, HandCoins, ReceiptText, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { MoneyValue } from "@/components/money-value";
 import { StatCard } from "@/components/stat-card";
 import {
@@ -27,6 +26,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { formatCurrency } from "@/features/accounts/accounts.presentation";
+import { toast } from "@/lib/toast";
 import {
   useCreatePersonSettlementMutation,
   useDeletePersonSettlementMutation,

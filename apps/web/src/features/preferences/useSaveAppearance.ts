@@ -1,5 +1,5 @@
-import { toast } from "sonner";
 import { type Appearance, useTheme } from "@/components/theme-provider";
+import { toast } from "@/lib/toast";
 import { useUpdateAppearanceMutation } from "./preferences.mutations";
 
 /**

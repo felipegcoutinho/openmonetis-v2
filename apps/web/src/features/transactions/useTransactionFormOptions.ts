@@ -1,9 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { accountsQueryOptions } from "@/features/accounts/accounts.queries";
 import { cardsQueryOptions } from "@/features/cards/cards.queries";
 import { categoriesQueryOptions } from "@/features/categories/categories.queries";
 import { peopleQueryOptions } from "@/features/people/people.queries";
+import { toast } from "@/lib/toast";
 
 // Loads the options the transaction form needs. `ensureLoaded` reuses cached data or retries
 // failed loads, so a click made while they load still opens the form, and a failure is reported

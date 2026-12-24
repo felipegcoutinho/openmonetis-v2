@@ -2,7 +2,6 @@ import type { AttachmentOutput } from "@openmonetis/validators/attachments";
 import { useQuery } from "@tanstack/react-query";
 import { FileImage, FileText, Loader2, Paperclip, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { type DragEvent, useId, useRef, useState } from "react";
-import { toast } from "sonner";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -32,6 +31,7 @@ import { AttachmentImage } from "@/features/attachments/components/attachment-im
 import { AttachmentPreviewDialog } from "@/features/attachments/components/attachment-preview-dialog";
 import { useAttachmentUrl } from "@/features/attachments/useAttachmentUrl";
 import { useClipboardFiles } from "@/features/attachments/useClipboardFiles";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { formatAttachmentCount } from "../notes.presentation";
 

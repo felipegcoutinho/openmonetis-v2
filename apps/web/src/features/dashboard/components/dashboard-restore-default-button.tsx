@@ -1,7 +1,6 @@
 import { createDefaultDashboardWidgetPreferences } from "@openmonetis/domain/dashboard";
 import { RotateCcw } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -14,6 +13,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { isDefaultDashboardWidgetPreferences } from "../dashboard.presentation";
 import { useDashboardWidgetEditor } from "../useDashboardWidgetEditor";

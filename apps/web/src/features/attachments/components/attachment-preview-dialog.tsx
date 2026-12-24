@@ -9,7 +9,6 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -18,6 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { toast } from "@/lib/toast";
 import { getAttachmentUrl } from "../attachments.api";
 import { attachmentUrlQueryOptions } from "../attachments.queries";
 import { AttachmentImage } from "./attachment-image";

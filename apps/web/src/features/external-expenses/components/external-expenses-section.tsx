@@ -2,8 +2,6 @@ import type { ExternalExpenseOutput } from "@openmonetis/validators/external-exp
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { useDeferredValue, useState } from "react";
-import { toast } from "sonner";
-
 import { MobileSelect as Select } from "@/components/forms/mobile-select";
 import { MobileSelectContent as SelectContent } from "@/components/forms/mobile-select-content";
 import { SearchInput } from "@/components/search-input";
@@ -15,6 +13,7 @@ import { cardsQueryOptions } from "@/features/cards/cards.queries";
 import { categoriesQueryOptions } from "@/features/categories/categories.queries";
 import { peopleQueryOptions } from "@/features/people/people.queries";
 import { TransactionDialog } from "@/features/transactions/components/transaction-dialog";
+import { toast } from "@/lib/toast";
 import {
   useImportExternalExpenseMutation,
   useReviewExternalExpenseMutation,

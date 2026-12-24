@@ -5,11 +5,11 @@ import {
 } from "@openmonetis/validators/categories";
 import { useForm } from "@tanstack/react-form";
 import { useId, useState } from "react";
-import { toast } from "sonner";
 import { FormActions } from "@/components/forms/form-actions";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { showInvalidFormToast } from "@/lib/form-feedback";
+import { toast } from "@/lib/toast";
 import { getCategoryErrorMessage } from "../categories.presentation";
 
 export function SubcategoryForm({

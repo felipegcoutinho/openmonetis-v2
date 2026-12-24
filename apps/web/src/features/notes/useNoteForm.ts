@@ -7,9 +7,8 @@ import {
 import { useForm } from "@tanstack/react-form";
 
 import { useId, useImperativeHandle, useState } from "react";
-import { toast } from "sonner";
-
 import { showInvalidFormToast } from "@/lib/form-feedback";
+import { toast } from "@/lib/toast";
 import type { NoteFormProps } from "./components/note-form.types";
 import { buildInput, initialValues, normalizeItemText } from "./components/note-form-values";
 import { NotesApiError } from "./notes.api";

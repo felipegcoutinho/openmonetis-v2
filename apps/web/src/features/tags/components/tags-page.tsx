@@ -2,7 +2,6 @@ import type { CreateTagInput, TagOutput } from "@openmonetis/validators/tags";
 import { useQuery } from "@tanstack/react-query";
 import { Plus, Tag } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { ProtectedRoute } from "@/components/auth/protected-route";
 import { MonthNavigation } from "@/components/month-navigation";
 import { AppShell } from "@/components/navigation/app-shell";
@@ -22,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { toast } from "@/lib/toast";
 import {
   useCreateTagMutation,
   useDeleteTagMutation,

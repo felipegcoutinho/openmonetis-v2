@@ -7,7 +7,6 @@ import {
 import { useForm } from "@tanstack/react-form";
 import { Image } from "@unpic/react";
 import { useId, useState } from "react";
-import { toast } from "sonner";
 import { MobileDatePicker as DatePicker } from "@/components/forms/mobile-date-picker";
 import { MobileFormContent as DialogContent } from "@/components/forms/mobile-form-content";
 import { MobileFormDialog as Dialog } from "@/components/forms/mobile-form-dialog";
@@ -24,6 +23,7 @@ import { SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { parseCurrencyInput } from "@/features/accounts/accounts.presentation";
 import { formatCurrency } from "@/lib/money-presentation";
+import { toast } from "@/lib/toast";
 import { usePayInvoiceMutation } from "../invoices.mutations";
 
 type InvoiceAccount = DashboardInvoicesOutput["accounts"][number];

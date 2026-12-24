@@ -11,7 +11,6 @@ import {
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { NoteDialog } from "@/features/notes/components/note-dialog";
@@ -20,6 +19,7 @@ import { useUpdateUserPreferencesMutation } from "@/features/preferences/prefere
 import { userPreferencesQueryOptions } from "@/features/preferences/preferences.queries";
 import { TransactionDialog } from "@/features/transactions/components/transaction-dialog";
 import { useTransactionFormOptions } from "@/features/transactions/useTransactionFormOptions";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
 /*

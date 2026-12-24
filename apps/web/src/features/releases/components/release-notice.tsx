@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Megaphone, X } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/lib/toast";
 import { useMarkReleaseSeenMutation } from "../releases.mutations";
 import { releaseStateErrorMessage } from "../releases.presentation";
 import { releasesQueryOptions } from "../releases.queries";

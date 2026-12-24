@@ -18,7 +18,6 @@ import {
   Users,
 } from "lucide-react";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
 import {
   Sheet,
   SheetContent,
@@ -33,6 +32,7 @@ import {
 } from "@/features/preferences/preferences.presentation";
 import { userPreferencesQueryOptions } from "@/features/preferences/preferences.queries";
 import { hapticTick } from "@/lib/haptics";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { MobileNavigationIcon } from "./mobile-navigation-icon";
 import { isPathActive } from "./nav-items";

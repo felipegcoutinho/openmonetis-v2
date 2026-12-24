@@ -1,7 +1,6 @@
 import type { AiDataSharingOutput } from "@openmonetis/validators/ai-data-sharing";
 import { History, Trash2 } from "lucide-react";
 import { useId, useState } from "react";
-import { toast } from "sonner";
 import { MobileSelect as Select } from "@/components/forms/mobile-select";
 import { MobileSelectContent as SelectContent } from "@/components/forms/mobile-select-content";
 import { SettingsSection } from "@/components/settings-panel";
@@ -18,6 +17,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { toast } from "@/lib/toast";
 import {
   useDeleteAiDataHistoryMutation,
   useUpdateAiDataRetentionMutation,

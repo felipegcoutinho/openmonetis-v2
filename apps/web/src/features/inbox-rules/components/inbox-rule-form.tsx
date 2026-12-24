@@ -17,7 +17,6 @@ import type { PersonOutput } from "@openmonetis/validators/people";
 import { useForm } from "@tanstack/react-form";
 import { CircleOff, Plus, Trash2 } from "lucide-react";
 import { useId, useState } from "react";
-import { toast } from "sonner";
 import { FormActions } from "@/components/forms/form-actions";
 import { MobileFormState } from "@/components/forms/mobile-form-state";
 import { MobileSelect as Select } from "@/components/forms/mobile-select";
@@ -33,6 +32,7 @@ import { getCategoryLabel } from "@/features/categories/categories.presentation"
 import { CategoryIcon } from "@/features/categories/category-icons";
 import { PersonOption } from "@/features/people/components/person-option";
 import { showInvalidFormToast } from "@/lib/form-feedback";
+import { toast } from "@/lib/toast";
 import {
   inboxRuleAmountOperatorLabels,
   inboxRuleFieldLabels,

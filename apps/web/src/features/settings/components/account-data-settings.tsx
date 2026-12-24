@@ -6,7 +6,6 @@ import {
 import { useForm } from "@tanstack/react-form";
 import { RotateCcw, TriangleAlert, UserX } from "lucide-react";
 import { useId, useState } from "react";
-import { toast } from "sonner";
 import { MobileFormState } from "@/components/forms/mobile-form-state";
 import { HoldToConfirmButton, type HoldToConfirmTone } from "@/components/hold-to-confirm-button";
 import { SettingsPanel, SettingsSection } from "@/components/settings-panel";
@@ -24,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { queueFlashToast } from "@/lib/flash-toast";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { useDeleteSettingsAccountMutation, useResetSettingsMutation } from "../settings.mutations";
 import { settingsMutationErrorMessage } from "../settings.presentation";

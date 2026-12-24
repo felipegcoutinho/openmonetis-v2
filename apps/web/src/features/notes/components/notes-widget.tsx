@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Eye, NotebookPen, Paperclip, Pencil, Plus, RefreshCw } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -11,6 +10,7 @@ import { DashboardWidget } from "@/features/dashboard/components/dashboard-widge
 import { DashboardWidgetEmptyState } from "@/features/dashboard/components/dashboard-widget-empty-state";
 import { dashboardWidgetFooterNavigationLinkClassName } from "@/features/dashboard/components/dashboard-widget-footer-link";
 import { DashboardWidgetRow } from "@/features/dashboard/components/dashboard-widget-row";
+import { toast } from "@/lib/toast";
 import {
   useCreateNoteMutation,
   useReplaceNoteMutation,

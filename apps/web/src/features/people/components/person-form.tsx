@@ -6,7 +6,6 @@ import type {
 import { CreatePersonInputSchema, ReplacePersonInputSchema } from "@openmonetis/validators/people";
 import { useForm } from "@tanstack/react-form";
 import { useId, useState } from "react";
-import { toast } from "sonner";
 import { FormActions } from "@/components/forms/form-actions";
 import { MobileFormState } from "@/components/forms/mobile-form-state";
 import { MobileSelect as Select } from "@/components/forms/mobile-select";
@@ -16,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { showInvalidFormToast } from "@/lib/form-feedback";
+import { toast } from "@/lib/toast";
 import { avatarOptions } from "../avatar-catalog";
 import { AvatarPicker } from "./avatar-picker";
 

@@ -1,5 +1,4 @@
 import { CalendarX2, Pause, Play, Square } from "lucide-react";
-import { toast } from "sonner";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -14,6 +13,7 @@ import {
 import { formatRecurringExpenseDate } from "@/features/recurring-expenses/recurring-expenses.presentation";
 import { useRecurringRuleActionMutation } from "@/features/transactions/transactions.mutations";
 import { getTransactionMutationErrorMessage } from "@/features/transactions/transactions.presentation";
+import { toast } from "@/lib/toast";
 
 type ActionRecurrence = { id: string; purchaseDate: string; actionDate?: string | null };
 

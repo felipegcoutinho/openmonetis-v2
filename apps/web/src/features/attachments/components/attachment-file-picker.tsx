@@ -1,6 +1,5 @@
 import { FileImage, FileText, Paperclip, X } from "lucide-react";
 import { type ClipboardEvent, type DragEvent, useId, useRef } from "react";
-import { toast } from "sonner";
 import {
   Attachment,
   AttachmentAction,
@@ -11,6 +10,7 @@ import {
   AttachmentMedia,
   AttachmentTitle,
 } from "@/components/ui/attachment";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import {
   attachmentAccept,

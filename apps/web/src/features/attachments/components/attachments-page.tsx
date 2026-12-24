@@ -6,7 +6,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { FileSearch, Loader2, Paperclip, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { ProtectedRoute } from "@/components/auth/protected-route";
 import { MonthNavigation } from "@/components/month-navigation";
 import { AppShell } from "@/components/navigation/app-shell";
@@ -25,6 +24,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { useDeleteAttachmentMutation } from "../attachments.mutations";
 import { type AttachmentsSearch, getCurrentAttachmentPeriod } from "../attachments.presentation";

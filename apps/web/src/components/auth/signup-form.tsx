@@ -8,13 +8,13 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { UserPlus } from "lucide-react";
 import { useId, useState } from "react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PasswordInput } from "@/components/ui/password-input";
 import { authConfigQueryOptions } from "@/features/auth-config/auth-config.queries";
 import { authClient } from "@/lib/auth-client";
+import { toast } from "@/lib/toast";
 import { GoogleAuthButton } from "./google-auth-button";
 
 function getSignupErrorMessage(error: unknown) {

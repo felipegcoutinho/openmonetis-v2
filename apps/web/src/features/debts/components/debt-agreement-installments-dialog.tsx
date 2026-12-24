@@ -9,7 +9,6 @@ import {
 import { useForm } from "@tanstack/react-form";
 import { Scale } from "lucide-react";
 import { useId, useState } from "react";
-import { toast } from "sonner";
 import { MobileDatePicker as DatePicker } from "@/components/forms/mobile-date-picker";
 import { MobileFormContent as DialogContent } from "@/components/forms/mobile-form-content";
 import { MobileFormDialog as Dialog } from "@/components/forms/mobile-form-dialog";
@@ -21,6 +20,7 @@ import { CurrencyInput } from "@/components/ui/currency-input";
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { showInvalidFormToast } from "@/lib/form-feedback";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { useUpdateDebtAgreementInstallmentsMutation } from "../debts.mutations";
 import {

@@ -2,7 +2,6 @@ import type { McpConnectionOutput } from "@openmonetis/validators/mcp-connection
 import { useQuery } from "@tanstack/react-query";
 import { CalendarClock, Globe, History, Link2, Unplug } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { CopyFeedback } from "@/components/copy-feedback";
 import { SettingsQueryError } from "@/components/settings-query-error";
 import { TokenAction, TokenDetail } from "@/components/token-item-parts";
@@ -20,6 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatApiTokenDate } from "@/features/api-tokens/api-tokens.presentation";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
+import { toast } from "@/lib/toast";
 import { useRevokeMcpConnectionMutation } from "../mcp-connections.mutations";
 import { getMcpClientLabel, getMcpConnectionOrigins } from "../mcp-connections.presentation";
 import { mcpConnectionsQueryOptions } from "../mcp-connections.queries";

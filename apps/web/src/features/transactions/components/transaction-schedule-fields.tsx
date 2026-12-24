@@ -6,13 +6,13 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { MobileDatePicker } from "@/components/forms/mobile-date-picker";
 import { MobileSelect as Select } from "@/components/forms/mobile-select";
 import { MobileSelectContent as SelectContent } from "@/components/forms/mobile-select-content";
 import { Button } from "@/components/ui/button";
 import { SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import {
   formatInstallmentOption,

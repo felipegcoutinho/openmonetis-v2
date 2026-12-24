@@ -7,6 +7,13 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+### Alterado
+
+- Notificações: aparecem no topo da tela, sem cobrir os botões de salvar nem as ações em lote, com ícones
+  coloridos e botões maiores para fechar e "Desfazer".
+- Notificações: erros e avisos ficam 6 segundos na tela, e as que têm "Desfazer" ficam 8. As demais
+  continuam com 4.
+
 ### Corrigido
 
 - API: datas e períodos muito distantes não travam mais o serviço. As entradas aceitam de `1900` a `2100`,
