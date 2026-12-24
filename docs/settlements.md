@@ -55,10 +55,11 @@ as [regras de vencimento](due-date-rules.md). O ciclo de uma série está descri
 
 ## Juros e multa na baixa
 
-Ao dar baixa em uma despesa paga com atraso, o diálogo mostra há quantos dias ela venceu
-(“Pago com 17 dias de atraso”) e aceita, opcionalmente, o valor de **Juros e multa**. O mesmo campo
-aparece no pagamento pelo widget **Contas a pagar**. O valor fica num lançamento separado, sem
-alterar o valor nem a categoria da conta original:
+Ao dar baixa em uma despesa paga com atraso, a seção **Juros e multa** do diálogo mostra há quantos
+dias ela venceu (“Pago com 17 dias de atraso”). Ela começa recolhida; abra-a para informar,
+opcionalmente, o valor. Recolhida de novo, ela mantém o valor informado à vista. A mesma seção aparece
+no pagamento pelo widget **Contas a pagar**. O valor fica num lançamento separado, sem alterar o valor
+nem a categoria da conta original:
 
 - a despesa se chama “Juros e multa · nome da conta”, na categoria escolhida (por padrão
   **Juros e multas**, criada para todos os usuários), em nome da pessoa administradora, com as

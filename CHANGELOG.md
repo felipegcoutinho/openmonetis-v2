@@ -13,6 +13,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   coloridos e botões maiores para fechar e "Desfazer".
 - Notificações: erros e avisos ficam 6 segundos na tela, e as que têm "Desfazer" ficam 8. As demais
   continuam com 4.
+- Lançamentos: na baixa, Juros e multa fica recolhido e mostra os dias de atraso. Abra para informar o
+  valor.
 
 ### Corrigido
 

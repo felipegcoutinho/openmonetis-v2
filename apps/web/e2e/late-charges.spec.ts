@@ -71,10 +71,12 @@ test("a bill paid late records interest and fines in their own expense", async (
       await row.getByRole("button", { name: /Em aberto/ }).click({ timeout: 1000 });
     await expect(dialog).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 20_000 });
-  await dialog.getByLabel("Juros e multa", { exact: true }).fill("15,00");
+  if (today !== dueDate) await expect(dialog).toContainText(/Pago com \d+ dias? de atraso/);
+  await expect(dialog.getByLabel("Valor dos juros e multa", { exact: true })).toHaveCount(0);
+  await dialog.getByRole("button", { name: /Juros e multa/ }).click();
+  await dialog.getByLabel("Valor dos juros e multa", { exact: true }).fill("15,00");
   await expect(dialog.getByLabel("Categoria dos juros e multa")).toContainText("Juros e multas");
   await expect(dialog).toContainText(/Total debitado\s*R\$\s*215,00/);
-  if (today !== dueDate) await expect(dialog).toContainText(/Pago com \d+ dias? de atraso/);
   await dialog.getByRole("button", { name: "Confirmar baixa" }).click();
   await expect(dialog).toHaveCount(0);
 
