@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHash, createHmac, randomUUID } from "node:crypto";
 import test from "node:test";
 import { personConnectionConfirmationMaximumAttempts } from "@openmonetis/domain/person-connections";
+import { getCurrentDateInBrazil } from "@openmonetis/shared/date-time";
 import type {
   ClaimedPersonConnectionInvitationOutput,
   CreatedPersonConnectionInvitationOutput,
@@ -15,7 +16,9 @@ test("connection persistence protects one-time credentials, expiration, attempts
 }, async (t) => {
   await withIntegrationDatabase(async () => {
     const api = await createTestApiClient();
-    const { db, personConnectionInvitations, personConnections } = await import("@openmonetis/db");
+    const { db, externalExpenses, personConnectionInvitations, personConnections } = await import(
+      "@openmonetis/db"
+    );
     const { eq } = await import("drizzle-orm");
     const { personConnectionsRepository } = await import(
       "./repositories/person-connections.repository"
@@ -191,6 +194,34 @@ test("connection persistence protects one-time credentials, expiration, attempts
         );
         await api.data(
           await api.request(`/person-connections/${connection.id}`, recipient, "DELETE"),
+        );
+      },
+    );
+    await t.test(
+      "an old recurring expense reaches the connected person only from the connection on",
+      async () => {
+        const item = await invitation();
+        const claimed = await service.claimInvitation(item.token, recipient.id);
+        const connection = await service.confirmInvitation(item.id, owner.id, {
+          confirmationCode: claimed.confirmationCode,
+        });
+        const account = await api.account(owner);
+        const today = getCurrentDateInBrazil();
+        await api.expense(owner, {
+          accountId: account.id,
+          personId: connection.personId,
+          condition: "recurring",
+          recurrenceFrequency: "monthly",
+          // Same day of the month as today, so today's occurrence is already due.
+          purchaseDate: `1950-01-${today.slice(8)}`,
+        });
+        const delivered = await db
+          .select({ date: externalExpenses.sourceOccurrenceDate })
+          .from(externalExpenses)
+          .where(eq(externalExpenses.connectionId, connection.id));
+        assert.deepEqual(
+          delivered.map(({ date }) => date?.toISOString().slice(0, 10)),
+          [today],
         );
       },
     );

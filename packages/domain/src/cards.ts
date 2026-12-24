@@ -53,6 +53,9 @@ export function calculateCardInvoiceHistory(movements: CardInvoiceMovement[], pe
   }));
 }
 
+/** Custom invoice dates may stretch a cycle; the daily series never goes beyond this. */
+const maximumCardCycleDays = 366;
+
 export function calculateCardCycleSpending(input: {
   previousClosingDate: string;
   closingDate: string;
@@ -60,6 +63,10 @@ export function calculateCardCycleSpending(input: {
 }) {
   const start = new Date(`${input.previousClosingDate}T12:00:00Z`);
   start.setUTCDate(start.getUTCDate() + 1);
+  // Older purchases of an overlong cycle count in the opening amount, so the total is kept.
+  const earliestStart = new Date(`${input.closingDate}T12:00:00Z`);
+  earliestStart.setUTCDate(earliestStart.getUTCDate() - maximumCardCycleDays + 1);
+  if (start < earliestStart) start.setTime(earliestStart.getTime());
   const startDate = toDateString(start);
   const centsByDate = new Map<string, number>();
   let openingCents = 0;
@@ -535,6 +542,22 @@ function sumInvoiceCentsByPeriod(movements: CardInvoiceMovement[]) {
 
 export function areValidInvoiceDates(input: { closingDate: string; dueDate: string }) {
   return input.closingDate < input.dueDate;
+}
+
+/** How far custom dates may move from the invoice's own month. */
+export const maximumInvoiceDateShiftMonths = 3;
+
+export function areInvoiceDatesNearPeriod(input: {
+  closingDate: string;
+  dueDate: string;
+  period: string;
+}) {
+  const [year, month] = input.period.split("-").map(Number) as [number, number];
+  const invoiceMonth = year * 12 + month;
+  return [input.closingDate, input.dueDate].every((date) => {
+    const [dateYear, dateMonth] = date.split("-").map(Number) as [number, number];
+    return Math.abs(dateYear * 12 + dateMonth - invoiceMonth) <= maximumInvoiceDateShiftMonths;
+  });
 }
 
 export function getInvoiceDates(input: {

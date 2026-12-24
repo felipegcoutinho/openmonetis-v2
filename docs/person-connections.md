@@ -44,6 +44,8 @@ As regras de snapshot e revisão ficam em `packages/domain/src/external-expenses
   - Para `boleto`, a entrega ocorre no dia 1º do mês de vencimento (ou em `activationDate` se a
     conexão/série começar entre o dia 1º e o vencimento); nos demais meios, na própria data da
     ocorrência.
+  - Criar ou editar uma recorrência sincroniza do mês da ocorrência até o atual, nunca antes do mês
+    da conexão ativa mais antiga. Sem conexão ativa, nada é sincronizado.
   - Além da sincronização disparada por confirmações e edições de recorrências, o worker
     `apps/api/src/scripts/recurring-external-expenses.worker.ts` (serviço `recurring-worker` no
     Compose, trava distribuída via `pg_try_advisory_lock`) roda diariamente a partir das **03:00**

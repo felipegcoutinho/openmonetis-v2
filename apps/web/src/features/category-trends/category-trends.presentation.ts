@@ -1,3 +1,4 @@
+import { clampToSupportedPeriod, isSupportedPeriod } from "@openmonetis/domain/date-range";
 import { addMonthsToPeriod } from "@openmonetis/domain/transactions";
 import { getCurrentPeriodInBrazil, periodToSafeInstant } from "@openmonetis/shared/date-time";
 import type { CategoryTrendsOutput } from "@openmonetis/validators/category-trends";
@@ -59,21 +60,14 @@ export function resolveCategoryTrendsSearch(search: CategoryTrendsSearch) {
   };
 }
 
-function clampCalendarPeriod(period: string) {
-  const [year, month] = period.split("-").map(Number);
-  if (year < 1000) return "1000-01";
-  if (year > 9999) return "9999-12";
-  return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}`;
-}
-
 export function getCategoryTrendsPeriodRange(anchor: "start" | "end", period: string) {
   return anchor === "start"
     ? {
         startPeriod: period,
-        endPeriod: clampCalendarPeriod(addMonthsToPeriod(period, categoryTrendsPeriodOffset)),
+        endPeriod: clampToSupportedPeriod(addMonthsToPeriod(period, categoryTrendsPeriodOffset)),
       }
     : {
-        startPeriod: clampCalendarPeriod(addMonthsToPeriod(period, -categoryTrendsPeriodOffset)),
+        startPeriod: clampToSupportedPeriod(addMonthsToPeriod(period, -categoryTrendsPeriodOffset)),
         endPeriod: period,
       };
 }
@@ -157,7 +151,9 @@ export function downloadCategoryTrendsCsv(report: CategoryTrendsOutput) {
 }
 
 function validPeriod(value: unknown) {
-  return typeof value === "string" && periodPattern.test(value) ? value : undefined;
+  return typeof value === "string" && periodPattern.test(value) && isSupportedPeriod(value)
+    ? value
+    : undefined;
 }
 
 function normalizeCategoryIds(value: unknown) {

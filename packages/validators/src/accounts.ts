@@ -1,9 +1,10 @@
 import { z } from "@hono/zod-openapi";
 import { accountTypes } from "@openmonetis/domain/accounts";
+import { DateInputSchema, PeriodInputSchema } from "./date-range";
 
 const AmountSchema = z.number().finite().multipleOf(0.01).min(-9999999999.99).max(9999999999.99);
 
-const DateSchema = z.iso.date().regex(/^[1-9]\d{3}-/);
+const DateSchema = DateInputSchema;
 
 const CalendarPeriodSchema = z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/);
 
@@ -114,7 +115,7 @@ export const AccountParamsSchema = z
 
 export const AccountPeriodQuerySchema = z
   .object({
-    period: CalendarPeriodSchema.optional().openapi({
+    period: PeriodInputSchema.optional().openapi({
       param: { name: "period", in: "query" },
       example: "2026-07",
     }),

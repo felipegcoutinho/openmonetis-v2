@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  areInvoiceDatesNearPeriod,
   type CardClosingRule,
   calculateCardCycleSpending,
   calculateCardInvoiceHistory,
@@ -197,6 +198,27 @@ test("card cycle spending groups net movements by purchase day across month boun
       { date: "2026-09-03", amount: 0, cumulativeAmount: 215.3 },
     ],
   });
+});
+
+test("a cycle stretched by a far closing date keeps the total in at most a year of days", () => {
+  const result = calculateCardCycleSpending({
+    previousClosingDate: "2026-08-30",
+    closingDate: "9999-12-30",
+    movements: [
+      { purchaseDate: "2026-09-10", amount: -100 },
+      { purchaseDate: "9999-12-01", amount: -50 },
+    ],
+  });
+  assert.equal(result.daily.length, 366);
+  assert.equal(result.openingAmount, 100);
+  assert.equal(result.totalAmount, 150);
+});
+
+test("custom invoice dates may move up to three months across a year boundary", () => {
+  const near = { closingDate: "2026-10-31", dueDate: "2027-04-01", period: "2027-01" };
+  assert.equal(areInvoiceDatesNearPeriod(near), true);
+  assert.equal(areInvoiceDatesNearPeriod({ ...near, closingDate: "2026-09-30" }), false);
+  assert.equal(areInvoiceDatesNearPeriod({ ...near, dueDate: "2027-05-01" }), false);
 });
 
 test("older installments remain in the opening amount without inventing a purchase day", () => {

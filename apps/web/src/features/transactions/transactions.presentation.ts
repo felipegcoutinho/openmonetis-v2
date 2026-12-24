@@ -3,6 +3,7 @@ import {
   invoicePaymentCategoryName,
   lateChargeCategoryName,
 } from "@openmonetis/domain/categories";
+import { isSupportedDate, isSupportedPeriod } from "@openmonetis/domain/date-range";
 import type { BulkTransactionTarget } from "@openmonetis/domain/transactions";
 import { dateOnlyToSafeInstant, formatDateInBrazil } from "@openmonetis/shared/date-time";
 import {
@@ -104,7 +105,7 @@ const validSorts = new Set<TransactionSort>(transactionSorts);
 const validBudgetBuckets = new Set<BudgetBucketFilter>(budgetBucketFilterValues);
 
 function isValidIsoDate(value: string) {
-  if (!datePattern.test(value)) return false;
+  if (!datePattern.test(value) || !isSupportedDate(value)) return false;
   const parsed = new Date(`${value}T00:00:00.000Z`);
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
@@ -148,7 +149,9 @@ export function validateTransactionsSearch(search: Record<string, unknown>): Tra
         ? search.edit
         : undefined,
     period:
-      typeof search.period === "string" && periodPattern.test(search.period)
+      typeof search.period === "string" &&
+      periodPattern.test(search.period) &&
+      isSupportedPeriod(search.period)
         ? search.period
         : undefined,
     q: typeof search.q === "string" && search.q.trim() ? search.q : undefined,

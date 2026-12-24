@@ -8,6 +8,7 @@
     "./attention": "./src/attention.ts",
     "./calendar": "./src/calendar.ts",
     "./cards": "./src/cards.ts",
+    "./date-range": "./src/date-range.ts",
     "./debts": "./src/debts.ts",
     "./categories": "./src/categories.ts",
     "./category-trends": "./src/category-trends.ts",

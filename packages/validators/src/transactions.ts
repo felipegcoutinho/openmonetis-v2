@@ -17,6 +17,7 @@ import {
   validateTransactionSplits,
 } from "@openmonetis/domain/transactions";
 import { BudgetBucketFilterSchema, BudgetBucketSchema } from "./budget-rule";
+import { DateInputSchema, PeriodInputSchema } from "./date-range";
 import { DueDateAdjustmentDetailsSchema } from "./due-date-rules";
 import { TagIdsSchema } from "./tags";
 
@@ -58,9 +59,9 @@ export type InstallmentOptionOutput = z.infer<typeof InstallmentOptionOutputSche
 export type InstallmentOptionsOutput = z.infer<typeof InstallmentOptionsOutputSchema>;
 export const RecurrenceEndDateQuerySchema = z
   .object({
-    startDate: dateSchema,
-    anchorDate: dateSchema.optional(),
-    dueDate: dateSchema.optional(),
+    startDate: DateInputSchema,
+    anchorDate: DateInputSchema.optional(),
+    dueDate: DateInputSchema.optional(),
     frequency: z.enum(recurrenceFrequencies),
     occurrenceCount: z.coerce
       .number()
@@ -109,8 +110,8 @@ const TransactionFieldsSchema = z.object({
   paymentMethod: z.enum(paymentMethods).openapi({ example: "pix" }),
   name: TransactionNameSchema.openapi({ example: "Aluguel" }),
   amount: z.number().positive().multipleOf(0.01).max(999_999_999.99).openapi({ example: 2500 }),
-  purchaseDate: dateSchema.openapi({ example: "2026-07-07" }),
-  invoicePeriod: periodSchema.nullable().optional().openapi({ example: "2026-08" }),
+  purchaseDate: DateInputSchema.openapi({ example: "2026-07-07" }),
+  invoicePeriod: PeriodInputSchema.nullable().optional().openapi({ example: "2026-08" }),
   personId: z.string().uuid().openapi({ example: "3f6d2b84-6ed0-4a50-b257-8adf0b6178de" }),
   accountId: nullableUuidSchema.openapi({ example: "3f6d2b84-6ed0-4a50-b257-8adf0b6178de" }),
   cardId: nullableUuidSchema.openapi({ example: "3f6d2b84-6ed0-4a50-b257-8adf0b6178de" }),
@@ -124,9 +125,9 @@ const TransactionFieldsSchema = z.object({
     example: "3f6d2b84-6ed0-4a50-b257-8adf0b6178de",
   }),
   dueDateRuleExcluded: z.boolean().optional(),
-  dueDate: dateSchema.nullable().optional().openapi({ example: "2026-07-10" }),
-  settledDate: dateSchema.nullable().optional(),
-  boletoPaymentDate: dateSchema.nullable().optional().openapi({ example: "2026-07-09" }),
+  dueDate: DateInputSchema.nullable().optional().openapi({ example: "2026-07-10" }),
+  settledDate: DateInputSchema.nullable().optional(),
+  boletoPaymentDate: DateInputSchema.nullable().optional().openapi({ example: "2026-07-09" }),
   installmentCount: z
     .number()
     .int()
@@ -140,7 +141,7 @@ const TransactionFieldsSchema = z.object({
     .nullable()
     .optional()
     .openapi({ example: "monthly" }),
-  recurrenceEndDate: dateSchema.nullable().optional().openapi({
+  recurrenceEndDate: DateInputSchema.nullable().optional().openapi({
     example: "2027-12-31",
     description:
       "Inclusive optional last occurrence date. Null means no deadline; version boundaries are managed independently.",
@@ -446,8 +447,8 @@ export const TransactionParamsSchema = z
 export const CreateTransactionRefundInputSchema = z
   .object({
     amount: z.number().positive().multipleOf(0.01).max(999_999_999.99),
-    receivedAt: dateSchema,
-    invoicePeriod: periodSchema.nullable().optional(),
+    receivedAt: DateInputSchema,
+    invoicePeriod: PeriodInputSchema.nullable().optional(),
     note: z.string().trim().max(1000).nullable().optional(),
   })
   .openapi("CreateTransactionRefundInput");
@@ -475,7 +476,7 @@ export const transactionTimings = ["current", "upcoming"] as const;
 
 export const ListTransactionsQuerySchema = z
   .object({
-    period: periodSchema.optional().openapi({
+    period: PeriodInputSchema.optional().openapi({
       param: {
         name: "period",
         in: "query",
@@ -509,8 +510,8 @@ export const ListTransactionsQuerySchema = z
     cardIds: csvUuidSchema,
     minAmount: nonBlankCoercedAmountSchema.optional(),
     maxAmount: nonBlankCoercedAmountSchema.optional(),
-    dateStart: dateSchema.optional(),
-    dateEnd: dateSchema.optional(),
+    dateStart: DateInputSchema.optional(),
+    dateEnd: DateInputSchema.optional(),
     hasAttachments: z
       .enum(["true"])
       .optional()
@@ -588,12 +589,12 @@ export const TransactionActionInputSchema = z.object({
 export const TransactionActionQuerySchema =
   TransactionActionInputSchema.openapi("TransactionActionQuery");
 export const RecurringRuleOccurrenceQuerySchema = z
-  .object({ occurrenceDate: dateSchema })
+  .object({ occurrenceDate: DateInputSchema })
   .openapi("RecurringRuleOccurrenceQuery");
 export const UpdateRecurringRuleQuerySchema = z
   .object({
     scope: TransactionActionScopeSchema.default("series"),
-    occurrenceDate: dateSchema.optional(),
+    occurrenceDate: DateInputSchema.optional(),
   })
   .superRefine((data, ctx) => {
     if (data.scope !== "series" && !data.occurrenceDate) {
@@ -663,28 +664,28 @@ export const LateChargeInputSchema = z
 export type LateChargeInput = z.infer<typeof LateChargeInputSchema>;
 export const SettleTransactionsInputSchema = BulkTransactionsInputSchema.extend({
   isSettled: z.boolean(),
-  settledDate: dateSchema.optional(),
+  settledDate: DateInputSchema.optional(),
   settledAmount: z.number().positive().max(999_999_999.99).multipleOf(0.01).optional(),
   accountId: z.uuid().optional(),
   lateCharge: LateChargeInputSchema.optional(),
 });
 export const RecurringRuleActionInputSchema = z.object({
   status: z.enum(["active", "paused", "cancelled"]),
-  occurrenceDate: dateSchema.optional(),
+  occurrenceDate: DateInputSchema.optional(),
 });
 export const RecurringOccurrenceActionInputSchema = z
   .object({
     action: z.enum(recurringActions),
-    occurrenceDate: dateSchema,
+    occurrenceDate: DateInputSchema,
   })
   .strict()
   .openapi("RecurringOccurrenceActionInput");
 export type RecurringOccurrenceActionInput = z.infer<typeof RecurringOccurrenceActionInputSchema>;
 export const SettleRecurringOccurrenceInputSchema = z.object({
   recurringRuleId: z.string().uuid(),
-  purchaseDate: dateSchema,
+  purchaseDate: DateInputSchema,
   isSettled: z.boolean(),
-  settledDate: dateSchema.optional(),
+  settledDate: DateInputSchema.optional(),
   settledAmount: z.number().positive().max(999_999_999.99).multipleOf(0.01).optional(),
   accountId: z.uuid().optional(),
   lateCharge: LateChargeInputSchema.optional(),
@@ -703,7 +704,7 @@ export const PreviewTransactionImportInputSchema = z
 
 export const ImportedTransactionRowSchema = z.object({
   externalId: z.string().max(255).nullable(),
-  purchaseDate: dateSchema,
+  purchaseDate: DateInputSchema,
   amount: z.number().positive().multipleOf(0.01).max(999_999_999.99),
   name: z.string().trim().min(1).max(160),
   type: z.enum(["income", "expense"]),
@@ -735,7 +736,7 @@ export const ImportTransactionsInputSchema = z
     destinationType: z.enum(["account", "card"]),
     destinationId: z.string().uuid(),
     paymentMethod: z.enum(paymentMethods),
-    invoicePeriod: periodSchema.nullable().optional(),
+    invoicePeriod: PeriodInputSchema.nullable().optional(),
     rows: z
       .array(
         ImportedTransactionRowSchema.pick({

@@ -4,13 +4,14 @@ import {
   recurrenceFrequencies,
   validateTransactionSplits,
 } from "@openmonetis/domain/transactions";
+import { DateInputSchema, PeriodInputSchema } from "./date-range";
 
 const periodSchema = z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/);
 const dateSchema = z.iso.date().regex(/^[1-9]\d{3}-/);
 
 export const ListRecurringExpensesQuerySchema = z
   .object({
-    period: periodSchema.openapi({
+    period: PeriodInputSchema.openapi({
       param: { name: "period", in: "query" },
       example: "2026-07",
     }),
@@ -20,7 +21,7 @@ export const ListRecurringExpensesQuerySchema = z
 export const RecurringExpenseParamsSchema = z
   .object({
     id: z.uuid().openapi({ param: { name: "id", in: "path" } }),
-    purchaseDate: dateSchema.openapi({ param: { name: "purchaseDate", in: "path" } }),
+    purchaseDate: DateInputSchema.openapi({ param: { name: "purchaseDate", in: "path" } }),
   })
   .openapi("RecurringExpenseParams");
 

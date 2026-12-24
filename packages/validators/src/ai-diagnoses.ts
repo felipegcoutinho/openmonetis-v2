@@ -13,13 +13,14 @@ import { aiProviders } from "@openmonetis/domain/ai-providers";
 import { toJSONSchema } from "zod";
 import { AiDataScopeSchema } from "./ai-data-sharing";
 import { AiProviderModelIdSchema } from "./ai-providers";
+import { PeriodInputSchema } from "./date-range";
 
 const periodSchema = z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/);
 const nullablePercentSchema = z.number().finite().nullable();
 
 export const CreateAiDiagnosisInputSchema = z
   .object({
-    period: periodSchema,
+    period: PeriodInputSchema,
     provider: z.enum(aiProviders),
     /** Omitted or `null` uses the provider's preferred model, then the plan default. */
     model: AiProviderModelIdSchema.nullable().optional(),

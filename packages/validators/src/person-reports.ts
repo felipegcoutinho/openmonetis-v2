@@ -8,6 +8,7 @@ import {
   personReportSchedulePeriods,
 } from "@openmonetis/domain/person-reports";
 import { paymentMethods } from "@openmonetis/domain/transactions";
+import { PeriodInputSchema } from "./date-range";
 import { PersonBalanceOutputSchema } from "./person-settlements";
 
 const periodSchema = z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/);
@@ -18,7 +19,10 @@ export const PersonReportParamsSchema = z
 
 export const PersonReportQuerySchema = z
   .object({
-    period: periodSchema.openapi({ param: { name: "period", in: "query" }, example: "2026-10" }),
+    period: PeriodInputSchema.openapi({
+      param: { name: "period", in: "query" },
+      example: "2026-10",
+    }),
   })
   .openapi("PersonReportQuery");
 
@@ -95,7 +99,7 @@ export const maximumPersonReportMessageLength = 500;
 
 export const CreatePersonReportDeliveryInputSchema = z
   .object({
-    period: periodSchema,
+    period: PeriodInputSchema,
     message: z.string().trim().max(maximumPersonReportMessageLength).nullable().optional(),
     includeSpreadsheet: z.boolean().default(false),
   })

@@ -6,6 +6,7 @@ import {
   noteKinds,
   noteTitleMaximumLength,
 } from "@openmonetis/domain/notes";
+import { DateInputSchema } from "./date-range";
 
 export {
   noteContentMaximumLength,
@@ -17,7 +18,7 @@ export {
 const NoteTitleSchema = z.string().trim().min(1).max(noteTitleMaximumLength);
 const NoteContentSchema = z.string().trim().min(1).max(noteContentMaximumLength);
 const NoteItemTextSchema = z.string().trim().min(1).max(noteItemTextMaximumLength);
-const NoteDueDateSchema = z.iso.date().regex(/^[1-9]\d{3}-/);
+const NoteDueDateSchema = DateInputSchema;
 const OptionalNoteContentSchema = z.string().trim().max(noteContentMaximumLength).nullable();
 
 const CreateChecklistItemInputSchema = z.object({ text: NoteItemTextSchema }).strict();

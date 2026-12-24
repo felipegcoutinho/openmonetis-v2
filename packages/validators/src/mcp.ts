@@ -16,6 +16,7 @@ import {
   DashboardMetricsOutputSchema,
   DashboardPaymentStatusOutputSchema,
 } from "./dashboard";
+import { DateInputSchema, PeriodInputSchema } from "./date-range";
 import { GoalOutputSchema } from "./goals";
 import { DashboardInvoiceSchema, DashboardInvoicesOutputSchema } from "./invoices";
 import { PersonOutputSchema } from "./people";
@@ -29,9 +30,9 @@ import {
 const periodSchema = z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/);
 
 function optionalPeriodSchema(meaning: string) {
-  return periodSchema
-    .optional()
-    .describe(`${meaning}, as YYYY-MM. Defaults to the current month in Brazil.`);
+  return PeriodInputSchema.optional().describe(
+    `${meaning}, as YYYY-MM. Defaults to the current month in Brazil.`,
+  );
 }
 
 const amountFilterSchema = z.number().nonnegative().max(999_999_999.99).optional();
@@ -54,13 +55,10 @@ export const McpEmptyInputSchema = z.object({}).strict();
 export const McpSearchTransactionsInputSchema = z
   .object({
     period: optionalPeriodSchema("Competence month"),
-    dateStart: z.iso
-      .date()
-      .optional()
-      .describe(
-        "First purchase date, YYYY-MM-DD. Send it with dateEnd; together they replace period and bring every installment of a purchase, each with its own period.",
-      ),
-    dateEnd: z.iso.date().optional().describe("Last purchase date, YYYY-MM-DD, inclusive."),
+    dateStart: DateInputSchema.optional().describe(
+      "First purchase date, YYYY-MM-DD. Send it with dateEnd; together they replace period and bring every installment of a purchase, each with its own period.",
+    ),
+    dateEnd: DateInputSchema.optional().describe("Last purchase date, YYYY-MM-DD, inclusive."),
     text: z
       .string()
       .trim()
@@ -100,8 +98,10 @@ export const McpSearchTransactionsInputSchema = z
 
 export const McpCompareCategorySpendingInputSchema = z
   .object({
-    startPeriod: periodSchema.describe("First competence month, YYYY-MM."),
-    endPeriod: periodSchema.describe("Last competence month, YYYY-MM. At most 24 months in total."),
+    startPeriod: PeriodInputSchema.describe("First competence month, YYYY-MM."),
+    endPeriod: PeriodInputSchema.describe(
+      "Last competence month, YYYY-MM. At most 24 months in total.",
+    ),
     categoryIds: idsFilterSchema("list_reference_data; omit for every category"),
   })
   .strict();

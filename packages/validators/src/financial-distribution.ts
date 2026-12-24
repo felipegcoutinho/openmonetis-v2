@@ -1,8 +1,9 @@
 import { z } from "@hono/zod-openapi";
+import { PeriodInputSchema } from "./date-range";
 
 export const ListFinancialDistributionQuerySchema = z
   .object({
-    period: z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/),
+    period: PeriodInputSchema,
     personScope: z.union([z.enum(["admin", "all"]), z.uuid()]).default("admin"),
     mode: z.enum(["actual", "forecast"]).default("actual"),
   })

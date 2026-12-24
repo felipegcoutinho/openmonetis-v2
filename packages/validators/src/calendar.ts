@@ -1,11 +1,12 @@
 import { z } from "@hono/zod-openapi";
 import { nationalHolidayIds } from "@openmonetis/domain/business-calendars";
 import { calendarEntryStatuses } from "@openmonetis/domain/calendar";
+import { PeriodInputSchema } from "./date-range";
 
 const periodSchema = z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/);
 
 export const CalendarQuerySchema = z.object({
-  period: periodSchema.openapi({ param: { name: "period", in: "query" }, example: "2026-11" }),
+  period: PeriodInputSchema.openapi({ param: { name: "period", in: "query" }, example: "2026-11" }),
 });
 
 const CalendarEntryBaseSchema = z.object({

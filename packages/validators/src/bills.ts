@@ -6,24 +6,25 @@ import {
   recurrenceFrequencies,
   transactionConditions,
 } from "@openmonetis/domain/transactions";
+import { DateInputSchema, PeriodInputSchema } from "./date-range";
 import { DueDateAdjustmentDetailsSchema } from "./due-date-rules";
 import { LateChargeInputSchema } from "./transactions";
 
 const periodSchema = z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/);
 
 export const ListBillsQuerySchema = z.object({
-  period: periodSchema.openapi({ param: { name: "period", in: "query" } }),
+  period: PeriodInputSchema.openapi({ param: { name: "period", in: "query" } }),
 });
 
 export const BillPaymentParamsSchema = z.object({
-  period: periodSchema.openapi({ param: { name: "period", in: "path" } }),
+  period: PeriodInputSchema.openapi({ param: { name: "period", in: "path" } }),
 });
 
 export const CreateBillPaymentInputSchema = z
   .object({
     billId: z.string().trim().min(1).max(200),
     accountId: z.uuid(),
-    paidAt: z.iso.date().regex(/^[1-9]\d{3}-/),
+    paidAt: DateInputSchema,
     amount: z.number().positive().max(999_999_999.99).multipleOf(0.01).optional(),
     paymentMethod: z.enum(debtPaymentMethods).optional(),
     categoryId: z.uuid().nullable().optional(),

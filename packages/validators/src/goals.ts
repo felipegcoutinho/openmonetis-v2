@@ -6,6 +6,7 @@ import {
   goalStatuses,
   goalTrackingTypes,
 } from "@openmonetis/domain/goals";
+import { DateInputSchema } from "./date-range";
 
 const amountSchema = z.number().finite().multipleOf(0.01).nonnegative().max(9_999_999_999.99);
 const targetAmountSchema = amountSchema.positive();
@@ -20,13 +21,13 @@ export const CreateGoalInputSchema = z
       name: z.string().trim().min(1).max(120),
       targetAmount: targetAmountSchema,
       currentAmount: amountSchema,
-      targetDate: targetDateSchema,
+      targetDate: DateInputSchema.nullable(),
       trackingType: z.literal("manual"),
     }),
     z.object({
       name: z.string().trim().min(1).max(120),
       targetAmount: targetAmountSchema,
-      targetDate: targetDateSchema,
+      targetDate: DateInputSchema.nullable(),
       trackingType: z.literal("account"),
       accountId: z.uuid(),
     }),
@@ -38,7 +39,7 @@ export const UpdateGoalInputSchema = z
     name: z.string().trim().min(1).max(120).optional(),
     targetAmount: targetAmountSchema.optional(),
     currentAmount: amountSchema.optional(),
-    targetDate: targetDateSchema.optional(),
+    targetDate: DateInputSchema.nullable().optional(),
     status: z.enum(goalStatuses).optional(),
   })
   .refine(
@@ -76,7 +77,7 @@ export const CreateGoalContributionInputSchema = z
   .object({
     movement: z.enum(goalContributionMovements),
     amount: amountSchema.positive(),
-    date: z.iso.date().regex(/^[1-9]\d{3}-/),
+    date: DateInputSchema,
     note: z.string().trim().min(1).max(240).nullable().optional(),
   })
   .openapi("CreateGoalContributionInput");

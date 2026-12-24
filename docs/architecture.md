@@ -46,6 +46,12 @@ aponta para `http://api:7001` dentro da rede privada.
 Entradas externas são validadas por schemas Zod antes do service. Endpoints financeiros retornam o
 envelope `{ data, error }`; erros públicos usam `{ error: true, message, code? }`.
 
+Datas e períodos recebidos vão de `1900-01-01` a `2100-12-31`
+(`packages/domain/src/date-range.ts`). Use `DateInputSchema` e `PeriodInputSchema`, de
+`packages/validators/src/date-range.ts`, em toda entrada nova: leituras e sincronizações percorrem os
+meses entre duas datas, e um intervalo sem limite trava a API para todos. Schemas de saída não aplicam
+o limite, para manter legíveis os registros antigos.
+
 `GET /transactions/installments/preview?amount=3` exige sessão e retorna opções de 2 a 60 parcelas,
 com `count`, `minimumAmount` e `maximumAmount` por opção. O domínio distribui os centavos; a web
 consulta a prévia por TanStack Query e apenas formata os valores. A prévia não persiste dados.

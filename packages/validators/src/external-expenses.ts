@@ -5,6 +5,7 @@ import {
   externalExpenseStatuses,
 } from "@openmonetis/domain/external-expenses";
 import { paymentMethods, transactionConditions } from "@openmonetis/domain/transactions";
+import { PeriodInputSchema } from "./date-range";
 import { TransactionInputSchema, TransactionOutputSchema } from "./transactions";
 
 export const ExternalExpenseParamsSchema = z.object({
@@ -14,10 +15,7 @@ export const ExternalExpenseParamsSchema = z.object({
 export const ListExternalExpensesQuerySchema = z
   .object({
     view: z.enum(externalExpenseStatuses).default("pending"),
-    period: z
-      .string()
-      .regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/)
-      .optional(),
+    period: PeriodInputSchema.optional(),
     q: z.string().trim().max(160).optional(),
     sort: z.enum(["recent", "oldest", "amountDesc", "amountAsc", "name"]).optional(),
     page: z.coerce.number().int().min(1).default(1),

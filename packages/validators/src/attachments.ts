@@ -5,6 +5,7 @@ import {
   maximumAttachmentSize,
 } from "@openmonetis/domain/attachments";
 import { transactionTypes } from "@openmonetis/domain/transactions";
+import { PeriodInputSchema } from "./date-range";
 
 export {
   attachmentMimeTypes,
@@ -39,7 +40,7 @@ export const ConfirmAttachmentInputSchema = z
 
 export const ListAttachmentsQuerySchema = z
   .object({
-    period: periodSchema.openapi({
+    period: PeriodInputSchema.openapi({
       param: { name: "period", in: "query" },
       example: "2026-07",
     }),

@@ -352,8 +352,9 @@ export function createTransactionsService(
   dependencies: TransactionsServiceDependencies,
   attachmentCleaner: Pick<AttachmentsService, "cleanupOrphans">,
   recurringExternalExpenses: {
+    findFirstPeriod(ownerUserId: string): Promise<string | null>;
     synchronize(ownerUserId: string, period: string): Promise<unknown>;
-  } = { synchronize: async () => undefined },
+  } = { findFirstPeriod: async () => null, synchronize: async () => undefined },
   pendingDebtInstallmentsReader: {
     listPending(
       userId: string,
@@ -3516,8 +3517,17 @@ export function createTransactionsService(
   }
 
   async function synchronizeRecurringExternalExpensesFrom(ownerUserId: string, date: string) {
-    const current = getCurrentPeriodInBrazil();
-    for (const period of listPeriodsBetween(date.slice(0, 7), current)) {
+    // The change is already saved: a failure here is logged, never returned to the user.
+    const firstPeriod = await recurringExternalExpenses
+      .findFirstPeriod(ownerUserId)
+      .catch((error) => {
+        console.error("recurring_external_expense_sync_failed", { ownerUserId, error });
+        return null;
+      });
+    if (!firstPeriod) return;
+    const datePeriod = date.slice(0, 7);
+    const startPeriod = datePeriod > firstPeriod ? datePeriod : firstPeriod;
+    for (const period of listPeriodsBetween(startPeriod, getCurrentPeriodInBrazil())) {
       await synchronizeRecurringExternalExpenses(ownerUserId, period);
     }
   }

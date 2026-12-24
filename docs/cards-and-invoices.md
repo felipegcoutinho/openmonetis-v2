@@ -88,7 +88,10 @@ As regras de pagamento e ajuste ficam em `packages/domain/src/invoices.ts`:
   na categoria de sistema **Ajustes de fatura** pela diferença entre o valor desejado e o atual (uma
   redução não pode exceder a parcela da pessoa escolhida).
 - **Datas personalizadas:** `PATCH /invoices/{cardId}/{period}/dates` exige `closingDate < dueDate`
-  (`400 invalid_invoice_dates`) e bloqueia faturas já pagas ou com pagamentos.
+  (`400 invalid_invoice_dates`), as duas datas a até 3 meses do mês da fatura
+  (`400 invoice_dates_out_of_range`) e bloqueia faturas já pagas ou com pagamentos. O gasto diário do
+  ciclo (`cycleSpending.daily`) cobre no máximo 366 dias; compras anteriores entram em
+  `openingAmount`.
 
 ## Contrato HTTP
 

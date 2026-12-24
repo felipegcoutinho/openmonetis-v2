@@ -1,3 +1,7 @@
+import {
+  areInvoiceDatesNearPeriod,
+  maximumInvoiceDateShiftMonths,
+} from "@openmonetis/domain/cards";
 import { UpdateInvoiceDatesInputSchema } from "@openmonetis/validators/invoices";
 import { useForm } from "@tanstack/react-form";
 import { useId } from "react";
@@ -37,6 +41,12 @@ export function InvoiceDatesDialog({
       if (!parsed.success || parsed.data.closingDate >= parsed.data.dueDate) {
         toast.error("Revise as datas da fatura", {
           description: "O fechamento precisa acontecer antes do vencimento.",
+        });
+        return;
+      }
+      if (!areInvoiceDatesNearPeriod({ period, ...parsed.data })) {
+        toast.error("Revise as datas da fatura", {
+          description: `Use datas a até ${maximumInvoiceDateShiftMonths} meses do mês da fatura.`,
         });
         return;
       }

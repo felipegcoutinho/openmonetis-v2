@@ -81,7 +81,7 @@ test("tags persist across transaction and recurring scopes with database ownersh
         getCardUsedLimitForUser: async () => 0,
       },
       { cleanupOrphans: async () => ({ deletedCount: 0 }) },
-      { synchronize: async () => {} },
+      { findFirstPeriod: async () => null, synchronize: async () => {} },
     );
     const tagService = createTagsService(
       tags.tagsRepository,

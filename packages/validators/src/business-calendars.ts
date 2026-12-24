@@ -4,6 +4,7 @@ import {
   assertDueDateCalendarHasBusinessDays,
   DueDateRuleError,
 } from "@openmonetis/domain/due-date-rules";
+import { DateInputSchema } from "./date-range";
 
 const MonthDaySchema = z
   .string()
@@ -22,7 +23,7 @@ export const BusinessCalendarSchema = z
       .refine((days) => new Set(days).size === days.length),
     includeNationalHolidays: z.boolean(),
     holidays: z
-      .array(z.iso.date().regex(/^[1-9]\d{3}-/))
+      .array(DateInputSchema)
       .max(366)
       .refine((dates) => new Set(dates).size === dates.length),
     recurringHolidays: z

@@ -189,6 +189,37 @@ test("early recurring boleto payment is posted before its occurrence due month",
   });
 });
 
+test("a balance read through the farthest month does not freeze the API", async () => {
+  const service = createAccountsService(
+    createRepository({
+      // Rules saved before the date limit may still begin in the year 1000.
+      listAccountRecurringRulesThroughPeriod: async () => [
+        {
+          id: "30000000-0000-4000-8000-000000000003",
+          seriesId: "30000000-0000-4000-8000-000000000004",
+          accountId,
+          sourceAccountId: null,
+          destinationAccountId: null,
+          amount: "-250.00",
+          type: "expense",
+          paymentMethod: "pix",
+          anchorDate: "1000-01-01",
+          startDate: "1000-01-01",
+          endDate: null,
+          dueDate: null,
+          frequency: "monthly",
+          isSettled: false,
+        },
+      ],
+    }),
+  );
+
+  const startedAt = performance.now();
+  const result = await service.list(userId, "2100-12");
+  assert.equal(result[0]?.summary.balance, 0);
+  assert.ok(performance.now() - startedAt < 2_000);
+});
+
 test("balance adjustment uses the balance at the selected date", async () => {
   let insertedAmount = "";
   const service = createAccountsService(

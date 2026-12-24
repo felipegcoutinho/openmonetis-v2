@@ -83,7 +83,7 @@ test("settlements preserve planned values, cash dates, rateios, undo and recurre
         getCardUsedLimitForUser: async () => 0,
       },
       { cleanupOrphans: async () => ({ deletedCount: 0 }) },
-      { synchronize: async () => {} },
+      { findFirstPeriod: async () => null, synchronize: async () => {} },
     );
     const settlements = await import("./settlements.repository");
     const { eq, and } = await import("drizzle-orm");

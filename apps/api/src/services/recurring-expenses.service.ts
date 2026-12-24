@@ -91,8 +91,9 @@ export function createRecurringExpensesService(
   repository: RecurringExpensesRepository,
   getToday: () => string = getCurrentDateInBrazil,
   recurringExternalExpenses: {
+    findFirstPeriod(ownerUserId: string): Promise<string | null>;
     synchronize(ownerUserId: string, period: string): Promise<unknown>;
-  } = { synchronize: async () => undefined },
+  } = { findFirstPeriod: async () => null, synchronize: async () => undefined },
 ) {
   async function applyVersion(input: Parameters<RecurringExpensesRepository["versionForUser"]>[0]) {
     try {
@@ -104,7 +105,16 @@ export function createRecurringExpensesService(
     }
   }
   async function synchronizeExternalExpenses(ownerUserId: string, occurrenceDate: string) {
-    const startPeriod = occurrenceDate.slice(0, 7);
+    // The change is already saved: a failure here is logged, never returned to the user.
+    const firstPeriod = await recurringExternalExpenses
+      .findFirstPeriod(ownerUserId)
+      .catch((error) => {
+        console.error("recurring_external_expense_sync_failed", { ownerUserId, error });
+        return null;
+      });
+    if (!firstPeriod) return;
+    const occurrencePeriod = occurrenceDate.slice(0, 7);
+    const startPeriod = occurrencePeriod > firstPeriod ? occurrencePeriod : firstPeriod;
     const currentPeriod = getToday().slice(0, 7);
     for (let period = startPeriod; period <= currentPeriod; period = addMonthsToPeriod(period, 1)) {
       try {

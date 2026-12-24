@@ -1,4 +1,5 @@
 import { z } from "@hono/zod-openapi";
+import { PeriodInputSchema } from "./date-range";
 
 export const PersonRoleSchema = z.enum(["admin", "external"]);
 export const PersonStatusSchema = z.enum(["active", "inactive"]);
@@ -74,10 +75,10 @@ export const PersonParamsSchema = z
   .openapi("PersonParams");
 export const PersonSummaryQuerySchema = z
   .object({
-    period: z
-      .string()
-      .regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/)
-      .openapi({ param: { name: "period", in: "query" }, example: "2026-07" }),
+    period: PeriodInputSchema.openapi({
+      param: { name: "period", in: "query" },
+      example: "2026-07",
+    }),
   })
   .openapi("PersonSummaryQuery");
 const PersonPaymentMethodSchema = z.enum([

@@ -1,22 +1,23 @@
 import { z } from "@hono/zod-openapi";
 import { cardInvoiceStatuses } from "@openmonetis/domain/cards";
+import { DateInputSchema, PeriodInputSchema } from "./date-range";
 import { DueDateAdjustmentDetailsSchema } from "./due-date-rules";
 
 const periodSchema = z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/);
 export const ListInvoicesQuerySchema = z.object({
-  period: periodSchema.openapi({ param: { name: "period", in: "query" } }),
+  period: PeriodInputSchema.openapi({ param: { name: "period", in: "query" } }),
 });
 export const InvoiceParamsSchema = z.object({
   cardId: z.uuid().openapi({ param: { name: "cardId", in: "path" } }),
-  period: periodSchema.openapi({ param: { name: "period", in: "path" } }),
+  period: PeriodInputSchema.openapi({ param: { name: "period", in: "path" } }),
 });
 export const InvoicePaymentParamsSchema = InvoiceParamsSchema.extend({
   paymentId: z.uuid().openapi({ param: { name: "paymentId", in: "path" } }),
 });
 export const UpdateInvoiceDatesInputSchema = z
   .object({
-    closingDate: z.iso.date().regex(/^[1-9]\d{3}-/),
-    dueDate: z.iso.date().regex(/^[1-9]\d{3}-/),
+    closingDate: DateInputSchema,
+    dueDate: DateInputSchema,
   })
   .strict()
   .refine((input) => input.closingDate < input.dueDate, {
@@ -27,7 +28,7 @@ export const UpdateInvoiceDatesInputSchema = z
 export const CreateInvoicePaymentInputSchema = z
   .object({
     accountId: z.uuid().nullable().optional(),
-    paidAt: z.iso.date().regex(/^[1-9]\d{3}-/),
+    paidAt: DateInputSchema,
     allocations: z
       .array(
         z.object({
@@ -47,7 +48,7 @@ export const CreateInvoicePaymentInputSchema = z
 export const AdjustInvoiceInputSchema = z
   .object({
     amount: z.number().nonnegative().multipleOf(0.01).max(9999999999.99),
-    date: z.iso.date().regex(/^[1-9]\d{3}-/),
+    date: DateInputSchema,
     personId: z.uuid(),
   })
   .openapi("AdjustInvoiceInput");

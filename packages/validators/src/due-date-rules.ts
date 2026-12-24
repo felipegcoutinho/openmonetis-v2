@@ -2,6 +2,7 @@ import { z } from "@hono/zod-openapi";
 import { nationalHolidayIds } from "@openmonetis/domain/business-calendars";
 import { dueDateAdjustments, dueDateRuleTargets } from "@openmonetis/domain/due-date-rules";
 import { BusinessCalendarSchema } from "./business-calendars";
+import { DateInputSchema, PeriodInputSchema } from "./date-range";
 
 const ids = z
   .array(z.uuid())
@@ -37,10 +38,7 @@ export const DueDateRuleSchema = z
 export const SaveDueDateRulesInputSchema = z
   .object({
     revision: z.number().int().nonnegative(),
-    effectiveFrom: z.iso
-      .date()
-      .regex(/^[1-9]\d{3}-/)
-      .optional(),
+    effectiveFrom: DateInputSchema.optional(),
     calendar: BusinessCalendarSchema.refine(
       (calendar) => calendar.workingWeekdays.join(",") === "1,2,3,4,5",
     ),
@@ -110,7 +108,7 @@ export const SetDueDateExceptionInputSchema = z.discriminatedUnion("target", [
     .object({
       target: z.literal("recurring"),
       recurringRuleId: z.uuid(),
-      occurrenceDate: z.iso.date().regex(/^[1-9]\d{3}-/),
+      occurrenceDate: DateInputSchema,
       excluded: z.boolean(),
     })
     .strict(),
@@ -118,7 +116,7 @@ export const SetDueDateExceptionInputSchema = z.discriminatedUnion("target", [
     .object({
       target: z.literal("invoice"),
       cardId: z.uuid(),
-      period: z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/),
+      period: PeriodInputSchema,
       excluded: z.boolean(),
     })
     .strict(),

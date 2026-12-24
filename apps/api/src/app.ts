@@ -155,6 +155,7 @@ import {
 import { createEstablishmentsService } from "./services/establishments.service";
 import {
   createExternalExpensesService,
+  findFirstRecurringExternalExpensePeriod,
   synchronizeRecurringExternalExpenses,
 } from "./services/external-expenses.service";
 import { createFinancialDistributionService } from "./services/financial-distribution.service";
@@ -280,6 +281,8 @@ const transactionsService = createTransactionsService(
   },
   attachmentsService,
   {
+    findFirstPeriod: (ownerUserId) =>
+      findFirstRecurringExternalExpensePeriod(externalExpensesRepository, ownerUserId),
     synchronize: (ownerUserId, period) =>
       synchronizeRecurringExternalExpenses(externalExpensesRepository, { ownerUserId, period }),
   },
@@ -340,6 +343,8 @@ const recurringTransactionsRoute = createRecurringTransactionsRoute(
 );
 const recurringExpensesRoute = createRecurringExpensesRoute(
   createRecurringExpensesService(recurringExpensesRepository, undefined, {
+    findFirstPeriod: (ownerUserId) =>
+      findFirstRecurringExternalExpensePeriod(externalExpensesRepository, ownerUserId),
     synchronize: (ownerUserId, period) =>
       synchronizeRecurringExternalExpenses(externalExpensesRepository, { ownerUserId, period }),
   }),

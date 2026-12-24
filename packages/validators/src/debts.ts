@@ -7,6 +7,7 @@ import {
   maximumDebtAgreementInstallments,
   minimumDebtAgreementInstallments,
 } from "@openmonetis/domain/debts";
+import { DateInputSchema } from "./date-range";
 
 const moneySchema = z.number().finite().positive().multipleOf(0.01).max(999_999_999.99);
 const dateSchema = z.iso.date().regex(/^[1-9]\d{3}-/);
@@ -33,7 +34,7 @@ export const CreateDebtInputSchema = z
   .object({
     name: z.string().trim().min(1).max(120).openapi({ example: "Loja Centro" }),
     originalAmount: moneySchema.openapi({ example: 800 }),
-    originalDueDate: dateSchema.openapi({ example: "2024-03-10" }),
+    originalDueDate: DateInputSchema.openapi({ example: "2024-03-10" }),
     currentBalance: moneySchema.optional().openapi({
       description: "What the creditor charges today; defaults to the original amount",
       example: 1350,
@@ -62,12 +63,12 @@ export const UpdateDebtInputSchema = z
   .openapi("UpdateDebtInput");
 
 export const DebtBalanceUpdateInputSchema = z
-  .object({ balance: moneySchema, date: dateSchema })
+  .object({ balance: moneySchema, date: DateInputSchema })
   .strict()
   .openapi("DebtBalanceUpdateInput");
 
 const paymentFields = {
-  date: dateSchema,
+  date: DateInputSchema,
   accountId: z.uuid(),
   paymentMethod: z.enum(debtPaymentMethods),
   categoryId: z.uuid().nullable().optional().openapi({
@@ -93,7 +94,7 @@ export const DebtAgreementScheduleItemSchema = z
       .min(debtAgreementDownPaymentNumber)
       .max(maximumDebtAgreementInstallments),
     amount: moneySchema,
-    dueDate: dateSchema,
+    dueDate: DateInputSchema,
   })
   .strict();
 
@@ -105,12 +106,12 @@ export const DebtAgreementInputSchema = z
       .int()
       .min(minimumDebtAgreementInstallments)
       .max(maximumDebtAgreementInstallments),
-    firstDueDate: dateSchema,
+    firstDueDate: DateInputSchema,
     downPaymentAmount: moneySchema.optional().openapi({
       description:
         "Optional down payment amount (separate from the monthly installments); the remaining balance is split evenly across installmentCount",
     }),
-    downPaymentDueDate: dateSchema.optional().openapi({
+    downPaymentDueDate: DateInputSchema.optional().openapi({
       description:
         "Optional due date for the down payment; defaults to firstDueDate and must be on or before it",
     }),

@@ -5,6 +5,7 @@ import {
   tagColors,
   tagStatuses,
 } from "@openmonetis/domain/tags";
+import { PeriodInputSchema } from "./date-range";
 
 export const TagIdsSchema = z
   .array(z.uuid())
@@ -45,10 +46,7 @@ export const TagOutputSchema = z
   })
   .openapi("TagOutput");
 export const TagsReportQuerySchema = z.object({
-  period: z
-    .string()
-    .regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/)
-    .openapi({ param: { name: "period", in: "query" } }),
+  period: PeriodInputSchema.openapi({ param: { name: "period", in: "query" } }),
 });
 export const TagsReportOutputSchema = z
   .object({

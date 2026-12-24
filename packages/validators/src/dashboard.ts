@@ -6,6 +6,7 @@ import {
   dashboardWidgetIds,
 } from "@openmonetis/domain/dashboard";
 import { paymentMethods, transactionConditions } from "@openmonetis/domain/transactions";
+import { PeriodInputSchema } from "./date-range";
 
 const periodSchema = z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/);
 const metricPairSchema = z.object({
@@ -22,7 +23,7 @@ const dashboardHistoryEntrySchema = z.object({
 
 export const DashboardQuerySchema = z
   .object({
-    period: periodSchema.openapi({
+    period: PeriodInputSchema.openapi({
       param: { name: "period", in: "query" },
       example: "2026-07",
     }),

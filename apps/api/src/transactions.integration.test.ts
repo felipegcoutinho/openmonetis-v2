@@ -817,6 +817,28 @@ test("assembled API protects financial endpoints and persists transfers and refu
       },
     );
 
+    await t.test("dates and periods outside the supported range never reach a read", async () => {
+      const f = await fixture();
+      for (const path of [
+        "/accounts?period=9999-12",
+        "/cards?period=9999-12",
+        "/invoices?period=9999-12",
+        "/calendar?period=9999-10",
+        "/dashboard/snapshot?period=9999-12",
+        "/transactions?dateStart=2026-12-01&dateEnd=9999-01-01",
+      ])
+        await error(await request(path, owner), 400);
+      await error(
+        await request("/transactions", owner, "POST", {
+          ...f.expense,
+          condition: "recurring",
+          recurrenceFrequency: "monthly",
+          purchaseDate: "1000-01-01",
+        }),
+        400,
+      );
+    });
+
     await t.test(
       "refunds reject invalid amounts, future dates and ineligible income without credits",
       async () => {
@@ -836,7 +858,7 @@ test("assembled API protects financial endpoints and persists transfers and refu
         await error(
           await request(`/transactions/${source.recordId}/refunds`, owner, "POST", {
             amount: 1,
-            receivedAt: "2999-01-01",
+            receivedAt: "2100-12-31",
           }),
           400,
           "REFUND_DATE_FUTURE",

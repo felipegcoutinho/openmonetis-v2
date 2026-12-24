@@ -88,6 +88,7 @@ export type ExternalExpensesRepository = {
     ownerUserId?: string,
   ): Promise<RecurringExternalExpenseSourceRecord[]>;
   listActiveConnections(ownerUserId?: string): Promise<RecurringExternalExpenseConnectionRecord[]>;
+  findFirstActiveConnectionDate(ownerUserId: string): Promise<Date | null>;
   reconcileRecurringPeriod(input: {
     occurrencePeriod: string;
     ownerUserId?: string;
@@ -256,6 +257,19 @@ export async function synchronizeRecurringExternalExpenses(
     drafts,
     changedAt,
   });
+}
+
+/**
+ * First month in which the owner may have a delivered occurrence, or null without an active
+ * connection. An occurrence is delivered in its own month and never before the connection, so
+ * earlier months have nothing to reconcile.
+ */
+export async function findFirstRecurringExternalExpensePeriod(
+  repository: Pick<ExternalExpensesRepository, "findFirstActiveConnectionDate">,
+  ownerUserId: string,
+) {
+  const connectedAt = await repository.findFirstActiveConnectionDate(ownerUserId);
+  return connectedAt ? getCurrentPeriodInBrazil(connectedAt) : null;
 }
 
 export function createExternalExpensesService(

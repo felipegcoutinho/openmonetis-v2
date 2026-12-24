@@ -1,4 +1,5 @@
 import {
+  areInvoiceDatesNearPeriod,
   areValidInvoiceDates,
   type CardClosingOffsetMode,
   type CardClosingRuleType,
@@ -561,6 +562,9 @@ export function createInvoicesService(
     ) {
       if (!areValidInvoiceDates(input)) {
         throw badRequest("Closing date must precede due date", "invalid_invoice_dates");
+      }
+      if (!areInvoiceDatesNearPeriod({ period, ...input })) {
+        throw badRequest("Invoice dates are too far from its month", "invoice_dates_out_of_range");
       }
       const cards = await repository.listCards(userId);
       if (!cards.some((card) => card.id === cardId)) {

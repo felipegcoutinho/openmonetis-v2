@@ -1,5 +1,6 @@
 import { z } from "@hono/zod-openapi";
 import { budgetRuleEditScopes, budgetStatuses } from "@openmonetis/domain/budgets";
+import { PeriodInputSchema } from "./date-range";
 
 const periodSchema = z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/);
 const amountSchema = z.number().finite().multipleOf(0.01).positive().max(9_999_999_999.99);
@@ -7,7 +8,7 @@ const amountSchema = z.number().finite().multipleOf(0.01).positive().max(9_999_9
 export const CreateBudgetInputSchema = z
   .object({
     categoryId: z.uuid(),
-    period: periodSchema,
+    period: PeriodInputSchema,
     amount: amountSchema,
     /** Repeats the limit every month from `period` on instead of only in `period`. */
     repeatMonthly: z.boolean().optional(),
@@ -15,7 +16,7 @@ export const CreateBudgetInputSchema = z
   .openapi("CreateBudgetInput");
 
 export const UpdateBudgetInputSchema = z
-  .object({ amount: amountSchema.optional(), period: periodSchema.optional() })
+  .object({ amount: amountSchema.optional(), period: PeriodInputSchema.optional() })
   .refine(
     (input) => input.amount !== undefined || input.period !== undefined,
     "Provide at least one field to update",
@@ -24,7 +25,7 @@ export const UpdateBudgetInputSchema = z
 
 export const CopyPreviousBudgetsInputSchema = z
   .object({
-    period: periodSchema,
+    period: PeriodInputSchema,
     sourceBudgetIds: z
       .array(z.uuid())
       .min(1)
@@ -43,13 +44,13 @@ export const UpdateBudgetRuleInputSchema = z
   .object({
     /** `single` adjusts only `period`; `future` changes the limit from `period` on. */
     scope: z.enum(budgetRuleEditScopes),
-    period: periodSchema,
+    period: PeriodInputSchema,
     amount: amountSchema,
   })
   .openapi("UpdateBudgetRuleInput");
 
 export const StopBudgetRuleInputSchema = z
-  .object({ period: periodSchema })
+  .object({ period: PeriodInputSchema })
   .openapi("StopBudgetRuleInput");
 
 export const StoppedBudgetRuleOutputSchema = z
@@ -63,7 +64,10 @@ export const StoppedBudgetRuleOutputSchema = z
 
 export const ListBudgetsQuerySchema = z
   .object({
-    period: periodSchema.openapi({ param: { name: "period", in: "query" }, example: "2026-07" }),
+    period: PeriodInputSchema.openapi({
+      param: { name: "period", in: "query" },
+      example: "2026-07",
+    }),
   })
   .openapi("ListBudgetsQuery");
 

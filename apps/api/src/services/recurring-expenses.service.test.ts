@@ -104,8 +104,15 @@ test("versioned recurrence preserves its calendar anchor and settlement by serie
   assert.equal(result.items[0]?.isSettled, true);
 });
 
-test("editing a past occurrence reconciles every affected external expense period", async () => {
-  const rule = recurringRule("50000000-0000-4000-8000-000000000005", "-100.00");
+async function synchronizedPeriodsAfterEdit(
+  occurrenceDate: string,
+  findFirstPeriod: () => Promise<string | null>,
+) {
+  const rule = {
+    ...recurringRule("50000000-0000-4000-8000-000000000005", "-100.00"),
+    anchorDate: new Date("1000-01-01T00:00:00.000Z"),
+    startDate: new Date("1000-01-01T00:00:00.000Z"),
+  };
   const synchronizedPeriods: string[] = [];
   const service = createRecurringExpensesService(
     {
@@ -119,17 +126,42 @@ test("editing a past occurrence reconciles every affected external expense perio
     },
     () => "2026-09-22",
     {
+      findFirstPeriod,
       synchronize: async (_ownerUserId, period) => {
         synchronizedPeriods.push(period);
       },
     },
   );
 
-  await service.update("50000000-0000-4000-8000-000000000005", "2026-07-01", userId, {
+  await service.update("50000000-0000-4000-8000-000000000005", occurrenceDate, userId, {
     scope: "future",
     name: "Recorrência atualizada",
     amount: 100,
   });
+  return synchronizedPeriods;
+}
 
-  assert.deepEqual(synchronizedPeriods, ["2026-07", "2026-08", "2026-09"]);
+test("editing a past occurrence reconciles every affected external expense period", async () => {
+  assert.deepEqual(await synchronizedPeriodsAfterEdit("2026-07-01", async () => "2026-01"), [
+    "2026-07",
+    "2026-08",
+    "2026-09",
+  ]);
+});
+
+test("editing a centuries-old occurrence only reconciles months since the first connection", async () => {
+  assert.deepEqual(await synchronizedPeriodsAfterEdit("1000-01-01", async () => "2026-08"), [
+    "2026-08",
+    "2026-09",
+  ]);
+  assert.deepEqual(await synchronizedPeriodsAfterEdit("1000-01-01", async () => null), []);
+});
+
+test("a failure to find the first connection does not undo a saved edit", async (t) => {
+  const logged = t.mock.method(console, "error", () => undefined);
+  const periods = await synchronizedPeriodsAfterEdit("2026-07-01", async () => {
+    throw new Error("Database unavailable");
+  });
+  assert.deepEqual(periods, []);
+  assert.equal(logged.mock.callCount(), 1);
 });

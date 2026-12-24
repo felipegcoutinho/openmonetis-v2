@@ -769,6 +769,20 @@ for (const dueDate of ["2026-09-04", "2026-09-05"]) {
   });
 }
 
+for (const dates of [
+  { closingDate: "2026-09-05", dueDate: "2027-01-01" },
+  { closingDate: "2026-05-31", dueDate: "2026-09-12" },
+  { closingDate: "2100-12-30", dueDate: "2100-12-31" },
+]) {
+  test(`invoice dates far from their month are rejected ${JSON.stringify(dates)}`, async () => {
+    const service = createInvoicesService(createRepository(() => undefined));
+    await assert.rejects(service.updateDates(cardId, "2026-09", dates, userId), {
+      status: 400,
+      code: "invoice_dates_out_of_range",
+    });
+  });
+}
+
 for (const missingAt of ["ownership", "write"] as const) {
   test(`invoice dates reject a card missing at ${missingAt}`, async () => {
     let writes = 0;

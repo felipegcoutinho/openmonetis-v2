@@ -1,5 +1,6 @@
 import { z } from "@hono/zod-openapi";
 import { aiDataRetentionDaysOptions, aiDataScopes } from "@openmonetis/domain/ai-data-sharing";
+import { PeriodInputSchema } from "./date-range";
 
 export const AiDataScopeSchema = z.enum(aiDataScopes);
 
@@ -36,7 +37,7 @@ export const AiDataHistoryDeletedOutputSchema = z
 export type UpdateAiDataSharingInput = z.infer<typeof UpdateAiDataSharingInputSchema>;
 export type AiDataSharingOutput = z.infer<typeof AiDataSharingOutputSchema>;
 export const AiDataPreviewQuerySchema = z
-  .object({ period: periodSchema })
+  .object({ period: PeriodInputSchema })
   .strict()
   .openapi("AiDataPreviewQuery");
 

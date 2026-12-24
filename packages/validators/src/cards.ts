@@ -7,6 +7,7 @@ import {
   cardInvoiceStatuses,
   cardStatuses,
 } from "@openmonetis/domain/cards";
+import { DateInputSchema, PeriodInputSchema } from "./date-range";
 import { DueDateAdjustmentDetailsSchema } from "./due-date-rules";
 
 const AmountSchema = z.number().finite().multipleOf(0.01).positive().max(9999999999.99);
@@ -120,7 +121,7 @@ export const CardParamsSchema = z
 
 export const CardPeriodQuerySchema = z
   .object({
-    period: CalendarPeriodSchema.optional().openapi({
+    period: PeriodInputSchema.optional().openapi({
       param: { name: "period", in: "query" },
       example: "2026-07",
     }),
@@ -129,7 +130,7 @@ export const CardPeriodQuerySchema = z
 
 export const CardInvoicePeriodQuerySchema = z
   .object({
-    purchaseDate: z.iso.date().openapi({
+    purchaseDate: DateInputSchema.openapi({
       param: { name: "purchaseDate", in: "query" },
       example: "2026-07-21",
     }),

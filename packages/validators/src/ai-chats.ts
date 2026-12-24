@@ -10,6 +10,7 @@ import { aiDiagnosisVoices } from "@openmonetis/domain/ai-diagnoses";
 import { aiProviders } from "@openmonetis/domain/ai-providers";
 import { AiDataScopeSchema } from "./ai-data-sharing";
 import { AiProviderModelIdSchema } from "./ai-providers";
+import { PeriodInputSchema } from "./date-range";
 
 const periodSchema = z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/);
 const usedModelSchema = z.object({ id: z.string(), name: z.string() });
@@ -25,7 +26,7 @@ export const AiChatParamsSchema = z
   .openapi("AiChatParams");
 
 export const CreateAiChatInputSchema = z
-  .object({ period: periodSchema, ...runTargetShape })
+  .object({ period: PeriodInputSchema, ...runTargetShape })
   .strict()
   .openapi("CreateAiChatInput");
 

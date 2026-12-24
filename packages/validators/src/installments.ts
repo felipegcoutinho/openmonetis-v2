@@ -9,6 +9,7 @@ import {
   minimumInstallmentCount,
   paymentMethods,
 } from "@openmonetis/domain/transactions";
+import { PeriodInputSchema } from "./date-range";
 
 export { installmentDiscountTypes };
 
@@ -17,7 +18,7 @@ const moneySchema = z.number().finite().nonnegative();
 
 export const DashboardInstallmentsQuerySchema = z
   .object({
-    period: periodSchema.openapi({
+    period: PeriodInputSchema.openapi({
       param: { name: "period", in: "query" },
       example: "2026-07",
     }),
@@ -174,7 +175,7 @@ export const SimulateInstallmentPurchaseInputSchema = z
     cardId: z.uuid(),
     name: z.string().trim().min(1).max(120).optional().openapi({ example: "Geladeira nova" }),
     /** Invoice of the first installment; when omitted it follows the card's closing rule. */
-    invoicePeriod: periodSchema.optional().openapi({ example: "2026-12" }),
+    invoicePeriod: PeriodInputSchema.optional().openapi({ example: "2026-12" }),
   })
   .openapi("SimulateInstallmentPurchaseInput");
 
@@ -285,7 +286,7 @@ export const CreateInstallmentAnticipationInputSchema = z
       .min(1)
       .max(60)
       .refine((ids) => new Set(ids).size === ids.length, "Installment IDs must be unique"),
-    targetPeriod: periodSchema,
+    targetPeriod: PeriodInputSchema,
     discount: z.number().finite().nonnegative().multipleOf(0.01).max(999_999_999.99).optional(),
     finalAmount: z.number().finite().nonnegative().multipleOf(0.01).max(999_999_999.99).optional(),
   })

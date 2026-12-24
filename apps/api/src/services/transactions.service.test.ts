@@ -2,8 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { RecurringTransitionError } from "@openmonetis/domain/recurring-transactions";
 import { SettlementError } from "@openmonetis/domain/settlements";
-import { InsufficientTransferBalanceError } from "@openmonetis/domain/transactions";
-import { getCurrentDateInBrazil } from "@openmonetis/shared/date-time";
+import {
+  addMonthsToPeriod,
+  InsufficientTransferBalanceError,
+} from "@openmonetis/domain/transactions";
+import { getCurrentDateInBrazil, getCurrentPeriodInBrazil } from "@openmonetis/shared/date-time";
 import {
   ExportTransactionsQuerySchema,
   InstallmentOptionsOutputSchema,
@@ -114,6 +117,35 @@ function transferFixture(isSettled = true) {
     }),
   };
 }
+
+test("creating a centuries-old recurrence only synchronizes months since the first connection", async () => {
+  const period = getCurrentPeriodInBrazil();
+  for (const [firstPeriod, expected] of [
+    [addMonthsToPeriod(period, -1), [addMonthsToPeriod(period, -1), period]],
+    [null, []],
+  ] as const) {
+    const f = copyFixture();
+    f.dependencies.insertRecurringRuleWithSplits = async (record) =>
+      ({ ...f.source, ...record, id: transactionId, seriesId: transactionId }) as never;
+    const synchronized: string[] = [];
+    const service = createTransactionsService(
+      f.dependencies,
+      { cleanupOrphans: async () => ({ deletedCount: 0 }) },
+      {
+        findFirstPeriod: async () => firstPeriod,
+        synchronize: async (_ownerUserId, synchronizedPeriod) => {
+          synchronized.push(synchronizedPeriod);
+        },
+      },
+    );
+    await service.createTransaction({
+      ...regularInput({ condition: "recurring", recurrenceFrequency: "monthly" }),
+      purchaseDate: "1000-01-01",
+      userId,
+    });
+    assert.deepEqual(synchronized, expected);
+  }
+});
 
 for (const settled of [false, true]) {
   test(`creating a ${settled ? "settled" : "pending"} transfer conserves both postings and uses the appropriate balance snapshot`, async () => {

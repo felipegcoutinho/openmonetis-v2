@@ -86,7 +86,7 @@ test("recurring income actions preserve history, deadlines and projections", {
         getCardUsedLimitForUser: async () => 0,
       },
       { cleanupOrphans: async () => ({ deletedCount: 0 }) },
-      { synchronize: async () => {} },
+      { findFirstPeriod: async () => null, synchronize: async () => {} },
     );
     const base = TransactionInputSchema.parse({
       type: "income",

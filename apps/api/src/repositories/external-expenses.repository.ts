@@ -533,6 +533,18 @@ export const externalExpensesRepository: ExternalExpensesRepository = {
       );
   },
 
+  async findFirstActiveConnectionDate(ownerUserId) {
+    const [first] = await db
+      .select({ connectedAt: personConnections.connectedAt })
+      .from(personConnections)
+      .where(
+        and(eq(personConnections.ownerUserId, ownerUserId), eq(personConnections.status, "active")),
+      )
+      .orderBy(asc(personConnections.connectedAt))
+      .limit(1);
+    return first?.connectedAt ?? null;
+  },
+
   async reconcileRecurringPeriod(input) {
     const occurrencePeriodStart = new Date(`${input.occurrencePeriod}-01T00:00:00.000Z`);
     const [occurrenceYear, occurrenceMonth] = input.occurrencePeriod.split("-").map(Number);

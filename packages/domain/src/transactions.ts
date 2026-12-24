@@ -1280,11 +1280,11 @@ export function listRecurrenceDatesInPeriod(input: {
   const dates: string[] = [];
   const step = frequencyDays[input.frequency];
   if (step) {
-    let current = anchor;
-    if (current < effectiveStart) {
-      const elapsed = Math.floor((effectiveStart.getTime() - current.getTime()) / 86_400_000);
-      current = addDays(current, Math.ceil(elapsed / step) * step);
-    }
+    let current = getRecurrenceDateAt(
+      anchor,
+      input.frequency,
+      findFirstRecurrenceIndex(anchor, input.frequency, effectiveStart),
+    );
     while (current <= periodEnd) {
       const date = toDateString(current);
       if (
@@ -1298,12 +1298,8 @@ export function listRecurrenceDatesInPeriod(input: {
     }
     return dates;
   }
-  let occurrence = 0;
-  let current = anchor;
-  while (current < effectiveStart) {
-    occurrence += 1;
-    current = getRecurrenceDateAt(anchor, input.frequency, occurrence);
-  }
+  let occurrence = findFirstRecurrenceIndex(anchor, input.frequency, effectiveStart);
+  let current = getRecurrenceDateAt(anchor, input.frequency, occurrence);
   while (current <= periodEnd) {
     const date = toDateString(current);
     if (
@@ -1341,8 +1337,7 @@ export function calculateRecurrenceEndDate(input: {
 
   const anchor = parseDate(input.anchorDate || input.startDate);
   const start = parseDate(input.startDate);
-  let firstIndex = 0;
-  while (getRecurrenceDateAt(anchor, input.frequency, firstIndex) < start) firstIndex += 1;
+  const firstIndex = findFirstRecurrenceIndex(anchor, input.frequency, start);
 
   const getEndDateLimit = (index: number) => {
     const date = toDateString(getRecurrenceDateAt(anchor, input.frequency, index));
@@ -1352,6 +1347,22 @@ export function calculateRecurrenceEndDate(input: {
   const nextLimit = getEndDateLimit(firstIndex + input.occurrenceCount);
 
   return endDate >= input.startDate && nextLimit > endDate ? endDate : null;
+}
+
+/**
+ * Index of the first occurrence on or after `from`. It is computed from the distance to the anchor,
+ * never by walking the series: old series are expanded month by month, once per month.
+ */
+function findFirstRecurrenceIndex(anchor: Date, frequency: RecurrenceFrequency, from: Date) {
+  if (from <= anchor) return 0;
+  const days = frequencyDays[frequency];
+  if (days) return Math.ceil((from.getTime() - anchor.getTime()) / 86_400_000 / days);
+  const elapsedMonths =
+    (from.getUTCFullYear() - anchor.getUTCFullYear()) * 12 +
+    from.getUTCMonth() -
+    anchor.getUTCMonth();
+  const index = Math.floor(elapsedMonths / (frequencyMonths[frequency] as number));
+  return getRecurrenceDateAt(anchor, frequency, index) < from ? index + 1 : index;
 }
 
 function getRecurrenceDateAt(anchor: Date, frequency: RecurrenceFrequency, index: number) {

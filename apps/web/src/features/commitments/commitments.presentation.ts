@@ -2,6 +2,7 @@ import {
   commitmentAttentionThreshold,
   commitmentCriticalThreshold,
 } from "@openmonetis/domain/commitments";
+import { clampToSupportedPeriod } from "@openmonetis/domain/date-range";
 import { addMonthsToPeriod } from "@openmonetis/domain/transactions";
 import {
   formatDateInBrazil,
@@ -27,13 +28,6 @@ export function validateCommitmentsSearch(search: Record<string, unknown>) {
   };
 }
 
-function clampCalendarPeriod(period: string) {
-  const [year, month] = period.split("-").map(Number);
-  if (year < 1000) return "1000-01";
-  if (year > 9999) return "9999-12";
-  return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}`;
-}
-
 export function resolveCommitmentsSearch(
   search: ReturnType<typeof validateCommitmentsSearch>,
 ): ListCommitmentsQuery {
@@ -42,7 +36,7 @@ export function resolveCommitmentsSearch(
   const startPeriod = search.startPeriod ?? search.period ?? getCurrentPeriodInBrazil();
   return {
     startPeriod,
-    endPeriod: clampCalendarPeriod(addMonthsToPeriod(startPeriod, defaultCommitmentMonths - 1)),
+    endPeriod: clampToSupportedPeriod(addMonthsToPeriod(startPeriod, defaultCommitmentMonths - 1)),
   };
 }
 

@@ -173,7 +173,7 @@ test("subcategory hierarchy, ownership, filters and totals persist together", {
         getCardUsedLimitForUser: async () => 0,
       },
       { cleanupOrphans: async () => ({ deletedCount: 0 }) },
-      { synchronize: async () => {} },
+      { findFirstPeriod: async () => null, synchronize: async () => {} },
     );
     const createExpense = (
       categoryId: string,

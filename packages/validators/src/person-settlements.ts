@@ -1,4 +1,5 @@
 import { z } from "@hono/zod-openapi";
+import { DateInputSchema, PeriodInputSchema } from "./date-range";
 
 export const PersonSettlementParamsSchema = z
   .object({ id: z.uuid().openapi({ param: { name: "id", in: "path" } }) })
@@ -10,10 +11,10 @@ export const PersonSettlementPersonParamsSchema = z
 
 export const PersonSettlementPeriodQuerySchema = z
   .object({
-    period: z
-      .string()
-      .regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/)
-      .openapi({ param: { name: "period", in: "query" }, example: "2026-08" }),
+    period: PeriodInputSchema.openapi({
+      param: { name: "period", in: "query" },
+      example: "2026-08",
+    }),
   })
   .openapi("PersonSettlementPeriodQuery");
 
@@ -21,7 +22,7 @@ export const CreatePersonSettlementInputSchema = z
   .object({
     personId: z.uuid(),
     amount: z.number().finite().positive().multipleOf(0.01).max(999999999.99),
-    receivedAt: z.iso.date().regex(/^[1-9]\d{3}-/),
+    receivedAt: DateInputSchema,
     note: z.string().trim().max(500).nullable().optional(),
   })
   .openapi("CreatePersonSettlementInput");

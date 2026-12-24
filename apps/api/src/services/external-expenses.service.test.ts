@@ -115,6 +115,9 @@ function repository(initial = expense()) {
     async listActiveConnections() {
       return [];
     },
+    async findFirstActiveConnectionDate() {
+      return null;
+    },
     async reconcileRecurringPeriod() {
       return { created: 0, updated: 0, deleted: 0 };
     },

@@ -1,11 +1,12 @@
-import { getCurrentPeriodInBrazil } from "@openmonetis/shared/date-time";
+import { isSupportedPeriod } from "@openmonetis/domain/date-range";
+import { getCurrentPeriodInBrazil, isCalendarPeriod } from "@openmonetis/shared/date-time";
 import { createFileRoute } from "@tanstack/react-router";
 import { TagsPage } from "@/features/tags/components/tags-page";
 export const Route = createFileRoute("/tags")({
   head: () => ({ meta: [{ title: "Etiquetas · OpenMonetis" }] }),
   validateSearch: (search: Record<string, unknown>) => ({
     period:
-      typeof search.period === "string" && /^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(search.period)
+      isCalendarPeriod(search.period) && isSupportedPeriod(search.period)
         ? search.period
         : undefined,
   }),

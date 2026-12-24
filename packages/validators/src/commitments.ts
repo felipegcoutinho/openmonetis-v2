@@ -5,19 +5,20 @@ import {
   defaultCommitmentMonths,
   maxCommitmentMonths,
 } from "@openmonetis/domain/commitments";
+import { PeriodInputSchema } from "./date-range";
 
 export { defaultCommitmentMonths, maxCommitmentMonths };
 
-export const commitmentPeriodSchema = z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/);
-const periodSchema = commitmentPeriodSchema;
+export const commitmentPeriodSchema = PeriodInputSchema;
+const periodSchema = z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/);
 
 export const ListCommitmentsQuerySchema = z
   .object({
-    startPeriod: periodSchema.openapi({
+    startPeriod: PeriodInputSchema.openapi({
       param: { name: "startPeriod", in: "query" },
       example: "2026-10",
     }),
-    endPeriod: periodSchema.openapi({
+    endPeriod: PeriodInputSchema.openapi({
       param: { name: "endPeriod", in: "query" },
       example: "2027-03",
     }),

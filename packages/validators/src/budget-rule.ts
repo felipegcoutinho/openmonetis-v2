@@ -11,6 +11,7 @@ import {
   transactionOrigins,
   transactionTypes,
 } from "@openmonetis/domain/transactions";
+import { PeriodInputSchema } from "./date-range";
 
 const periodSchema = z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/);
 const dateSchema = z.iso.date().regex(/^[1-9]\d{3}-/);
@@ -49,7 +50,7 @@ export const BudgetRuleSettingsOutputSchema = z
 
 export const GetBudgetRuleReportQuerySchema = z
   .object({
-    period: periodSchema.optional().openapi({
+    period: PeriodInputSchema.optional().openapi({
       param: { name: "period", in: "query" },
       example: "2026-10",
     }),

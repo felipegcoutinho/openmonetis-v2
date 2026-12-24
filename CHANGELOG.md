@@ -9,6 +9,12 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Corrigido
 
+- API: datas e períodos muito distantes não travam mais o serviço. As entradas aceitam de `1900` a `2100`,
+  e fora disso a resposta é `400`.
+- Faturas: as datas personalizadas ficam a até 3 meses do mês da fatura
+  (`400 invoice_dates_out_of_range`).
+- Gastos externos: criar ou editar uma recorrência antiga sincroniza só a partir da primeira conexão
+  ativa.
 - Orçamentos: o aviso de 80% e o uso de 100% aparecem só quando o valor chega lá. Antes, o
   arredondamento avisava centavos antes e mostrava 100% com o limite ainda não atingido.
 - Lançamentos: parcelar um valor menor que um centavo por parcela, ou por pessoa da divisão, mostra um
@@ -67,6 +73,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Notas de atualização
 
+- API: datas e períodos fora de `1900` a `2100` passam a receber `400`. Revise scripts que usam datas
+  extremas, como `9999-12-31`, para indicar "sem fim". Registros antigos continuam legíveis.
 - API: scripts que enviam `isSettled: false` em `PATCH /transactions/{id}` com token passam a receber
   `403`. Remova o campo; desfazer uma baixa continua só na interface.
 - Banco: a migration `0050_dashboard_legacy_layouts` só atualiza a ordem dos painéis que ainda usavam um

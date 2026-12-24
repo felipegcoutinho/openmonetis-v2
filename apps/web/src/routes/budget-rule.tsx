@@ -1,4 +1,5 @@
-import { getCurrentPeriodInBrazil } from "@openmonetis/shared/date-time";
+import { isSupportedPeriod } from "@openmonetis/domain/date-range";
+import { getCurrentPeriodInBrazil, isCalendarPeriod } from "@openmonetis/shared/date-time";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   type BudgetRuleFilters,
@@ -12,9 +13,7 @@ type BudgetRuleSearch = {
 
 function validateBudgetRuleSearch(search: Record<string, unknown>): BudgetRuleSearch {
   const period =
-    typeof search.period === "string" && /^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(search.period)
-      ? search.period
-      : undefined;
+    isCalendarPeriod(search.period) && isSupportedPeriod(search.period) ? search.period : undefined;
   const mode = search.mode === "actual" || search.mode === "forecast" ? search.mode : undefined;
   return { period, mode };
 }
