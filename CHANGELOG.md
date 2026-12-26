@@ -26,6 +26,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   ativa.
 - Orçamentos: o aviso de 80% e o uso de 100% aparecem só quando o valor chega lá. Antes, o
   arredondamento avisava centavos antes e mostrava 100% com o limite ainda não atingido.
+- Compromissos: as situações de atenção (60%) e crítica (85%) e o mês de alívio (10%) valem só quando o
+  valor chega lá. Antes, o arredondamento mudava a situação centavos antes.
 - Lançamentos: parcelar um valor menor que um centavo por parcela, ou por pessoa da divisão, mostra um
   aviso claro em vez de erro interno. Vale também para a simulação de compra parcelada.
 - API: erros `400 INSTALLMENT_AMOUNT_TOO_SMALL` ao criar parcelas e

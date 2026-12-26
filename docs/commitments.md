@@ -30,6 +30,9 @@ devolve o primeiro mês de alívio (queda de pelo menos 10% sobre o mês anterio
 parcelas e recorrentes, já que contas avulsas futuras raramente estão lançadas) e os parcelamentos
 que terminam no horizonte, com o valor mensal liberado.
 
+Os limites de 60%, 85% e 10% comparam valores em centavos, não o percentual arredondado:
+R$ 5.999,99 de R$ 10.000,00 aparece como 59,9% e continua `healthy`.
+
 Limitações: faturas de cartão não são somadas à parte, para não duplicar as compras que já
 entram por mês de fatura; receitas parceladas não entram na receita prevista; não há saldo atual
 das contas nem projeção de liquidez.

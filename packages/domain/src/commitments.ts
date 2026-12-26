@@ -94,11 +94,27 @@ export type CommitmentsReport = {
   relief: CommitmentRelief | null;
 };
 
-export function resolveCommitmentStatus(percentage: number | null, committedCents: number) {
-  if (percentage === null) return committedCents > 0 ? "critical" : "healthy";
-  if (percentage >= commitmentCriticalThreshold) return "critical";
-  if (percentage >= commitmentAttentionThreshold) return "attention";
+function resolveCommitmentStatus(committedCents: number, incomeCents: number): CommitmentStatus {
+  if (incomeCents <= 0) return committedCents > 0 ? "critical" : "healthy";
+  if (hasReachedShare(committedCents, incomeCents, commitmentCriticalThreshold)) return "critical";
+  if (hasReachedShare(committedCents, incomeCents, commitmentAttentionThreshold))
+    return "attention";
   return "healthy";
+}
+
+/** Compares in cents: a rounded percentage would reach the threshold before the amount does. */
+function hasReachedShare(partCents: number, totalCents: number, percentage: number) {
+  return partCents * 100 >= totalCents * percentage;
+}
+
+/** Rounds to one decimal, but never up to a status threshold that was not reached yet. */
+function calculateCommitmentPercentage(committedCents: number, incomeCents: number) {
+  if (incomeCents <= 0) return null;
+  const rounded = Math.round((committedCents / incomeCents) * 1000) / 10;
+  const crossedThreshold = [commitmentCriticalThreshold, commitmentAttentionThreshold].find(
+    (threshold) => rounded >= threshold && !hasReachedShare(committedCents, incomeCents, threshold),
+  );
+  return crossedThreshold === undefined ? rounded : crossedThreshold - 0.1;
 }
 
 export function calculateCommitments(input: {
@@ -213,8 +229,6 @@ export function calculateCommitments(input: {
       0,
       total.installments + total.recurring + total.bills - total.credits,
     );
-    const percentage =
-      total.income > 0 ? Math.round((committedCents / total.income) * 1000) / 10 : null;
     return {
       period,
       installmentsAmount: total.installments / 100,
@@ -224,8 +238,8 @@ export function calculateCommitments(input: {
       committedAmount: committedCents / 100,
       incomeAmount: total.income / 100,
       freeAmount: (total.income - committedCents) / 100,
-      commitmentPercentage: percentage,
-      status: resolveCommitmentStatus(percentage, committedCents),
+      commitmentPercentage: calculateCommitmentPercentage(committedCents, total.income),
+      status: resolveCommitmentStatus(committedCents, total.income),
     };
   });
 
@@ -271,13 +285,12 @@ function findRelief(months: readonly CommitmentMonth[]): CommitmentRelief | null
     const previousCents = structuralCents(previous);
     const releasedCents = previousCents - structuralCents(current);
     if (previousCents <= 0 || releasedCents <= 0) continue;
-    const percentage = Math.round((releasedCents / previousCents) * 1000) / 10;
-    if (percentage >= commitmentReliefThreshold) {
+    if (hasReachedShare(releasedCents, previousCents, commitmentReliefThreshold)) {
       return {
         period: current.period,
         previousPeriod: previous.period,
         releasedAmount: releasedCents / 100,
-        percentage,
+        percentage: Math.round((releasedCents / previousCents) * 1000) / 10,
       };
     }
   }

@@ -1,11 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { CategoryTrendRecurringRule } from "./category-trends";
-import {
-  calculateCommitments,
-  countCommitmentMonths,
-  resolveCommitmentStatus,
-} from "./commitments";
+import { calculateCommitments, countCommitmentMonths } from "./commitments";
 import type { InstallmentReportRow } from "./installments";
 
 const seriesId = "10000000-0000-4000-8000-000000000001";
@@ -163,11 +159,50 @@ test("commitments ignore paused rules and mark months without income as critical
   assert.equal(report.months[1]?.status, "healthy");
 });
 
-test("commitment status uses the attention and critical thresholds", () => {
-  assert.equal(resolveCommitmentStatus(59.9, 1), "healthy");
-  assert.equal(resolveCommitmentStatus(60, 1), "attention");
-  assert.equal(resolveCommitmentStatus(85, 1), "critical");
-  assert.equal(resolveCommitmentStatus(null, 0), "healthy");
+test("commitment status and percentage reach a threshold only when the amount does", () => {
+  const month = (committed: number, income = 10_000) => {
+    const [result] = calculateCommitments({
+      period: "2026-10",
+      months: 1,
+      installmentRows: [],
+      recurringRules: [],
+      singleEntries: [
+        { period: "2026-10", type: "income", origin: "regular", amount: income },
+        { period: "2026-10", type: "expense", origin: "regular", amount: -committed },
+      ],
+    }).months;
+    return [result?.commitmentPercentage, result?.status];
+  };
+
+  assert.deepEqual(month(5_999.99), [59.9, "healthy"]);
+  assert.deepEqual(month(6_000), [60, "attention"]);
+  assert.deepEqual(month(8_499.99), [84.9, "attention"]);
+  assert.deepEqual(month(8_500), [85, "critical"]);
+  assert.deepEqual(month(599_999_999.99, 999_999_999.99), [59.9, "healthy"]);
+});
+
+test("a relief needs a drop of at least 10% in cents", () => {
+  const relief = (nextAmount: number) =>
+    calculateCommitments({
+      period: "2026-10",
+      months: 2,
+      installmentRows: [],
+      recurringRules: [],
+      singleEntries: [],
+      debtAgreements: [
+        {
+          debtId: "debt",
+          name: "Banco Alfa",
+          installments: [
+            { number: 1, amount: 10_000, dueDate: "2026-10-05", isPaid: false },
+            { number: 2, amount: nextAmount, dueDate: "2026-11-05", isPaid: false },
+          ],
+        },
+      ],
+    }).relief;
+
+  assert.equal(relief(9_000.01), null);
+  assert.equal(relief(9_000)?.percentage, 10);
 });
 
 test("commitment month count is inclusive and handles year boundaries", () => {
