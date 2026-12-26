@@ -7,6 +7,12 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+## [0.25.0-beta.4] - 2026-12-25
+
+Painel, faturas, orçamentos e relatórios passam a usar as mesmas regras de cálculo, então totais de meses
+passados podem mudar. Créditos de estornos abatem as próximas faturas, e boletos parcelados contam uma
+parcela por mês. As notificações agora aparecem no topo da tela.
+
 ### Alterado
 
 - Notificações: aparecem no topo da tela, sem cobrir os botões de salvar nem as ações em lote, com ícones
