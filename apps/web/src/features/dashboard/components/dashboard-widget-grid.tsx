@@ -1,7 +1,9 @@
 import type { DashboardWidgetId } from "@openmonetis/domain/dashboard";
+import { useElementScrollRestoration } from "@tanstack/react-router";
 import { LayoutGrid } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useDeferredValue, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import {
@@ -34,6 +36,9 @@ const xlSpanClassNames: Record<DashboardSlotLayout["xlSpan"], string> = {
   6: "xl:col-span-6",
 };
 
+/** Regular widgets that fit side by side on wide screens. */
+const widgetsPerRow = 3;
+
 /**
  * Six-column base on wide screens (and two on medium ones) lets regular widgets share 3-up (2/6)
  * or 2-up (3/6) rows and wide widgets take 2/3 (4/6) without leaving empty gaps in the last row.
@@ -57,6 +62,11 @@ export function DashboardWidgetGrid({
   sectionHeadingLevel?: "h2" | "h3";
 }) {
   const SectionHeading = sectionHeadingLevel;
+  // Only the first row is near the top of the screen. The rest renders right after it, in an
+  // interruptible pass, so opening the page never waits for every widget and chart. Going back to a
+  // scrolled dashboard renders all at once: the saved position needs the final heights.
+  const savedScroll = useElementScrollRestoration({ getElement: () => window });
+  const showLowerWidgets = useDeferredValue(true, Boolean(savedScroll?.scrollY));
   const { canEdit, preferences, preferencesQuery, update } = useDashboardWidgetEditor();
   const [collapsedWidgetIds, setCollapsedWidgetIds] = useState<ReadonlySet<DashboardWidgetId>>(
     () => new Set(),
@@ -127,7 +137,7 @@ export function DashboardWidgetGrid({
       ) : null}
 
       <div className="grid grid-cols-1 gap-(--section-gap)">
-        {dashboardWidgetSections.map((section) => {
+        {dashboardWidgetSections.map((section, sectionIndex) => {
           const sectionWidgets = visibleWidgets.filter((widget) => widget.section === section.id);
           const activeSectionWidgets = sectionWidgets.filter(
             (widget) => !collapsedWidgetIds.has(widget.id),
@@ -163,7 +173,7 @@ export function DashboardWidgetGrid({
               {sectionWidgets.length > 0 ? (
                 <>
                   <div className={widgetRowClassName}>
-                    {sectionWidgets.map((widget) => {
+                    {sectionWidgets.map((widget, widgetIndex) => {
                       const activeIndex = activeSectionWidgets.findIndex(
                         (candidate) => candidate.id === widget.id,
                       );
@@ -174,6 +184,7 @@ export function DashboardWidgetGrid({
                           ? activeSectionWidgets[activeIndex + 1]
                           : undefined;
                       const slotLayout = sectionLayout.get(widget.id);
+                      const isFirstRow = sectionIndex === 0 && widgetIndex < widgetsPerRow;
 
                       return (
                         <div
@@ -214,7 +225,11 @@ export function DashboardWidgetGrid({
                                   : null
                               }
                             >
-                              {widget.render(period)}
+                              {isFirstRow || showLowerWidgets ? (
+                                widget.render(period)
+                              ) : (
+                                <Skeleton className="h-80 rounded-card" />
+                              )}
                             </DashboardWidgetControlsContext>
                           </DashboardWidgetCollapseContext>
                         </div>

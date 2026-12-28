@@ -31,6 +31,7 @@ import {
   preferencesMutationErrorMessage,
 } from "@/features/preferences/preferences.presentation";
 import { userPreferencesQueryOptions } from "@/features/preferences/preferences.queries";
+import { useCloseOnNavigation } from "@/hooks/useCloseOnNavigation";
 import { hapticTick } from "@/lib/haptics";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
@@ -64,6 +65,7 @@ export function MobileShortcut({ enabled }: { enabled: boolean }) {
   const updatePreferences = useUpdateUserPreferencesMutation();
   const [open, setOpen] = useState(false);
   const [holding, setHolding] = useState(false);
+  useCloseOnNavigation(() => setOpen(false));
   const timerRef = useRef<number | null>(null);
   const startPositionRef = useRef<{ x: number; y: number } | null>(null);
   const suppressClickRef = useRef(false);

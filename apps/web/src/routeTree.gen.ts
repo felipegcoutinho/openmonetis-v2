@@ -10,44 +10,45 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as AccountsRouteImport } from './routes/accounts'
-import { Route as AttachmentsRouteImport } from './routes/attachments'
-import { Route as BudgetRuleRouteImport } from './routes/budget-rule'
-import { Route as BudgetsRouteImport } from './routes/budgets'
-import { Route as CalendarRouteImport } from './routes/calendar'
-import { Route as CardsRouteImport } from './routes/cards'
-import { Route as CategoriesRouteImport } from './routes/categories'
-import { Route as ChangelogRouteImport } from './routes/changelog'
-import { Route as DashboardRouteImport } from './routes/dashboard'
-import { Route as DebtsRouteImport } from './routes/debts'
-import { Route as GoalsRouteImport } from './routes/goals'
-import { Route as InboxRouteImport } from './routes/inbox'
-import { Route as NotesRouteImport } from './routes/notes'
-import { Route as PeopleRouteImport } from './routes/people'
+import { Route as AppRouteImport } from './routes/_app'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
-import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SignupRouteImport } from './routes/signup'
-import { Route as TagsRouteImport } from './routes/tags'
-import { Route as TransactionsRouteImport } from './routes/transactions'
 import { Route as DotwellKnownSplatRouteImport } from './routes/[.]well-known.$'
-import { Route as AccountsAccountIdRouteImport } from './routes/accounts_.$accountId'
+import { Route as AppAccountsRouteImport } from './routes/_app/accounts'
+import { Route as AppAttachmentsRouteImport } from './routes/_app/attachments'
+import { Route as AppBudgetRuleRouteImport } from './routes/_app/budget-rule'
+import { Route as AppBudgetsRouteImport } from './routes/_app/budgets'
+import { Route as AppCalendarRouteImport } from './routes/_app/calendar'
+import { Route as AppCardsRouteImport } from './routes/_app/cards'
+import { Route as AppCategoriesRouteImport } from './routes/_app/categories'
+import { Route as AppChangelogRouteImport } from './routes/_app/changelog'
+import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
+import { Route as AppDebtsRouteImport } from './routes/_app/debts'
+import { Route as AppGoalsRouteImport } from './routes/_app/goals'
+import { Route as AppInboxRouteImport } from './routes/_app/inbox'
+import { Route as AppNotesRouteImport } from './routes/_app/notes'
+import { Route as AppPeopleRouteImport } from './routes/_app/people'
+import { Route as AppSettingsRouteImport } from './routes/_app/settings'
+import { Route as AppTagsRouteImport } from './routes/_app/tags'
+import { Route as AppTransactionsRouteImport } from './routes/_app/transactions'
 import { Route as ApiProxySplatRouteImport } from './routes/api-proxy.$'
 import { Route as ApiSplatRouteImport } from './routes/api.$'
-import { Route as CardsCardIdRouteImport } from './routes/cards_.$cardId'
-import { Route as CategoriesCategoryIdRouteImport } from './routes/categories_.$categoryId'
 import { Route as OauthConsentRouteImport } from './routes/oauth.consent'
 import { Route as OauthErrorRouteImport } from './routes/oauth.error'
 import { Route as OauthLoginRouteImport } from './routes/oauth.login'
-import { Route as PeoplePersonIdRouteImport } from './routes/people_.$personId'
-import { Route as PersonConnectionsAcceptRouteImport } from './routes/person-connections.accept'
-import { Route as ReportsAiDiagnosesRouteImport } from './routes/reports/ai-diagnoses'
-import { Route as ReportsCategoryTrendsRouteImport } from './routes/reports/category-trends'
-import { Route as ReportsCommitmentsRouteImport } from './routes/reports/commitments'
-import { Route as ReportsFinancialDistributionRouteImport } from './routes/reports/financial-distribution'
-import { Route as ReportsInstallmentsRouteImport } from './routes/reports/installments'
-import { Route as ReportsRecurringExpensesRouteImport } from './routes/reports/recurring-expenses'
-import { Route as ReportsRecurringTransactionsRouteImport } from './routes/reports/recurring-transactions'
-import { Route as TransactionsImportRouteImport } from './routes/transactions_.import'
+import { Route as AppAccountsAccountIdRouteImport } from './routes/_app/accounts_.$accountId'
+import { Route as AppCardsCardIdRouteImport } from './routes/_app/cards_.$cardId'
+import { Route as AppCategoriesCategoryIdRouteImport } from './routes/_app/categories_.$categoryId'
+import { Route as AppPeoplePersonIdRouteImport } from './routes/_app/people_.$personId'
+import { Route as AppPersonConnectionsAcceptRouteImport } from './routes/_app/person-connections.accept'
+import { Route as AppReportsAiDiagnosesRouteImport } from './routes/_app/reports/ai-diagnoses'
+import { Route as AppReportsCategoryTrendsRouteImport } from './routes/_app/reports/category-trends'
+import { Route as AppReportsCommitmentsRouteImport } from './routes/_app/reports/commitments'
+import { Route as AppReportsFinancialDistributionRouteImport } from './routes/_app/reports/financial-distribution'
+import { Route as AppReportsInstallmentsRouteImport } from './routes/_app/reports/installments'
+import { Route as AppReportsRecurringExpensesRouteImport } from './routes/_app/reports/recurring-expenses'
+import { Route as AppReportsRecurringTransactionsRouteImport } from './routes/_app/reports/recurring-transactions'
+import { Route as AppTransactionsImportRouteImport } from './routes/_app/transactions_.import'
 import { Route as ApiV1SplatRouteImport } from './routes/api.v1.$'
 
 const IndexRoute = IndexRouteImport.update({
@@ -55,74 +56,8 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AccountsRoute = AccountsRouteImport.update({
-  id: '/accounts',
-  path: '/accounts',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AttachmentsRoute = AttachmentsRouteImport.update({
-  id: '/attachments',
-  path: '/attachments',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BudgetRuleRoute = BudgetRuleRouteImport.update({
-  id: '/budget-rule',
-  path: '/budget-rule',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BudgetsRoute = BudgetsRouteImport.update({
-  id: '/budgets',
-  path: '/budgets',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CalendarRoute = CalendarRouteImport.update({
-  id: '/calendar',
-  path: '/calendar',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CardsRoute = CardsRouteImport.update({
-  id: '/cards',
-  path: '/cards',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CategoriesRoute = CategoriesRouteImport.update({
-  id: '/categories',
-  path: '/categories',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ChangelogRoute = ChangelogRouteImport.update({
-  id: '/changelog',
-  path: '/changelog',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DashboardRoute = DashboardRouteImport.update({
-  id: '/dashboard',
-  path: '/dashboard',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DebtsRoute = DebtsRouteImport.update({
-  id: '/debts',
-  path: '/debts',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const GoalsRoute = GoalsRouteImport.update({
-  id: '/goals',
-  path: '/goals',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const InboxRoute = InboxRouteImport.update({
-  id: '/inbox',
-  path: '/inbox',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const NotesRoute = NotesRouteImport.update({
-  id: '/notes',
-  path: '/notes',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PeopleRoute = PeopleRouteImport.update({
-  id: '/people',
-  path: '/people',
+const AppRoute = AppRouteImport.update({
+  id: '/_app',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
@@ -130,24 +65,9 @@ const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
   path: '/robots.txt',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SettingsRoute = SettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const SignupRoute = SignupRouteImport.update({
   id: '/signup',
   path: '/signup',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const TagsRoute = TagsRouteImport.update({
-  id: '/tags',
-  path: '/tags',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const TransactionsRoute = TransactionsRouteImport.update({
-  id: '/transactions',
-  path: '/transactions',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DotwellKnownSplatRoute = DotwellKnownSplatRouteImport.update({
@@ -155,10 +75,90 @@ const DotwellKnownSplatRoute = DotwellKnownSplatRouteImport.update({
   path: '/.well-known/$',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AccountsAccountIdRoute = AccountsAccountIdRouteImport.update({
-  id: '/accounts_/$accountId',
-  path: '/accounts/$accountId',
-  getParentRoute: () => rootRouteImport,
+const AppAccountsRoute = AppAccountsRouteImport.update({
+  id: '/accounts',
+  path: '/accounts',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAttachmentsRoute = AppAttachmentsRouteImport.update({
+  id: '/attachments',
+  path: '/attachments',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppBudgetRuleRoute = AppBudgetRuleRouteImport.update({
+  id: '/budget-rule',
+  path: '/budget-rule',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppBudgetsRoute = AppBudgetsRouteImport.update({
+  id: '/budgets',
+  path: '/budgets',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCalendarRoute = AppCalendarRouteImport.update({
+  id: '/calendar',
+  path: '/calendar',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCardsRoute = AppCardsRouteImport.update({
+  id: '/cards',
+  path: '/cards',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCategoriesRoute = AppCategoriesRouteImport.update({
+  id: '/categories',
+  path: '/categories',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppChangelogRoute = AppChangelogRouteImport.update({
+  id: '/changelog',
+  path: '/changelog',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppDashboardRoute = AppDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppDebtsRoute = AppDebtsRouteImport.update({
+  id: '/debts',
+  path: '/debts',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppGoalsRoute = AppGoalsRouteImport.update({
+  id: '/goals',
+  path: '/goals',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppInboxRoute = AppInboxRouteImport.update({
+  id: '/inbox',
+  path: '/inbox',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppNotesRoute = AppNotesRouteImport.update({
+  id: '/notes',
+  path: '/notes',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPeopleRoute = AppPeopleRouteImport.update({
+  id: '/people',
+  path: '/people',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsRoute = AppSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTagsRoute = AppTagsRouteImport.update({
+  id: '/tags',
+  path: '/tags',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTransactionsRoute = AppTransactionsRouteImport.update({
+  id: '/transactions',
+  path: '/transactions',
+  getParentRoute: () => AppRoute,
 } as any)
 const ApiProxySplatRoute = ApiProxySplatRouteImport.update({
   id: '/api-proxy/$',
@@ -168,16 +168,6 @@ const ApiProxySplatRoute = ApiProxySplatRouteImport.update({
 const ApiSplatRoute = ApiSplatRouteImport.update({
   id: '/api/$',
   path: '/api/$',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CardsCardIdRoute = CardsCardIdRouteImport.update({
-  id: '/cards_/$cardId',
-  path: '/cards/$cardId',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CategoriesCategoryIdRoute = CategoriesCategoryIdRouteImport.update({
-  id: '/categories_/$categoryId',
-  path: '/categories/$categoryId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OauthConsentRoute = OauthConsentRouteImport.update({
@@ -195,58 +185,75 @@ const OauthLoginRoute = OauthLoginRouteImport.update({
   path: '/oauth/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const PeoplePersonIdRoute = PeoplePersonIdRouteImport.update({
+const AppAccountsAccountIdRoute = AppAccountsAccountIdRouteImport.update({
+  id: '/accounts_/$accountId',
+  path: '/accounts/$accountId',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCardsCardIdRoute = AppCardsCardIdRouteImport.update({
+  id: '/cards_/$cardId',
+  path: '/cards/$cardId',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCategoriesCategoryIdRoute = AppCategoriesCategoryIdRouteImport.update({
+  id: '/categories_/$categoryId',
+  path: '/categories/$categoryId',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPeoplePersonIdRoute = AppPeoplePersonIdRouteImport.update({
   id: '/people_/$personId',
   path: '/people/$personId',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AppRoute,
 } as any)
-const PersonConnectionsAcceptRoute = PersonConnectionsAcceptRouteImport.update({
-  id: '/person-connections/accept',
-  path: '/person-connections/accept',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ReportsAiDiagnosesRoute = ReportsAiDiagnosesRouteImport.update({
+const AppPersonConnectionsAcceptRoute =
+  AppPersonConnectionsAcceptRouteImport.update({
+    id: '/person-connections/accept',
+    path: '/person-connections/accept',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppReportsAiDiagnosesRoute = AppReportsAiDiagnosesRouteImport.update({
   id: '/reports/ai-diagnoses',
   path: '/reports/ai-diagnoses',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AppRoute,
 } as any)
-const ReportsCategoryTrendsRoute = ReportsCategoryTrendsRouteImport.update({
-  id: '/reports/category-trends',
-  path: '/reports/category-trends',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ReportsCommitmentsRoute = ReportsCommitmentsRouteImport.update({
+const AppReportsCategoryTrendsRoute =
+  AppReportsCategoryTrendsRouteImport.update({
+    id: '/reports/category-trends',
+    path: '/reports/category-trends',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppReportsCommitmentsRoute = AppReportsCommitmentsRouteImport.update({
   id: '/reports/commitments',
   path: '/reports/commitments',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AppRoute,
 } as any)
-const ReportsFinancialDistributionRoute =
-  ReportsFinancialDistributionRouteImport.update({
+const AppReportsFinancialDistributionRoute =
+  AppReportsFinancialDistributionRouteImport.update({
     id: '/reports/financial-distribution',
     path: '/reports/financial-distribution',
-    getParentRoute: () => rootRouteImport,
+    getParentRoute: () => AppRoute,
   } as any)
-const ReportsInstallmentsRoute = ReportsInstallmentsRouteImport.update({
+const AppReportsInstallmentsRoute = AppReportsInstallmentsRouteImport.update({
   id: '/reports/installments',
   path: '/reports/installments',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AppRoute,
 } as any)
-const ReportsRecurringExpensesRoute =
-  ReportsRecurringExpensesRouteImport.update({
+const AppReportsRecurringExpensesRoute =
+  AppReportsRecurringExpensesRouteImport.update({
     id: '/reports/recurring-expenses',
     path: '/reports/recurring-expenses',
-    getParentRoute: () => rootRouteImport,
+    getParentRoute: () => AppRoute,
   } as any)
-const ReportsRecurringTransactionsRoute =
-  ReportsRecurringTransactionsRouteImport.update({
+const AppReportsRecurringTransactionsRoute =
+  AppReportsRecurringTransactionsRouteImport.update({
     id: '/reports/recurring-transactions',
     path: '/reports/recurring-transactions',
-    getParentRoute: () => rootRouteImport,
+    getParentRoute: () => AppRoute,
   } as any)
-const TransactionsImportRoute = TransactionsImportRouteImport.update({
+const AppTransactionsImportRoute = AppTransactionsImportRouteImport.update({
   id: '/transactions_/import',
   path: '/transactions/import',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AppRoute,
 } as any)
 const ApiV1SplatRoute = ApiV1SplatRouteImport.update({
   id: '/api/v1/$',
@@ -256,135 +263,139 @@ const ApiV1SplatRoute = ApiV1SplatRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/accounts': typeof AccountsRoute
-  '/attachments': typeof AttachmentsRoute
-  '/budget-rule': typeof BudgetRuleRoute
-  '/budgets': typeof BudgetsRoute
-  '/calendar': typeof CalendarRoute
-  '/cards': typeof CardsRoute
-  '/categories': typeof CategoriesRoute
-  '/changelog': typeof ChangelogRoute
-  '/dashboard': typeof DashboardRoute
-  '/debts': typeof DebtsRoute
-  '/goals': typeof GoalsRoute
-  '/inbox': typeof InboxRoute
-  '/notes': typeof NotesRoute
-  '/people': typeof PeopleRoute
   '/robots.txt': typeof RobotsDottxtRoute
-  '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
-  '/tags': typeof TagsRoute
-  '/transactions': typeof TransactionsRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
-  '/accounts/$accountId': typeof AccountsAccountIdRoute
+  '/accounts': typeof AppAccountsRoute
+  '/attachments': typeof AppAttachmentsRoute
+  '/budget-rule': typeof AppBudgetRuleRoute
+  '/budgets': typeof AppBudgetsRoute
+  '/calendar': typeof AppCalendarRoute
+  '/cards': typeof AppCardsRoute
+  '/categories': typeof AppCategoriesRoute
+  '/changelog': typeof AppChangelogRoute
+  '/dashboard': typeof AppDashboardRoute
+  '/debts': typeof AppDebtsRoute
+  '/goals': typeof AppGoalsRoute
+  '/inbox': typeof AppInboxRoute
+  '/notes': typeof AppNotesRoute
+  '/people': typeof AppPeopleRoute
+  '/settings': typeof AppSettingsRoute
+  '/tags': typeof AppTagsRoute
+  '/transactions': typeof AppTransactionsRoute
   '/api-proxy/$': typeof ApiProxySplatRoute
   '/api/$': typeof ApiSplatRoute
-  '/cards/$cardId': typeof CardsCardIdRoute
-  '/categories/$categoryId': typeof CategoriesCategoryIdRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/oauth/error': typeof OauthErrorRoute
   '/oauth/login': typeof OauthLoginRoute
-  '/people/$personId': typeof PeoplePersonIdRoute
-  '/person-connections/accept': typeof PersonConnectionsAcceptRoute
-  '/reports/ai-diagnoses': typeof ReportsAiDiagnosesRoute
-  '/reports/category-trends': typeof ReportsCategoryTrendsRoute
-  '/reports/commitments': typeof ReportsCommitmentsRoute
-  '/reports/financial-distribution': typeof ReportsFinancialDistributionRoute
-  '/reports/installments': typeof ReportsInstallmentsRoute
-  '/reports/recurring-expenses': typeof ReportsRecurringExpensesRoute
-  '/reports/recurring-transactions': typeof ReportsRecurringTransactionsRoute
-  '/transactions/import': typeof TransactionsImportRoute
+  '/accounts/$accountId': typeof AppAccountsAccountIdRoute
+  '/cards/$cardId': typeof AppCardsCardIdRoute
+  '/categories/$categoryId': typeof AppCategoriesCategoryIdRoute
+  '/people/$personId': typeof AppPeoplePersonIdRoute
+  '/person-connections/accept': typeof AppPersonConnectionsAcceptRoute
+  '/reports/ai-diagnoses': typeof AppReportsAiDiagnosesRoute
+  '/reports/category-trends': typeof AppReportsCategoryTrendsRoute
+  '/reports/commitments': typeof AppReportsCommitmentsRoute
+  '/reports/financial-distribution': typeof AppReportsFinancialDistributionRoute
+  '/reports/installments': typeof AppReportsInstallmentsRoute
+  '/reports/recurring-expenses': typeof AppReportsRecurringExpensesRoute
+  '/reports/recurring-transactions': typeof AppReportsRecurringTransactionsRoute
+  '/transactions/import': typeof AppTransactionsImportRoute
   '/api/v1/$': typeof ApiV1SplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/accounts': typeof AccountsRoute
-  '/attachments': typeof AttachmentsRoute
-  '/budget-rule': typeof BudgetRuleRoute
-  '/budgets': typeof BudgetsRoute
-  '/calendar': typeof CalendarRoute
-  '/cards': typeof CardsRoute
-  '/categories': typeof CategoriesRoute
-  '/changelog': typeof ChangelogRoute
-  '/dashboard': typeof DashboardRoute
-  '/debts': typeof DebtsRoute
-  '/goals': typeof GoalsRoute
-  '/inbox': typeof InboxRoute
-  '/notes': typeof NotesRoute
-  '/people': typeof PeopleRoute
   '/robots.txt': typeof RobotsDottxtRoute
-  '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
-  '/tags': typeof TagsRoute
-  '/transactions': typeof TransactionsRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
-  '/accounts/$accountId': typeof AccountsAccountIdRoute
+  '/accounts': typeof AppAccountsRoute
+  '/attachments': typeof AppAttachmentsRoute
+  '/budget-rule': typeof AppBudgetRuleRoute
+  '/budgets': typeof AppBudgetsRoute
+  '/calendar': typeof AppCalendarRoute
+  '/cards': typeof AppCardsRoute
+  '/categories': typeof AppCategoriesRoute
+  '/changelog': typeof AppChangelogRoute
+  '/dashboard': typeof AppDashboardRoute
+  '/debts': typeof AppDebtsRoute
+  '/goals': typeof AppGoalsRoute
+  '/inbox': typeof AppInboxRoute
+  '/notes': typeof AppNotesRoute
+  '/people': typeof AppPeopleRoute
+  '/settings': typeof AppSettingsRoute
+  '/tags': typeof AppTagsRoute
+  '/transactions': typeof AppTransactionsRoute
   '/api-proxy/$': typeof ApiProxySplatRoute
   '/api/$': typeof ApiSplatRoute
-  '/cards/$cardId': typeof CardsCardIdRoute
-  '/categories/$categoryId': typeof CategoriesCategoryIdRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/oauth/error': typeof OauthErrorRoute
   '/oauth/login': typeof OauthLoginRoute
-  '/people/$personId': typeof PeoplePersonIdRoute
-  '/person-connections/accept': typeof PersonConnectionsAcceptRoute
-  '/reports/ai-diagnoses': typeof ReportsAiDiagnosesRoute
-  '/reports/category-trends': typeof ReportsCategoryTrendsRoute
-  '/reports/commitments': typeof ReportsCommitmentsRoute
-  '/reports/financial-distribution': typeof ReportsFinancialDistributionRoute
-  '/reports/installments': typeof ReportsInstallmentsRoute
-  '/reports/recurring-expenses': typeof ReportsRecurringExpensesRoute
-  '/reports/recurring-transactions': typeof ReportsRecurringTransactionsRoute
-  '/transactions/import': typeof TransactionsImportRoute
+  '/accounts/$accountId': typeof AppAccountsAccountIdRoute
+  '/cards/$cardId': typeof AppCardsCardIdRoute
+  '/categories/$categoryId': typeof AppCategoriesCategoryIdRoute
+  '/people/$personId': typeof AppPeoplePersonIdRoute
+  '/person-connections/accept': typeof AppPersonConnectionsAcceptRoute
+  '/reports/ai-diagnoses': typeof AppReportsAiDiagnosesRoute
+  '/reports/category-trends': typeof AppReportsCategoryTrendsRoute
+  '/reports/commitments': typeof AppReportsCommitmentsRoute
+  '/reports/financial-distribution': typeof AppReportsFinancialDistributionRoute
+  '/reports/installments': typeof AppReportsInstallmentsRoute
+  '/reports/recurring-expenses': typeof AppReportsRecurringExpensesRoute
+  '/reports/recurring-transactions': typeof AppReportsRecurringTransactionsRoute
+  '/transactions/import': typeof AppTransactionsImportRoute
   '/api/v1/$': typeof ApiV1SplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/accounts': typeof AccountsRoute
-  '/attachments': typeof AttachmentsRoute
-  '/budget-rule': typeof BudgetRuleRoute
-  '/budgets': typeof BudgetsRoute
-  '/calendar': typeof CalendarRoute
-  '/cards': typeof CardsRoute
-  '/categories': typeof CategoriesRoute
-  '/changelog': typeof ChangelogRoute
-  '/dashboard': typeof DashboardRoute
-  '/debts': typeof DebtsRoute
-  '/goals': typeof GoalsRoute
-  '/inbox': typeof InboxRoute
-  '/notes': typeof NotesRoute
-  '/people': typeof PeopleRoute
+  '/_app': typeof AppRouteWithChildren
   '/robots.txt': typeof RobotsDottxtRoute
-  '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
-  '/tags': typeof TagsRoute
-  '/transactions': typeof TransactionsRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
-  '/accounts_/$accountId': typeof AccountsAccountIdRoute
+  '/_app/accounts': typeof AppAccountsRoute
+  '/_app/attachments': typeof AppAttachmentsRoute
+  '/_app/budget-rule': typeof AppBudgetRuleRoute
+  '/_app/budgets': typeof AppBudgetsRoute
+  '/_app/calendar': typeof AppCalendarRoute
+  '/_app/cards': typeof AppCardsRoute
+  '/_app/categories': typeof AppCategoriesRoute
+  '/_app/changelog': typeof AppChangelogRoute
+  '/_app/dashboard': typeof AppDashboardRoute
+  '/_app/debts': typeof AppDebtsRoute
+  '/_app/goals': typeof AppGoalsRoute
+  '/_app/inbox': typeof AppInboxRoute
+  '/_app/notes': typeof AppNotesRoute
+  '/_app/people': typeof AppPeopleRoute
+  '/_app/settings': typeof AppSettingsRoute
+  '/_app/tags': typeof AppTagsRoute
+  '/_app/transactions': typeof AppTransactionsRoute
   '/api-proxy/$': typeof ApiProxySplatRoute
   '/api/$': typeof ApiSplatRoute
-  '/cards_/$cardId': typeof CardsCardIdRoute
-  '/categories_/$categoryId': typeof CategoriesCategoryIdRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/oauth/error': typeof OauthErrorRoute
   '/oauth/login': typeof OauthLoginRoute
-  '/people_/$personId': typeof PeoplePersonIdRoute
-  '/person-connections/accept': typeof PersonConnectionsAcceptRoute
-  '/reports/ai-diagnoses': typeof ReportsAiDiagnosesRoute
-  '/reports/category-trends': typeof ReportsCategoryTrendsRoute
-  '/reports/commitments': typeof ReportsCommitmentsRoute
-  '/reports/financial-distribution': typeof ReportsFinancialDistributionRoute
-  '/reports/installments': typeof ReportsInstallmentsRoute
-  '/reports/recurring-expenses': typeof ReportsRecurringExpensesRoute
-  '/reports/recurring-transactions': typeof ReportsRecurringTransactionsRoute
-  '/transactions_/import': typeof TransactionsImportRoute
+  '/_app/accounts_/$accountId': typeof AppAccountsAccountIdRoute
+  '/_app/cards_/$cardId': typeof AppCardsCardIdRoute
+  '/_app/categories_/$categoryId': typeof AppCategoriesCategoryIdRoute
+  '/_app/people_/$personId': typeof AppPeoplePersonIdRoute
+  '/_app/person-connections/accept': typeof AppPersonConnectionsAcceptRoute
+  '/_app/reports/ai-diagnoses': typeof AppReportsAiDiagnosesRoute
+  '/_app/reports/category-trends': typeof AppReportsCategoryTrendsRoute
+  '/_app/reports/commitments': typeof AppReportsCommitmentsRoute
+  '/_app/reports/financial-distribution': typeof AppReportsFinancialDistributionRoute
+  '/_app/reports/installments': typeof AppReportsInstallmentsRoute
+  '/_app/reports/recurring-expenses': typeof AppReportsRecurringExpensesRoute
+  '/_app/reports/recurring-transactions': typeof AppReportsRecurringTransactionsRoute
+  '/_app/transactions_/import': typeof AppTransactionsImportRoute
   '/api/v1/$': typeof ApiV1SplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/robots.txt'
+    | '/signup'
+    | '/.well-known/$'
     | '/accounts'
     | '/attachments'
     | '/budget-rule'
@@ -399,20 +410,17 @@ export interface FileRouteTypes {
     | '/inbox'
     | '/notes'
     | '/people'
-    | '/robots.txt'
     | '/settings'
-    | '/signup'
     | '/tags'
     | '/transactions'
-    | '/.well-known/$'
-    | '/accounts/$accountId'
     | '/api-proxy/$'
     | '/api/$'
-    | '/cards/$cardId'
-    | '/categories/$categoryId'
     | '/oauth/consent'
     | '/oauth/error'
     | '/oauth/login'
+    | '/accounts/$accountId'
+    | '/cards/$cardId'
+    | '/categories/$categoryId'
     | '/people/$personId'
     | '/person-connections/accept'
     | '/reports/ai-diagnoses'
@@ -427,6 +435,9 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/robots.txt'
+    | '/signup'
+    | '/.well-known/$'
     | '/accounts'
     | '/attachments'
     | '/budget-rule'
@@ -441,20 +452,17 @@ export interface FileRouteTypes {
     | '/inbox'
     | '/notes'
     | '/people'
-    | '/robots.txt'
     | '/settings'
-    | '/signup'
     | '/tags'
     | '/transactions'
-    | '/.well-known/$'
-    | '/accounts/$accountId'
     | '/api-proxy/$'
     | '/api/$'
-    | '/cards/$cardId'
-    | '/categories/$categoryId'
     | '/oauth/consent'
     | '/oauth/error'
     | '/oauth/login'
+    | '/accounts/$accountId'
+    | '/cards/$cardId'
+    | '/categories/$categoryId'
     | '/people/$personId'
     | '/person-connections/accept'
     | '/reports/ai-diagnoses'
@@ -469,87 +477,59 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
-    | '/accounts'
-    | '/attachments'
-    | '/budget-rule'
-    | '/budgets'
-    | '/calendar'
-    | '/cards'
-    | '/categories'
-    | '/changelog'
-    | '/dashboard'
-    | '/debts'
-    | '/goals'
-    | '/inbox'
-    | '/notes'
-    | '/people'
+    | '/_app'
     | '/robots.txt'
-    | '/settings'
     | '/signup'
-    | '/tags'
-    | '/transactions'
     | '/.well-known/$'
-    | '/accounts_/$accountId'
+    | '/_app/accounts'
+    | '/_app/attachments'
+    | '/_app/budget-rule'
+    | '/_app/budgets'
+    | '/_app/calendar'
+    | '/_app/cards'
+    | '/_app/categories'
+    | '/_app/changelog'
+    | '/_app/dashboard'
+    | '/_app/debts'
+    | '/_app/goals'
+    | '/_app/inbox'
+    | '/_app/notes'
+    | '/_app/people'
+    | '/_app/settings'
+    | '/_app/tags'
+    | '/_app/transactions'
     | '/api-proxy/$'
     | '/api/$'
-    | '/cards_/$cardId'
-    | '/categories_/$categoryId'
     | '/oauth/consent'
     | '/oauth/error'
     | '/oauth/login'
-    | '/people_/$personId'
-    | '/person-connections/accept'
-    | '/reports/ai-diagnoses'
-    | '/reports/category-trends'
-    | '/reports/commitments'
-    | '/reports/financial-distribution'
-    | '/reports/installments'
-    | '/reports/recurring-expenses'
-    | '/reports/recurring-transactions'
-    | '/transactions_/import'
+    | '/_app/accounts_/$accountId'
+    | '/_app/cards_/$cardId'
+    | '/_app/categories_/$categoryId'
+    | '/_app/people_/$personId'
+    | '/_app/person-connections/accept'
+    | '/_app/reports/ai-diagnoses'
+    | '/_app/reports/category-trends'
+    | '/_app/reports/commitments'
+    | '/_app/reports/financial-distribution'
+    | '/_app/reports/installments'
+    | '/_app/reports/recurring-expenses'
+    | '/_app/reports/recurring-transactions'
+    | '/_app/transactions_/import'
     | '/api/v1/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AccountsRoute: typeof AccountsRoute
-  AttachmentsRoute: typeof AttachmentsRoute
-  BudgetRuleRoute: typeof BudgetRuleRoute
-  BudgetsRoute: typeof BudgetsRoute
-  CalendarRoute: typeof CalendarRoute
-  CardsRoute: typeof CardsRoute
-  CategoriesRoute: typeof CategoriesRoute
-  ChangelogRoute: typeof ChangelogRoute
-  DashboardRoute: typeof DashboardRoute
-  DebtsRoute: typeof DebtsRoute
-  GoalsRoute: typeof GoalsRoute
-  InboxRoute: typeof InboxRoute
-  NotesRoute: typeof NotesRoute
-  PeopleRoute: typeof PeopleRoute
+  AppRoute: typeof AppRouteWithChildren
   RobotsDottxtRoute: typeof RobotsDottxtRoute
-  SettingsRoute: typeof SettingsRoute
   SignupRoute: typeof SignupRoute
-  TagsRoute: typeof TagsRoute
-  TransactionsRoute: typeof TransactionsRoute
   DotwellKnownSplatRoute: typeof DotwellKnownSplatRoute
-  AccountsAccountIdRoute: typeof AccountsAccountIdRoute
   ApiProxySplatRoute: typeof ApiProxySplatRoute
   ApiSplatRoute: typeof ApiSplatRoute
-  CardsCardIdRoute: typeof CardsCardIdRoute
-  CategoriesCategoryIdRoute: typeof CategoriesCategoryIdRoute
   OauthConsentRoute: typeof OauthConsentRoute
   OauthErrorRoute: typeof OauthErrorRoute
   OauthLoginRoute: typeof OauthLoginRoute
-  PeoplePersonIdRoute: typeof PeoplePersonIdRoute
-  PersonConnectionsAcceptRoute: typeof PersonConnectionsAcceptRoute
-  ReportsAiDiagnosesRoute: typeof ReportsAiDiagnosesRoute
-  ReportsCategoryTrendsRoute: typeof ReportsCategoryTrendsRoute
-  ReportsCommitmentsRoute: typeof ReportsCommitmentsRoute
-  ReportsFinancialDistributionRoute: typeof ReportsFinancialDistributionRoute
-  ReportsInstallmentsRoute: typeof ReportsInstallmentsRoute
-  ReportsRecurringExpensesRoute: typeof ReportsRecurringExpensesRoute
-  ReportsRecurringTransactionsRoute: typeof ReportsRecurringTransactionsRoute
-  TransactionsImportRoute: typeof TransactionsImportRoute
   ApiV1SplatRoute: typeof ApiV1SplatRoute
 }
 
@@ -562,102 +542,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/accounts': {
-      id: '/accounts'
-      path: '/accounts'
-      fullPath: '/accounts'
-      preLoaderRoute: typeof AccountsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/attachments': {
-      id: '/attachments'
-      path: '/attachments'
-      fullPath: '/attachments'
-      preLoaderRoute: typeof AttachmentsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/budget-rule': {
-      id: '/budget-rule'
-      path: '/budget-rule'
-      fullPath: '/budget-rule'
-      preLoaderRoute: typeof BudgetRuleRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/budgets': {
-      id: '/budgets'
-      path: '/budgets'
-      fullPath: '/budgets'
-      preLoaderRoute: typeof BudgetsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/calendar': {
-      id: '/calendar'
-      path: '/calendar'
-      fullPath: '/calendar'
-      preLoaderRoute: typeof CalendarRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/cards': {
-      id: '/cards'
-      path: '/cards'
-      fullPath: '/cards'
-      preLoaderRoute: typeof CardsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/categories': {
-      id: '/categories'
-      path: '/categories'
-      fullPath: '/categories'
-      preLoaderRoute: typeof CategoriesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/changelog': {
-      id: '/changelog'
-      path: '/changelog'
-      fullPath: '/changelog'
-      preLoaderRoute: typeof ChangelogRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/dashboard': {
-      id: '/dashboard'
-      path: '/dashboard'
-      fullPath: '/dashboard'
-      preLoaderRoute: typeof DashboardRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/debts': {
-      id: '/debts'
-      path: '/debts'
-      fullPath: '/debts'
-      preLoaderRoute: typeof DebtsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/goals': {
-      id: '/goals'
-      path: '/goals'
-      fullPath: '/goals'
-      preLoaderRoute: typeof GoalsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/inbox': {
-      id: '/inbox'
-      path: '/inbox'
-      fullPath: '/inbox'
-      preLoaderRoute: typeof InboxRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/notes': {
-      id: '/notes'
-      path: '/notes'
-      fullPath: '/notes'
-      preLoaderRoute: typeof NotesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/people': {
-      id: '/people'
-      path: '/people'
-      fullPath: '/people'
-      preLoaderRoute: typeof PeopleRouteImport
+    '/_app': {
+      id: '/_app'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AppRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/robots.txt': {
@@ -667,32 +556,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RobotsDottxtRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/settings': {
-      id: '/settings'
-      path: '/settings'
-      fullPath: '/settings'
-      preLoaderRoute: typeof SettingsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/signup': {
       id: '/signup'
       path: '/signup'
       fullPath: '/signup'
       preLoaderRoute: typeof SignupRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/tags': {
-      id: '/tags'
-      path: '/tags'
-      fullPath: '/tags'
-      preLoaderRoute: typeof TagsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/transactions': {
-      id: '/transactions'
-      path: '/transactions'
-      fullPath: '/transactions'
-      preLoaderRoute: typeof TransactionsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/.well-known/$': {
@@ -702,12 +570,124 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DotwellKnownSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/accounts_/$accountId': {
-      id: '/accounts_/$accountId'
-      path: '/accounts/$accountId'
-      fullPath: '/accounts/$accountId'
-      preLoaderRoute: typeof AccountsAccountIdRouteImport
-      parentRoute: typeof rootRouteImport
+    '/_app/accounts': {
+      id: '/_app/accounts'
+      path: '/accounts'
+      fullPath: '/accounts'
+      preLoaderRoute: typeof AppAccountsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/attachments': {
+      id: '/_app/attachments'
+      path: '/attachments'
+      fullPath: '/attachments'
+      preLoaderRoute: typeof AppAttachmentsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/budget-rule': {
+      id: '/_app/budget-rule'
+      path: '/budget-rule'
+      fullPath: '/budget-rule'
+      preLoaderRoute: typeof AppBudgetRuleRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/budgets': {
+      id: '/_app/budgets'
+      path: '/budgets'
+      fullPath: '/budgets'
+      preLoaderRoute: typeof AppBudgetsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/calendar': {
+      id: '/_app/calendar'
+      path: '/calendar'
+      fullPath: '/calendar'
+      preLoaderRoute: typeof AppCalendarRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/cards': {
+      id: '/_app/cards'
+      path: '/cards'
+      fullPath: '/cards'
+      preLoaderRoute: typeof AppCardsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/categories': {
+      id: '/_app/categories'
+      path: '/categories'
+      fullPath: '/categories'
+      preLoaderRoute: typeof AppCategoriesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/changelog': {
+      id: '/_app/changelog'
+      path: '/changelog'
+      fullPath: '/changelog'
+      preLoaderRoute: typeof AppChangelogRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/dashboard': {
+      id: '/_app/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof AppDashboardRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/debts': {
+      id: '/_app/debts'
+      path: '/debts'
+      fullPath: '/debts'
+      preLoaderRoute: typeof AppDebtsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/goals': {
+      id: '/_app/goals'
+      path: '/goals'
+      fullPath: '/goals'
+      preLoaderRoute: typeof AppGoalsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/inbox': {
+      id: '/_app/inbox'
+      path: '/inbox'
+      fullPath: '/inbox'
+      preLoaderRoute: typeof AppInboxRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/notes': {
+      id: '/_app/notes'
+      path: '/notes'
+      fullPath: '/notes'
+      preLoaderRoute: typeof AppNotesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/people': {
+      id: '/_app/people'
+      path: '/people'
+      fullPath: '/people'
+      preLoaderRoute: typeof AppPeopleRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings': {
+      id: '/_app/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AppSettingsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/tags': {
+      id: '/_app/tags'
+      path: '/tags'
+      fullPath: '/tags'
+      preLoaderRoute: typeof AppTagsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/transactions': {
+      id: '/_app/transactions'
+      path: '/transactions'
+      fullPath: '/transactions'
+      preLoaderRoute: typeof AppTransactionsRouteImport
+      parentRoute: typeof AppRoute
     }
     '/api-proxy/$': {
       id: '/api-proxy/$'
@@ -721,20 +701,6 @@ declare module '@tanstack/react-router' {
       path: '/api/$'
       fullPath: '/api/$'
       preLoaderRoute: typeof ApiSplatRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/cards_/$cardId': {
-      id: '/cards_/$cardId'
-      path: '/cards/$cardId'
-      fullPath: '/cards/$cardId'
-      preLoaderRoute: typeof CardsCardIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/categories_/$categoryId': {
-      id: '/categories_/$categoryId'
-      path: '/categories/$categoryId'
-      fullPath: '/categories/$categoryId'
-      preLoaderRoute: typeof CategoriesCategoryIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/oauth/consent': {
@@ -758,75 +724,96 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OauthLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/people_/$personId': {
-      id: '/people_/$personId'
+    '/_app/accounts_/$accountId': {
+      id: '/_app/accounts_/$accountId'
+      path: '/accounts/$accountId'
+      fullPath: '/accounts/$accountId'
+      preLoaderRoute: typeof AppAccountsAccountIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/cards_/$cardId': {
+      id: '/_app/cards_/$cardId'
+      path: '/cards/$cardId'
+      fullPath: '/cards/$cardId'
+      preLoaderRoute: typeof AppCardsCardIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/categories_/$categoryId': {
+      id: '/_app/categories_/$categoryId'
+      path: '/categories/$categoryId'
+      fullPath: '/categories/$categoryId'
+      preLoaderRoute: typeof AppCategoriesCategoryIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/people_/$personId': {
+      id: '/_app/people_/$personId'
       path: '/people/$personId'
       fullPath: '/people/$personId'
-      preLoaderRoute: typeof PeoplePersonIdRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppPeoplePersonIdRouteImport
+      parentRoute: typeof AppRoute
     }
-    '/person-connections/accept': {
-      id: '/person-connections/accept'
+    '/_app/person-connections/accept': {
+      id: '/_app/person-connections/accept'
       path: '/person-connections/accept'
       fullPath: '/person-connections/accept'
-      preLoaderRoute: typeof PersonConnectionsAcceptRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppPersonConnectionsAcceptRouteImport
+      parentRoute: typeof AppRoute
     }
-    '/reports/ai-diagnoses': {
-      id: '/reports/ai-diagnoses'
+    '/_app/reports/ai-diagnoses': {
+      id: '/_app/reports/ai-diagnoses'
       path: '/reports/ai-diagnoses'
       fullPath: '/reports/ai-diagnoses'
-      preLoaderRoute: typeof ReportsAiDiagnosesRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppReportsAiDiagnosesRouteImport
+      parentRoute: typeof AppRoute
     }
-    '/reports/category-trends': {
-      id: '/reports/category-trends'
+    '/_app/reports/category-trends': {
+      id: '/_app/reports/category-trends'
       path: '/reports/category-trends'
       fullPath: '/reports/category-trends'
-      preLoaderRoute: typeof ReportsCategoryTrendsRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppReportsCategoryTrendsRouteImport
+      parentRoute: typeof AppRoute
     }
-    '/reports/commitments': {
-      id: '/reports/commitments'
+    '/_app/reports/commitments': {
+      id: '/_app/reports/commitments'
       path: '/reports/commitments'
       fullPath: '/reports/commitments'
-      preLoaderRoute: typeof ReportsCommitmentsRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppReportsCommitmentsRouteImport
+      parentRoute: typeof AppRoute
     }
-    '/reports/financial-distribution': {
-      id: '/reports/financial-distribution'
+    '/_app/reports/financial-distribution': {
+      id: '/_app/reports/financial-distribution'
       path: '/reports/financial-distribution'
       fullPath: '/reports/financial-distribution'
-      preLoaderRoute: typeof ReportsFinancialDistributionRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppReportsFinancialDistributionRouteImport
+      parentRoute: typeof AppRoute
     }
-    '/reports/installments': {
-      id: '/reports/installments'
+    '/_app/reports/installments': {
+      id: '/_app/reports/installments'
       path: '/reports/installments'
       fullPath: '/reports/installments'
-      preLoaderRoute: typeof ReportsInstallmentsRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppReportsInstallmentsRouteImport
+      parentRoute: typeof AppRoute
     }
-    '/reports/recurring-expenses': {
-      id: '/reports/recurring-expenses'
+    '/_app/reports/recurring-expenses': {
+      id: '/_app/reports/recurring-expenses'
       path: '/reports/recurring-expenses'
       fullPath: '/reports/recurring-expenses'
-      preLoaderRoute: typeof ReportsRecurringExpensesRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppReportsRecurringExpensesRouteImport
+      parentRoute: typeof AppRoute
     }
-    '/reports/recurring-transactions': {
-      id: '/reports/recurring-transactions'
+    '/_app/reports/recurring-transactions': {
+      id: '/_app/reports/recurring-transactions'
       path: '/reports/recurring-transactions'
       fullPath: '/reports/recurring-transactions'
-      preLoaderRoute: typeof ReportsRecurringTransactionsRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppReportsRecurringTransactionsRouteImport
+      parentRoute: typeof AppRoute
     }
-    '/transactions_/import': {
-      id: '/transactions_/import'
+    '/_app/transactions_/import': {
+      id: '/_app/transactions_/import'
       path: '/transactions/import'
       fullPath: '/transactions/import'
-      preLoaderRoute: typeof TransactionsImportRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppTransactionsImportRouteImport
+      parentRoute: typeof AppRoute
     }
     '/api/v1/$': {
       id: '/api/v1/$'
@@ -838,46 +825,85 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AppRouteChildren {
+  AppAccountsRoute: typeof AppAccountsRoute
+  AppAttachmentsRoute: typeof AppAttachmentsRoute
+  AppBudgetRuleRoute: typeof AppBudgetRuleRoute
+  AppBudgetsRoute: typeof AppBudgetsRoute
+  AppCalendarRoute: typeof AppCalendarRoute
+  AppCardsRoute: typeof AppCardsRoute
+  AppCategoriesRoute: typeof AppCategoriesRoute
+  AppChangelogRoute: typeof AppChangelogRoute
+  AppDashboardRoute: typeof AppDashboardRoute
+  AppDebtsRoute: typeof AppDebtsRoute
+  AppGoalsRoute: typeof AppGoalsRoute
+  AppInboxRoute: typeof AppInboxRoute
+  AppNotesRoute: typeof AppNotesRoute
+  AppPeopleRoute: typeof AppPeopleRoute
+  AppSettingsRoute: typeof AppSettingsRoute
+  AppTagsRoute: typeof AppTagsRoute
+  AppTransactionsRoute: typeof AppTransactionsRoute
+  AppAccountsAccountIdRoute: typeof AppAccountsAccountIdRoute
+  AppCardsCardIdRoute: typeof AppCardsCardIdRoute
+  AppCategoriesCategoryIdRoute: typeof AppCategoriesCategoryIdRoute
+  AppPeoplePersonIdRoute: typeof AppPeoplePersonIdRoute
+  AppPersonConnectionsAcceptRoute: typeof AppPersonConnectionsAcceptRoute
+  AppReportsAiDiagnosesRoute: typeof AppReportsAiDiagnosesRoute
+  AppReportsCategoryTrendsRoute: typeof AppReportsCategoryTrendsRoute
+  AppReportsCommitmentsRoute: typeof AppReportsCommitmentsRoute
+  AppReportsFinancialDistributionRoute: typeof AppReportsFinancialDistributionRoute
+  AppReportsInstallmentsRoute: typeof AppReportsInstallmentsRoute
+  AppReportsRecurringExpensesRoute: typeof AppReportsRecurringExpensesRoute
+  AppReportsRecurringTransactionsRoute: typeof AppReportsRecurringTransactionsRoute
+  AppTransactionsImportRoute: typeof AppTransactionsImportRoute
+}
+
+const AppRouteChildren: AppRouteChildren = {
+  AppAccountsRoute: AppAccountsRoute,
+  AppAttachmentsRoute: AppAttachmentsRoute,
+  AppBudgetRuleRoute: AppBudgetRuleRoute,
+  AppBudgetsRoute: AppBudgetsRoute,
+  AppCalendarRoute: AppCalendarRoute,
+  AppCardsRoute: AppCardsRoute,
+  AppCategoriesRoute: AppCategoriesRoute,
+  AppChangelogRoute: AppChangelogRoute,
+  AppDashboardRoute: AppDashboardRoute,
+  AppDebtsRoute: AppDebtsRoute,
+  AppGoalsRoute: AppGoalsRoute,
+  AppInboxRoute: AppInboxRoute,
+  AppNotesRoute: AppNotesRoute,
+  AppPeopleRoute: AppPeopleRoute,
+  AppSettingsRoute: AppSettingsRoute,
+  AppTagsRoute: AppTagsRoute,
+  AppTransactionsRoute: AppTransactionsRoute,
+  AppAccountsAccountIdRoute: AppAccountsAccountIdRoute,
+  AppCardsCardIdRoute: AppCardsCardIdRoute,
+  AppCategoriesCategoryIdRoute: AppCategoriesCategoryIdRoute,
+  AppPeoplePersonIdRoute: AppPeoplePersonIdRoute,
+  AppPersonConnectionsAcceptRoute: AppPersonConnectionsAcceptRoute,
+  AppReportsAiDiagnosesRoute: AppReportsAiDiagnosesRoute,
+  AppReportsCategoryTrendsRoute: AppReportsCategoryTrendsRoute,
+  AppReportsCommitmentsRoute: AppReportsCommitmentsRoute,
+  AppReportsFinancialDistributionRoute: AppReportsFinancialDistributionRoute,
+  AppReportsInstallmentsRoute: AppReportsInstallmentsRoute,
+  AppReportsRecurringExpensesRoute: AppReportsRecurringExpensesRoute,
+  AppReportsRecurringTransactionsRoute: AppReportsRecurringTransactionsRoute,
+  AppTransactionsImportRoute: AppTransactionsImportRoute,
+}
+
+const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  AccountsRoute: AccountsRoute,
-  AttachmentsRoute: AttachmentsRoute,
-  BudgetRuleRoute: BudgetRuleRoute,
-  BudgetsRoute: BudgetsRoute,
-  CalendarRoute: CalendarRoute,
-  CardsRoute: CardsRoute,
-  CategoriesRoute: CategoriesRoute,
-  ChangelogRoute: ChangelogRoute,
-  DashboardRoute: DashboardRoute,
-  DebtsRoute: DebtsRoute,
-  GoalsRoute: GoalsRoute,
-  InboxRoute: InboxRoute,
-  NotesRoute: NotesRoute,
-  PeopleRoute: PeopleRoute,
+  AppRoute: AppRouteWithChildren,
   RobotsDottxtRoute: RobotsDottxtRoute,
-  SettingsRoute: SettingsRoute,
   SignupRoute: SignupRoute,
-  TagsRoute: TagsRoute,
-  TransactionsRoute: TransactionsRoute,
   DotwellKnownSplatRoute: DotwellKnownSplatRoute,
-  AccountsAccountIdRoute: AccountsAccountIdRoute,
   ApiProxySplatRoute: ApiProxySplatRoute,
   ApiSplatRoute: ApiSplatRoute,
-  CardsCardIdRoute: CardsCardIdRoute,
-  CategoriesCategoryIdRoute: CategoriesCategoryIdRoute,
   OauthConsentRoute: OauthConsentRoute,
   OauthErrorRoute: OauthErrorRoute,
   OauthLoginRoute: OauthLoginRoute,
-  PeoplePersonIdRoute: PeoplePersonIdRoute,
-  PersonConnectionsAcceptRoute: PersonConnectionsAcceptRoute,
-  ReportsAiDiagnosesRoute: ReportsAiDiagnosesRoute,
-  ReportsCategoryTrendsRoute: ReportsCategoryTrendsRoute,
-  ReportsCommitmentsRoute: ReportsCommitmentsRoute,
-  ReportsFinancialDistributionRoute: ReportsFinancialDistributionRoute,
-  ReportsInstallmentsRoute: ReportsInstallmentsRoute,
-  ReportsRecurringExpensesRoute: ReportsRecurringExpensesRoute,
-  ReportsRecurringTransactionsRoute: ReportsRecurringTransactionsRoute,
-  TransactionsImportRoute: TransactionsImportRoute,
   ApiV1SplatRoute: ApiV1SplatRoute,
 }
 export const routeTree = rootRouteImport

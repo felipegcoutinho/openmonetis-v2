@@ -16,6 +16,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAppBadge } from "@/hooks/useAppBadge";
+import { useCloseOnNavigation } from "@/hooks/useCloseOnNavigation";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import {
@@ -38,6 +39,10 @@ export function NotificationPanel({
 }) {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<NotificationView>("active");
+  useCloseOnNavigation(() => {
+    setOpen(false);
+    setView("active");
+  });
   const query = useQuery(notificationsQueryOptions(enabled));
   const mutation = useUpdateNotificationMutation();
   const navigate = useNavigate();

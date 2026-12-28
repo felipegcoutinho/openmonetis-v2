@@ -58,6 +58,8 @@ const config = defineConfig(({ mode }) => {
       tanstackStart(),
       viteReact(),
     ],
+    // Compiles the pages when the dev server starts, instead of on the first visit to each one.
+    server: { warmup: { clientFiles: ["./src/routes/_app/**/*.tsx"] } },
     build: {
       rolldownOptions: {
         output: {
@@ -66,8 +68,9 @@ const config = defineConfig(({ mode }) => {
             if (/node_modules\/canvas-confetti\//.test(id)) return "confetti";
             if (/node_modules\/recharts\//.test(id)) return "charts";
             if (/node_modules\/@tanstack\/[^/]+\//.test(id)) return "tanstack";
-            if (/node_modules\/@better-auth\/[^/]+\//.test(id)) return "passkey-authentication";
-            if (/node_modules\/better-auth\//.test(id)) return "authentication";
+            // Left to the bundler: one chunk would join the client with server code that only the
+            // passkey list loads on demand.
+            if (/node_modules\/(?:better-auth|@better-auth\/[^/]+)\//.test(id)) return;
             if (/node_modules\/(?:react|react-dom|scheduler)\//.test(id)) return "react";
             if (
               /node_modules\/(?:@base-ui\/[^/]+|@radix-ui\/[^/]+|lucide-react|react-day-picker|date-fns)\//.test(
@@ -76,7 +79,6 @@ const config = defineConfig(({ mode }) => {
             ) {
               return "ui-vendor";
             }
-            return "vendor";
           },
         },
       },

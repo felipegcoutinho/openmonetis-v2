@@ -1,4 +1,3 @@
-import { getAuthenticatorName } from "@better-auth/passkey";
 import type { ChangePasswordInput } from "@openmonetis/validators/auth";
 import type {
   DeleteSettingsAccountInput,
@@ -42,6 +41,8 @@ export async function listPasskeys(): Promise<PasskeySummary[]> {
   const result = await authClient.passkey.listUserPasskeys();
   if (result.error) throwSettingsAuthError(result.error);
 
+  // The names only ship with the plugin's server entry, too heavy to load before it is needed.
+  const { getAuthenticatorName } = await import("@better-auth/passkey");
   return (result.data ?? []).map((passkey) => ({
     id: passkey.id,
     name: passkey.name ?? null,

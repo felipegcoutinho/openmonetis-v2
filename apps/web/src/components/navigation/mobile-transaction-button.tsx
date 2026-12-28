@@ -1,5 +1,6 @@
 import { Plus } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
+import { useCloseOnNavigation } from "@/hooks/useCloseOnNavigation";
 import { mobileNavigationItemClassName } from "./navbar-options";
 
 const MobileTransactionLauncher = lazy(() =>
@@ -10,6 +11,7 @@ const MobileTransactionLauncher = lazy(() =>
 
 export function MobileTransactionButton() {
   const [open, setOpen] = useState(false);
+  useCloseOnNavigation(() => setOpen(false));
   return (
     <>
       {/* The tab bar's primary action: a filled pill sets it apart from the destinations. */}

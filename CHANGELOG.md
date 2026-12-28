@@ -7,6 +7,13 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+### Alterado
+
+- Visão geral: abre mais rápido. A primeira fileira de widgets aparece logo, e os demais entram em seguida.
+- Navegação: a barra superior e a inferior continuam montadas ao trocar de página, e os dados de uma página já
+  visitada ficam guardados por 30 minutos, para reaparecerem na hora enquanto são atualizados.
+- Primeiro acesso: o navegador baixa cerca de 20% menos código para abrir a Visão geral.
+
 ## [0.25.0-beta.4] - 2026-12-25
 
 Painel, faturas, orçamentos e relatórios passam a usar as mesmas regras de cálculo, então totais de meses

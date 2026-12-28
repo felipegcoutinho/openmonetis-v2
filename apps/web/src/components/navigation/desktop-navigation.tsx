@@ -36,6 +36,7 @@ export function DesktopNavigation({
         onValueChange={(value) => setOpenNavigationSection(String(value ?? "") || null)}
         // Every section draws its own panel, so all four menus share the same surface.
         popupClassName="border-0 bg-transparent shadow-none"
+        value={openNavigationSection}
       >
         <NavigationMenuList className="gap-1">
           <NavigationMenuItem>

@@ -52,15 +52,25 @@ export function getCurrentHourInBrazil(date: Date = new Date()) {
   return getBrazilDateParts(date).hour;
 }
 
+/** Creating an `Intl` formatter is far slower than using it, and lists format the same way often. */
+const brazilFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function getBrazilFormatter(locale: string, options: Omit<Intl.DateTimeFormatOptions, "timeZone">) {
+  const key = `${locale}:${JSON.stringify(options)}`;
+  let formatter = brazilFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, { ...options, timeZone: BRAZIL_TIME_ZONE });
+    brazilFormatters.set(key, formatter);
+  }
+  return formatter;
+}
+
 export function formatDateInBrazil(
   date: Date,
   options: Omit<Intl.DateTimeFormatOptions, "timeZone">,
   locale = "pt-BR",
 ) {
-  return new Intl.DateTimeFormat(locale, {
-    ...options,
-    timeZone: BRAZIL_TIME_ZONE,
-  }).format(date);
+  return getBrazilFormatter(locale, options).format(date);
 }
 
 export function formatDateToPartsInBrazil(
@@ -68,10 +78,7 @@ export function formatDateToPartsInBrazil(
   options: Omit<Intl.DateTimeFormatOptions, "timeZone">,
   locale = "pt-BR",
 ) {
-  return new Intl.DateTimeFormat(locale, {
-    ...options,
-    timeZone: BRAZIL_TIME_ZONE,
-  }).formatToParts(date);
+  return getBrazilFormatter(locale, options).formatToParts(date);
 }
 
 /**

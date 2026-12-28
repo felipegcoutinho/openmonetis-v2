@@ -59,6 +59,7 @@ import {
 } from "@/features/transactions/transactions.presentation";
 import { transactionsQueryOptions } from "@/features/transactions/transactions.queries";
 import { useTransactionFormOptions } from "@/features/transactions/useTransactionFormOptions";
+import { useCloseOnNavigation } from "@/hooks/useCloseOnNavigation";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { getInitials } from "@/lib/name-presentation";
 import {
@@ -255,6 +256,11 @@ export function CommandMenu({
   const [query, setQuery] = useState("");
   const [transactionAction, setTransactionAction] = useState<TransactionAction | null>(null);
   const [noteOpen, setNoteOpen] = useState(false);
+  useCloseOnNavigation(() => {
+    setQuery("");
+    setTransactionAction(null);
+    setNoteOpen(false);
+  });
   const formOptions = useTransactionFormOptions({ enabled: enabled && open });
   const createNote = useCreateNoteMutation();
   const { appearance, mode } = useTheme();

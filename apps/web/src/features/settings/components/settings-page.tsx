@@ -28,7 +28,7 @@ function revealInTabScroller(trigger: HTMLElement | null) {
 }
 
 export function SettingsPage() {
-  const search = useSearch({ from: "/settings" });
+  const search = useSearch({ from: "/_app/settings" });
   const navigate = useNavigate({ from: "/settings" });
   const isMobile = useIsMobile();
   const requestedTab = settingsTabs.includes(search.tab as SettingsTab)

@@ -26,6 +26,9 @@ urgentes ordenadas por gravidade.
     `0050_dashboard_legacy_layouts`.
   - `DELETE /dashboard/preferences` remove a personalização e restaura o layout padrão.
 
+- **Montagem em duas etapas:** no computador, a primeira fileira de widgets é montada junto com a página;
+  os demais ocupam o lugar com um esqueleto e entram logo depois, sem travar a navegação.
+
 ## Ações rápidas
 
 No computador, as ações rápidas do topo (Receita, Despesa, Transferir e Anotação) ficam abertas por

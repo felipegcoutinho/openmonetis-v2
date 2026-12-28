@@ -45,7 +45,7 @@ export function DashboardPage({
 
   return (
     <ProtectedRoute>
-      <AppShell className="relative isolate">
+      <AppShell>
         <div aria-hidden="true" className="dashboard-atmosphere" />
         <div className="app-page project-container relative z-10">
           <div className="dashboard-hero-header flex items-center justify-between gap-3 md:hidden">

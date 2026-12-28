@@ -16,10 +16,21 @@ export type RouterContext = {
   queryClient: QueryClient;
 };
 
+/**
+ * Unused data stays cached this long, so returning to a page shows it at once while it refetches.
+ * Browser only: on the server, a finite time would hold each request's cache in memory.
+ */
+const browserCacheTimeMs = 30 * 60 * 1_000;
+
+function createQueryClient() {
+  if (typeof document === "undefined") return new QueryClient();
+  return new QueryClient({ defaultOptions: { queries: { gcTime: browserCacheTimeMs } } });
+}
+
 export function getRouter() {
   const router = createTanStackRouter({
     routeTree,
-    context: { queryClient: new QueryClient() } satisfies RouterContext,
+    context: { queryClient: createQueryClient() } satisfies RouterContext,
 
     scrollRestoration: true,
     defaultViewTransition: getNavigationViewTransition(),

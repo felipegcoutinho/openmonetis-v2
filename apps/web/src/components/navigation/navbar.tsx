@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { NotificationPanel } from "@/features/notifications/components/notification-panel";
 import { ReleaseNotice } from "@/features/releases/components/release-notice";
+import { useCloseOnNavigation } from "@/hooks/useCloseOnNavigation";
 import { useCompactPageTitle } from "@/hooks/useCompactPageTitle";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useMobileNavigationVisibility } from "@/hooks/useMobileNavigationVisibility";
@@ -45,6 +46,12 @@ export function Navbar() {
   const [openNavigationSection, setOpenNavigationSection] = useState<string | null>(null);
   const isDashboard = location.pathname === "/dashboard";
   const [isScrolled, setIsScrolled] = useState(false);
+  useCloseOnNavigation(() => {
+    setCalculatorOpen(false);
+    setCommandMenuOpen(false);
+    setMobileNavigationOpen(false);
+    setOpenNavigationSection(null);
+  });
 
   useEffect(() => {
     if (!isDashboard) {
@@ -236,6 +243,8 @@ export function Navbar() {
               <TooltipContent>Ajustes</TooltipContent>
             </Tooltip>
             <UserNavigationMenu
+              // Remounts with the page, which closes the menu when the browser goes back.
+              key={location.pathname}
               onHero={isDashboardHero}
               user={user}
               handleSignOut={handleSignOut}
