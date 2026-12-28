@@ -19,7 +19,7 @@ export function AuthPage({
       />
       <OpenMonetisLogo />
       <section className="w-full max-w-md rounded-card border border-border bg-background/85 p-6 backdrop-blur-md sm:p-8">
-        <h1 className="mt-3 font-heading text-4xl font-normal text-balance break-words">{title}</h1>
+        <h1 className="page-title mt-3 break-words">{title}</h1>
         <p className="mt-3 text-muted-foreground text-sm text-pretty">{description}</p>
         {children ? <div className="mt-8">{children}</div> : null}
       </section>

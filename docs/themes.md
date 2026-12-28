@@ -71,7 +71,9 @@ falhar, a página volta ao tema salvo e mostra um aviso.
    `darkPaletteVariantLabels` com a variante (`"Padrão"` quando a família tem uma só por modo). O
    seletor agrupa automaticamente famílias com mais de uma variante.
 6. **Fonte ou cantos.** Um tema que troca a fonte faz isso em `apps/web/src/styles/fonts.css`; um
-   que muda os cantos define `--radius` no próprio arquivo.
+   que muda os cantos define `--radius` no próprio arquivo. O título grande de cada página
+   (`page-title`) tem fonte própria, a Instrument Serif, com escala e espaçamento ajustados a ela:
+   troque `--font-app-display`, `--font-app-display-scale` e `--font-app-display-tracking` juntos.
 7. **Changelog.** Registre o tema em `Unreleased` e atualize a contagem de valores de
    `darkPalette` ou `lightPalette` citada na entrada da API.
 

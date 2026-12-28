@@ -111,7 +111,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     <main className="project-container grid min-h-svh place-items-center px-4 py-12">
       <div className="grid gap-3 text-center">
         <p className="text-muted-foreground text-sm font-medium">404</p>
-        <h1 className="text-2xl font-semibold">Página não encontrada</h1>
+        <h1 className="page-title">Página não encontrada</h1>
         <p className="text-muted-foreground">O endereço acessado não existe no OpenMonetis.</p>
         <Button asChild>
           <Link to="/dashboard">Ir para a visão geral</Link>
@@ -130,7 +130,7 @@ function RootErrorComponent({ reset }: ErrorComponentProps) {
           <TriangleAlert aria-hidden="true" className="size-6" />
         </span>
         <div className="space-y-2">
-          <h1 className="text-2xl font-semibold">Não foi possível carregar esta página</h1>
+          <h1 className="page-title">Não foi possível carregar esta página</h1>
           <p className="text-muted-foreground text-sm">
             Tente novamente. Se o aplicativo acabou de ser atualizado, recarregue a página.
           </p>

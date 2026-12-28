@@ -12,6 +12,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Visão geral: o fundo colorido do topo agora tem faixas onduladas com pontilhado em retícula, nas cores
   do tema em uso. O texto sobre ele ficou mais legível nos temas claros, e a pintura, mais leve.
 - Visão geral: abre mais rápido. A primeira fileira de widgets aparece logo, e os demais entram em seguida.
+- Títulos: o título principal de cada página, a saudação da Visão geral e as telas de entrada e de erro usam a
+  fonte Instrument Serif, um pouco maior. O tema Terminal continua todo em fonte mono.
 - Navegação: a barra superior e a inferior continuam montadas ao trocar de página, e os dados de uma página já
   visitada ficam guardados por 30 minutos, para reaparecerem na hora enquanto são atualizados.
 - Primeiro acesso: o navegador baixa cerca de 20% menos código para abrir a Visão geral.

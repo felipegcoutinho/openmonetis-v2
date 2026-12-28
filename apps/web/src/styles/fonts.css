@@ -1,9 +1,11 @@
 /*
  * Self-hosted fonts. Geist is variable (100-900) and split by unicode-range,
- * so browsers only download the subsets a page actually renders.
+ * so browsers only download the subsets a page actually renders. Instrument Serif has a single
+ * weight and is narrow: it only sets the one large title of each page (`page-title`).
  */
 
 @import "@fontsource-variable/geist";
+@import "@fontsource/instrument-serif";
 
 @font-face {
   font-family: "Aeonik Fono";
@@ -32,6 +34,7 @@
 :root {
   --font-aeonik: "Aeonik Fono", ui-monospace, monospace;
   --font-geist: "Geist Variable", system-ui, sans-serif;
+  --font-instrument: "Instrument Serif", Georgia, serif;
   --font-code: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
 }
 
@@ -41,10 +44,17 @@
   --font-app-sans: var(--font-geist);
   --font-app-mono: var(--font-aeonik);
   --font-app-heading: var(--font-geist);
+  --font-app-display: var(--font-instrument);
+  /* The serif draws smaller than Geist at the same size, and needs less tightening. */
+  --font-app-display-scale: 1.2;
+  --font-app-display-tracking: -0.01em;
 }
 
 /* The Terminal palette sets every text in the monospace face. */
 [data-palette="terminal-dark"] {
   --font-app-sans: var(--font-app-mono);
   --font-app-heading: var(--font-app-mono);
+  --font-app-display: var(--font-app-mono);
+  --font-app-display-scale: 1;
+  --font-app-display-tracking: -0.028em;
 }

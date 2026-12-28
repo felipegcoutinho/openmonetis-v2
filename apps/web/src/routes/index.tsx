@@ -24,7 +24,7 @@ function LoginPage() {
           <OpenMonetisLogo />
         </Link>
         <section className="w-full max-w-md rounded-card border border-border bg-background/85 p-6 backdrop-blur-md sm:p-8">
-          <h1 className="mt-3 font-heading text-4xl font-normal">Entrar</h1>
+          <h1 className="page-title mt-3">Entrar</h1>
           <p className="mt-3 text-muted-foreground text-sm">
             Acesse seu controle financeiro do OpenMonetis.
           </p>

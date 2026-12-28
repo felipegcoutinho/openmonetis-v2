@@ -16,14 +16,14 @@
 }
 
 @utility page-title {
-  font-family: var(--font-app-heading);
-  font-size: var(--text-3xl);
+  font-family: var(--font-app-display);
+  font-size: calc(var(--text-3xl) * var(--font-app-display-scale));
   font-weight: 400;
   line-height: 1.1;
-  letter-spacing: -0.028em;
+  letter-spacing: var(--font-app-display-tracking);
 
   @media (width >= 40rem) {
-    font-size: 2.25rem;
+    font-size: calc(2.25rem * var(--font-app-display-scale));
   }
 }
 
