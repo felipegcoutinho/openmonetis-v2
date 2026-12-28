@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { darkPalettes, lightPalettes } from "../../../packages/domain/src/preferences";
 import { browserThemeColors } from "../src/lib/browser-theme-colors";
@@ -213,4 +214,68 @@ test("the status bar colour of every palette is the primary the browser resolves
     ...darkPalettes.map((palette) => [`${palette}-dark`, browserThemeColors.dark[palette]]),
   ]);
   expect(resolved).toEqual(expected);
+});
+
+test("the unread count stays readable over the dashboard wash of every palette", async ({
+  page,
+}) => {
+  const signup = await page.request.post("/api/auth/sign-up/email", {
+    data: {
+      name: "Unread badge user",
+      email: `${randomUUID()}@example.test`,
+      password: "browser-test-password-123",
+    },
+  });
+  expect(signup.ok(), await signup.text()).toBeTruthy();
+  await page.route("**/api-proxy/notifications", (route) =>
+    route.fulfill({
+      json: { data: { items: [], activeCount: 3, unreadCount: 3, archivedCount: 0 }, error: null },
+    }),
+  );
+
+  await page.goto("/dashboard");
+  const badge = page
+    .getByRole("button", { name: "Abrir notificações, 3 não lidas" })
+    .getByText("3", { exact: true });
+  await expect(badge).toBeVisible();
+
+  const ratios = await badge.evaluate((element, variants) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1;
+    canvas.height = 1;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) throw new Error("Canvas 2D is unavailable");
+
+    function luminance(colour: string) {
+      if (!context) return 0;
+      context.fillStyle = colour;
+      context.fillRect(0, 0, 1, 1);
+      const [red = 0, green = 0, blue = 0] = [...context.getImageData(0, 0, 1, 1).data].map(
+        (value) => {
+          const channel = value / 255;
+          return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+        },
+      );
+      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    }
+
+    const root = document.documentElement;
+    return variants.map((variant) => {
+      root.classList.remove("light", "dark");
+      root.classList.add(variant.endsWith("-dark") ? "dark" : "light");
+      root.dataset.palette = variant;
+      const style = getComputedStyle(element);
+      const text = luminance(style.color);
+      const surface = luminance(style.backgroundColor);
+      return {
+        variant,
+        ratio: (Math.max(text, surface) + 0.05) / (Math.min(text, surface) + 0.05),
+      };
+    });
+  }, variants);
+
+  const failures = ratios
+    .filter(({ ratio }) => ratio < textContrast)
+    .map(({ variant, ratio }) => `${variant}: ${ratio.toFixed(2)}:1`);
+  expect(failures, failures.join("\n")).toEqual([]);
 });

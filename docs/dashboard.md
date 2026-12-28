@@ -40,10 +40,15 @@ em cartões.
 
 ## Fundo colorido do topo
 
-O topo da Visão geral tem um fundo colorido com um pontilhado discreto: pontinhos um pouco mais
-claros que a própria cor, que somem junto com ela. No modo claro, a cor do tema fica
-cheia atrás da barra de navegação, que fica transparente sobre ela, e se desfaz logo abaixo do
-cabeçalho. No modo escuro, o fundo usa um azul noturno suave em vez da cor do tema.
+O topo da Visão geral tem um fundo em faixas onduladas de cor chapada, que se dissolvem uma na outra
+por um pontilhado regular, como uma impressão em retícula. No modo claro, a cor do tema fica cheia
+atrás da barra de navegação, que fica transparente sobre ela, e as faixas seguintes clareiam até o
+fundo da página; no tema OpenMonetis, em tons do próprio coral. No modo escuro, o fundo usa um
+azul noturno suave em vez da cor do tema.
+
+O desenho vem de duas máscaras PNG pequenas (cerca de 2 KB somadas), em `apps/web/src/assets/images/`,
+e a cor vem do CSS (`.dashboard-atmosphere`), então vale para todos os temas. Para mudar as ondas ou o
+pontilhado, edite e rode `node scripts/generate-dashboard-atmosphere.mjs`.
 
 A opção **Fundo colorido na Visão geral**, em Ajustes > Preferências > Aparência, desliga esse
 fundo e devolve à barra o material comum. Ela é salva em `dashboardAtmosphere`

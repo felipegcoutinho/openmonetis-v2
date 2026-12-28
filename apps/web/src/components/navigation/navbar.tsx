@@ -217,7 +217,7 @@ export function Navbar() {
               badgeClassName={cn(
                 "ring-0 max-md:right-2",
                 isDashboardHero
-                  ? "bg-foreground text-card dark:bg-primary dark:text-primary-foreground"
+                  ? "bg-foreground text-brand dark:bg-primary dark:text-primary-foreground"
                   : "bg-primary text-primary-foreground",
               )}
               enabled={Boolean(user)}
