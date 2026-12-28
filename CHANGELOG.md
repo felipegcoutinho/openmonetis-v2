@@ -7,13 +7,56 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
-## [0.25.0-beta.5] - 2026-12-28
+## [0.25.0] - 2026-12-28
 
-A Visão geral ganha um novo fundo no topo e abre mais rápido, e a navegação continua montada ao trocar de
-página. Os títulos principais passam a usar a fonte Instrument Serif.
+Scripts e assistentes de IA passam a acessar suas finanças com permissão, por tokens de API ou por um servidor
+MCP opcional e só de leitura. Painel, faturas, orçamentos e relatórios usam as mesmas regras de cálculo, então
+totais de meses passados podem mudar. A Visão geral abre mais rápido, com um novo fundo no topo.
+
+### Adicionado
+
+- Integrações: Acesso por API em Ajustes, com tokens para scripts e agentes de IA, só de leitura ou
+  com escrita, validade de 30 dias a 1 ano, renovação e revogação (#16, @vtnorton).
+- API: rotas `/api-tokens`, autenticação `apiTokenBearer` nas operações financeiras e erros
+  `api_token_read_only` e `api_token_operation_not_allowed`. Migration `0048_api_tokens`
+  (#16, @vtnorton).
+- API: as escritas feitas com token têm contagem própria no rate limit e não bloqueiam o uso da
+  interface (#16, @vtnorton).
+- Lançamentos: no computador, clicar em Descrição ou Valor no cabeçalho da tabela ordena a lista, e
+  um segundo clique inverte a ordem. Vale também em contas, faturas, categorias e pessoas
+  (#17, @vtnorton).
+- Lançamentos: o seletor Ordenar por ganhou Menor valor, Descrição A–Z e Descrição Z–A, também no
+  celular (#17, @vtnorton).
+- API: filtro `timing` (`current` ou `upcoming`) em `GET /transactions` e `GET /transactions/export`.
+- API: valores `name`, `nameDesc` e `amountAsc` no campo `sort` de `GET /transactions` e
+  `GET /transactions/export` (#17, @vtnorton).
+- Integrações: servidor MCP opcional, com sete ferramentas de leitura para assistentes de IA como o
+  Claude Code consultarem suas finanças. Usa os tokens de API e vem desligado.
+- API: rota `/mcp`, no protocolo MCP e fora do OpenAPI, com limite próprio e erro `origin_not_allowed`.
+- Integrações: Claude, ChatGPT e outros assistentes de IA se conectam ao servidor MCP por OAuth, sem
+  copiar token. Uma tela mostra quem pede o acesso, sempre só de leitura, para você permitir ou negar.
+- Integrações: Acesso por API lista os aplicativos conectados, com revogação imediata, e o endereço do
+  servidor MCP.
+- API: rotas `/mcp-connections`, `/api/auth/oauth2/*` e `/.well-known/oauth-*`, ativas somente com o
+  MCP ligado. Migration `0049_mcp_oauth`.
 
 ### Alterado
 
+- Lançamentos: em Mais recentes, o que ainda não aconteceu fica em Próximos, um bloco recolhível no
+  topo da lista, que passa a começar pelo último lançamento até hoje.
+- API: sem o filtro `timing`, `sort=recent` (padrão) devolve os lançamentos até hoje e, depois deles,
+  os próximos, também na exportação.
+- Lançamentos: no celular, as ordens por valor, descrição e vencimento mostram uma lista corrida, com
+  a data em cada lançamento, em vez de separar por dia (#17, @vtnorton).
+- Ajustes: o aplicativo Android e o Companion ficam em um único card, com passo a passo para baixar,
+  entrar por QR Code e ativar a captura de notificações.
+- Dependências: Better Auth atualizado para 1.7.30.
+- Notificações: aparecem no topo da tela, sem cobrir os botões de salvar nem as ações em lote, com ícones
+  coloridos e botões maiores para fechar e "Desfazer".
+- Notificações: erros e avisos ficam 6 segundos na tela, e as que têm "Desfazer" ficam 8. As demais
+  continuam com 4.
+- Lançamentos: na baixa, Juros e multa fica recolhido e mostra os dias de atraso. Abra para informar o
+  valor.
 - Visão geral: o fundo colorido do topo agora tem faixas onduladas com pontilhado em retícula, nas cores
   do tema em uso. O texto sobre ele ficou mais legível nos temas claros, e a pintura, mais leve.
 - Visão geral: abre mais rápido. A primeira fileira de widgets aparece logo, e os demais entram em seguida.
@@ -25,26 +68,20 @@ página. Os títulos principais passam a usar a fonte Instrument Serif.
 
 ### Corrigido
 
-- Visão geral: o número de notificações não lidas volta a aparecer no sino em Catppuccin, Flexoki, GitHub e
-  Tokyo Night claros, onde tinha a mesma cor do círculo.
-
-## [0.25.0-beta.4] - 2026-12-25
-
-Painel, faturas, orçamentos e relatórios passam a usar as mesmas regras de cálculo, então totais de meses
-passados podem mudar. Créditos de estornos abatem as próximas faturas, e boletos parcelados contam uma
-parcela por mês. As notificações agora aparecem no topo da tela.
-
-### Alterado
-
-- Notificações: aparecem no topo da tela, sem cobrir os botões de salvar nem as ações em lote, com ícones
-  coloridos e botões maiores para fechar e "Desfazer".
-- Notificações: erros e avisos ficam 6 segundos na tela, e as que têm "Desfazer" ficam 8. As demais
-  continuam com 4.
-- Lançamentos: na baixa, Juros e multa fica recolhido e mostra os dias de atraso. Abra para informar o
-  valor.
-
-### Corrigido
-
+- Recorrências: compras no cartão com fechamento longo, como 21 dias úteis antes do vencimento, não
+  somem mais das faturas, do limite, dos lançamentos, das despesas recorrentes e do saldo por pessoa.
+- Visão geral: a comparação com o mês anterior, por categoria e por pessoa, inclui as compras
+  recorrentes no cartão que entram na fatura dois ou três meses depois.
+- Calendário: o fechamento da fatura aparece também quando cai dois meses antes do mês de referência.
+- Caixa de entrada: capturas como `3x R$ 40,00` ou `12x sem juros` ficam fora da confirmação em lote.
+- Importação: valores de OFX com separador de milhar, como `-1.234,56`, são lidos por inteiro.
+- Textos: nomes de juros e multa e iniciais de avatar não cortam mais um emoji ao meio.
+- Contas: Entradas e Saídas do extrato não se descontam mais quando há receita e despesa com a mesma
+  data e forma de pagamento. O saldo e o resultado do mês já estavam certos.
+- Cartões: uma fatura sem valor não aparece mais como Vencida depois do vencimento, e sim como
+  Fechada.
+- Dados demonstrativos: compras recorrentes em fatura não paga saem do filtro Em aberto e vão para
+  Pagamento pela fatura. Rode `pnpm db:test-user` para recriar o usuário de teste.
 - API: datas e períodos muito distantes não travam mais o serviço. As entradas aceitam de `1900` a `2100`,
   e fora disso a resposta é `400`.
 - Faturas: as datas personalizadas ficam a até 3 meses do mês da fatura
@@ -76,10 +113,6 @@ parcela por mês. As notificações agora aparecem no topo da tela.
   contratos de escrita.
 - Caixa de entrada: uma regra cuja condição tem só acentos é recusada. Antes, ela valia para qualquer
   texto.
-- Assistente de IA: o nome do aplicativo conectado não fica mais com espaços duplicados quando contém
-  caracteres invisíveis.
-- API: um token não desfaz mais a baixa de uma transferência ao editar o lançamento. `isSettled: false`
-  em `PATCH /transactions/{id}` com token responde `403 api_token_operation_not_allowed`.
 - Compromissos futuros: juros, multas e pagamentos avulsos de dívidas entram nas contas avulsas.
 - Visão geral: mover Status de pagamento para antes de Faturas não é mais desfeito. Qualquer ordem
   escolhida é mantida. Migration `0050_dashboard_legacy_layouts`.
@@ -108,142 +141,29 @@ parcela por mês. As notificações agora aparecem no topo da tela.
   da compra.
 - API: `expensesBeforeCredits` e `expenseCredits` nas categorias do painel. No MCP, `expensesByCategory`
   traz o gasto real, e `expenseCreditsByCategory`, as categorias com mais estornos que gastos.
+- Visão geral: o número de notificações não lidas volta a aparecer no sino em Catppuccin, Flexoki, GitHub e
+  Tokyo Night claros, onde tinha a mesma cor do círculo.
 
 ### Notas de atualização
 
-- API: datas e períodos fora de `1900` a `2100` passam a receber `400`. Revise scripts que usam datas
-  extremas, como `9999-12-31`, para indicar "sem fim". Registros antigos continuam legíveis.
-- API: scripts que enviam `isSettled: false` em `PATCH /transactions/{id}` com token passam a receber
-  `403`. Remova o campo; desfazer uma baixa continua só na interface.
-- Banco: a migration `0050_dashboard_legacy_layouts` só atualiza a ordem dos painéis que ainda usavam um
-  padrão antigo, e a `0051_pending_installment_settlement_dates` só limpa a data de baixa de parcelas
-  pendentes. Faça um backup antes de atualizar e acompanhe `docker compose logs migrator`.
-- Contas: se você compensou a falta de um boleto recebido com Ajustar saldo, exclua esse ajuste para não
-  contar em dobro.
-- Relatórios: totais de meses passados podem mudar, por causa do mês dos boletos e das contas fora do
-  saldo total. Nenhum lançamento é alterado.
-- Ambiente e Compose: nenhuma mudança.
-
-## [0.25.0-beta.3] - 2026-12-19
-
-Claude, ChatGPT e outros assistentes de IA passam a se conectar ao servidor MCP por OAuth: você entra,
-confere quem pede o acesso e permite ou nega, sem copiar token. O acesso é sempre só de leitura e pode
-ser revogado em Ajustes. A versão também corrige uma forma de contornar o limite de chamadas do MCP.
-
-### Adicionado
-
-- Integrações: Claude, ChatGPT e outros assistentes de IA se conectam ao servidor MCP por OAuth, sem
-  copiar token. Uma tela mostra quem pede o acesso, sempre só de leitura, para você permitir ou negar.
-- Integrações: Acesso por API lista os aplicativos conectados, com revogação imediata, e o endereço do
-  servidor MCP.
-- API: rotas `/mcp-connections`, `/api/auth/oauth2/*` e `/.well-known/oauth-*`, ativas somente com o
-  MCP ligado. Migration `0049_mcp_oauth`.
-
-### Alterado
-
-- API: o `401` de `/mcp` passa a indicar no `WWW-Authenticate` onde pedir autorização.
-- Dependências: Better Auth atualizado para 1.7.30.
-
-### Segurança
-
-- API: `/mcp` recusa lotes de chamadas JSON-RPC, que permitiam até 100 consultas contadas como uma só
-  no limite de requisições.
-
-### Notas de atualização
-
-- Banco: a migration `0049_mcp_oauth` apenas cria sete tabelas novas, e nenhum dado existente muda. Faça
-  um backup antes de atualizar e acompanhe `docker compose logs migrator`.
-- Ambiente: nenhuma variável nova. `WEB_URL` e `BETTER_AUTH_URL` precisam ser os endereços públicos.
+- Banco: as migrations `0048_api_tokens` e `0049_mcp_oauth` só criam tabelas novas. Faça um backup do PostgreSQL
+  antes de atualizar e acompanhe `docker compose logs migrator`; desfazer uma migration exige restaurá-lo.
+- Banco: a `0050_dashboard_legacy_layouts` só atualiza a ordem dos painéis que ainda usavam um padrão antigo, e a
+  `0051_pending_installment_settlement_dates` só limpa a data de baixa de parcelas pendentes.
+- API: datas e períodos fora de `1900` a `2100` passam a receber `400`. Revise scripts que usam datas extremas,
+  como `9999-12-31`, para indicar "sem fim". Registros antigos continuam legíveis.
+- API: em `GET /transactions` e na exportação, a ordem padrão `recent` põe os lançamentos futuros não baixados
+  depois dos demais. Se você depende da ordem por data, use `oldest` ou separe os grupos com `timing`.
+- Ambiente: adicionada a variável opcional `MCP_ENABLED` (padrão `false`). Para ativar o servidor MCP, defina
+  `MCP_ENABLED=true` no `.env` e recrie a API com `docker compose up -d api`.
+- Ambiente: os tokens de API usam `DEVICE_TOKEN_SECRET`, e trocar esse segredo também os invalida. Com o MCP
+  ligado, `WEB_URL` e `BETTER_AUTH_URL` precisam ser os endereços públicos.
+- Compose: o serviço `api` passa a receber `MCP_ENABLED`. Não há serviço, porta ou volume novo.
 - Proxy: com o MCP ligado atrás de um login no proxy, libere os caminhos listados em `docs/mcp.md`.
-
-## [0.25.0-beta.2] - 2026-12-19
-
-Chega o servidor MCP, opcional e só de leitura, para assistentes de IA consultarem suas finanças com
-os tokens de API. A versão também corrige Entradas e Saídas do extrato das contas e faturas sem valor
-que apareciam como vencidas.
-
-### Adicionado
-
-- Integrações: servidor MCP opcional, com sete ferramentas de leitura para assistentes de IA como o
-  Claude Code consultarem suas finanças. Usa os tokens de API e vem desligado.
-- API: rota `/mcp`, no protocolo MCP e fora do OpenAPI, com limite próprio e erro `origin_not_allowed`.
-
-### Corrigido
-
-- Contas: Entradas e Saídas do extrato não se descontam mais quando há receita e despesa com a mesma
-  data e forma de pagamento. O saldo e o resultado do mês já estavam certos.
-- Cartões: uma fatura sem valor não aparece mais como Vencida depois do vencimento, e sim como
-  Fechada.
-- Dados demonstrativos: compras recorrentes em fatura não paga saem do filtro Em aberto e vão para
-  Pagamento pela fatura. Rode `pnpm db:test-user` para recriar o usuário de teste.
-
-### Notas de atualização
-
-- Ambiente: adicionada a variável opcional `MCP_ENABLED` (padrão `false`). Para ativar o servidor MCP,
-  defina `MCP_ENABLED=true` no `.env` e recrie a API com `docker compose up -d api`.
-- Compose: o serviço `api` passa a receber `MCP_ENABLED`. Não há serviço, porta, volume ou migration
-  adicional.
-- API: com o MCP ligado, `/api/v1/mcp` aceita somente tokens de API. As demais rotas não mudam.
-
-## [0.25.0-beta.1] - 2026-12-18
-
-Chega o Acesso por API, com tokens para scripts e agentes de IA, só de leitura ou com escrita, e mais
-formas de ordenar os lançamentos, com os próximos separados no topo da lista. A versão também corrige
-compras recorrentes que sumiam de faturas com fechamento longo, valores de OFX com separador de milhar
-e parceladas que passavam na confirmação em lote.
-
-### Adicionado
-
-- Integrações: Acesso por API em Ajustes, com tokens para scripts e agentes de IA, só de leitura ou
-  com escrita, validade de 30 dias a 1 ano, renovação e revogação (#16, @vtnorton).
-- API: rotas `/api-tokens`, autenticação `apiTokenBearer` nas operações financeiras e erros
-  `api_token_read_only` e `api_token_operation_not_allowed`. Migration `0048_api_tokens`
-  (#16, @vtnorton).
-- API: as escritas feitas com token têm contagem própria no rate limit e não bloqueiam o uso da
-  interface (#16, @vtnorton).
-- Lançamentos: no computador, clicar em Descrição ou Valor no cabeçalho da tabela ordena a lista, e
-  um segundo clique inverte a ordem. Vale também em contas, faturas, categorias e pessoas
-  (#17, @vtnorton).
-- Lançamentos: o seletor Ordenar por ganhou Menor valor, Descrição A–Z e Descrição Z–A, também no
-  celular (#17, @vtnorton).
-- API: filtro `timing` (`current` ou `upcoming`) em `GET /transactions` e `GET /transactions/export`.
-- API: valores `name`, `nameDesc` e `amountAsc` no campo `sort` de `GET /transactions` e
-  `GET /transactions/export` (#17, @vtnorton).
-
-### Alterado
-
-- Lançamentos: em Mais recentes, o que ainda não aconteceu fica em Próximos, um bloco recolhível no
-  topo da lista, que passa a começar pelo último lançamento até hoje.
-- API: sem o filtro `timing`, `sort=recent` (padrão) devolve os lançamentos até hoje e, depois deles,
-  os próximos, também na exportação.
-- Lançamentos: no celular, as ordens por valor, descrição e vencimento mostram uma lista corrida, com
-  a data em cada lançamento, em vez de separar por dia (#17, @vtnorton).
-- Ajustes: o aplicativo Android e o Companion ficam em um único card, com passo a passo para baixar,
-  entrar por QR Code e ativar a captura de notificações.
-
-### Corrigido
-
-- Recorrências: compras no cartão com fechamento longo, como 21 dias úteis antes do vencimento, não
-  somem mais das faturas, do limite, dos lançamentos, das despesas recorrentes e do saldo por pessoa.
-- Visão geral: a comparação com o mês anterior, por categoria e por pessoa, inclui as compras
-  recorrentes no cartão que entram na fatura dois ou três meses depois.
-- Calendário: o fechamento da fatura aparece também quando cai dois meses antes do mês de referência.
-- Caixa de entrada: capturas como `3x R$ 40,00` ou `12x sem juros` ficam fora da confirmação em lote.
-- Importação: valores de OFX com separador de milhar, como `-1.234,56`, são lidos por inteiro.
-- Textos: nomes de juros e multa e iniciais de avatar não cortam mais um emoji ao meio.
-
-### Notas de atualização
-
-- Banco: a migration `0048_api_tokens` cria a tabela `api_tokens` e o enum `api_token_permission`, sem
-  alterar registros existentes. Faça backup do PostgreSQL antes de atualizar e acompanhe
-  `docker compose logs migrator`; desfazer a migration exige restaurar o backup anterior.
-- API: adicionadas as rotas `/api-tokens`. As sessões e os tokens do Companion funcionam como antes.
-- Ambiente: nenhuma variável nova. Os tokens de API usam `DEVICE_TOKEN_SECRET`; trocar esse segredo
-  também os invalida.
-- API: `sort` aceita valores novos e opcionais. Em `GET /transactions` e na exportação, a ordem padrão
-  `recent` agora põe os lançamentos futuros não baixados depois dos demais; integrações que dependem da
-  ordem por data podem usar `oldest` ou separar os grupos com `timing`. Sem migration, variável de
-  ambiente ou alteração no Compose.
+- Contas: se você compensou a falta de um boleto recebido com Ajustar saldo, exclua esse ajuste para não contar
+  em dobro.
+- Relatórios: totais de meses passados podem mudar, por causa do mês dos boletos e das contas fora do saldo
+  total. Nenhum lançamento é alterado.
 
 ## [0.24.0] - 2026-12-16
 
