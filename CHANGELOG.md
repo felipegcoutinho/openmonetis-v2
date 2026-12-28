@@ -7,6 +7,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Unreleased]
 
+## [0.25.0-beta.5] - 2026-12-28
+
+A Visão geral ganha um novo fundo no topo e abre mais rápido, e a navegação continua montada ao trocar de
+página. Os títulos principais passam a usar a fonte Instrument Serif.
+
 ### Alterado
 
 - Visão geral: o fundo colorido do topo agora tem faixas onduladas com pontilhado em retícula, nas cores
